@@ -6,10 +6,7 @@
     if (!window.BilibiliToolbox?.readerPreferences) throw new Error('BilibiliToolbox: reader-preferences.js not loaded');
 
     const Toolbox = window.BilibiliToolbox;
-    const readerPreferences = Toolbox.readerPreferences;
-    const VIEW_MODES = readerPreferences.VIEW_MODES;
-    const IMAGE_RENDER_MODES = readerPreferences.IMAGE_RENDER_MODES;
-    const BACKGROUND_MODES = readerPreferences.BACKGROUND_MODES;
+    const definitions = Toolbox.readerPreferences.definitions;
     const SCALE_STEP = 0.1;
 
     function stop(handler) {
@@ -32,31 +29,15 @@
             if (event.key !== 'Escape') event.stopPropagation();
         });
 
-        el.leftBtn.onclick = (event) => reader.turnPage(event, reader.isRightToLeft ? reader.lastStep : -reader.lastStep);
-        el.rightBtn.onclick = (event) => reader.turnPage(event, reader.isRightToLeft ? -reader.lastStep : reader.lastStep);
+        el.leftBtn.onclick = (event) => reader.turnFromSide(event, -1);
+        el.rightBtn.onclick = (event) => reader.turnFromSide(event, 1);
 
         el.offsetIncBtn.onclick = (event) => reader.offsetPage(event, reader.isRightToLeft ? 1 : -1);
         el.offsetDecBtn.onclick = (event) => reader.offsetPage(event, reader.isRightToLeft ? -1 : 1);
 
-        const preferenceButtons = [
-            [el.directionBtn, 'isRightToLeft'],
-            [el.transitionBtn, 'transitionEnabled'],
-            [el.animationBtn, 'animationMode', readerPreferences.ANIMATION_MODES],
-            [el.viewModeBtn, 'viewMode', VIEW_MODES],
-            [el.imageRenderBtn, 'imageRenderMode', IMAGE_RENDER_MODES],
-            [el.filterBtn, 'filterMode', readerPreferences.FILTER_MODES],
-            [el.clarityBtn, 'clarityStrength', readerPreferences.CLARITY_STRENGTHS],
-            [el.preloadBtn, 'preloadPages', readerPreferences.PRELOAD_PAGES],
-            [el.imageMemoryBtn, 'imageMemoryPolicy', readerPreferences.IMAGE_MEMORY_POLICIES],
-            [el.backgroundBtn, 'backgroundMode', BACKGROUND_MODES],
-            [el.tapPageBtn, 'tapPageNavigation']
-        ];
-        preferenceButtons.forEach(([button, key, modes]) => {
-            button.onclick = stop(() => {
-                if (modes) reader.cyclePreference(key, modes);
-                else reader.setPreference(key, !reader[key]);
-            });
-        });
+        for (const [key, { button }] of Object.entries(definitions)) {
+            el[button].onclick = stop(() => reader.cyclePreference(key));
+        }
         el.settingsBtn.onclick = stop(() => reader.toggleSettingsPanel());
         el.thumbnailsBtn.onclick = stop(() => reader.toggleThumbnails());
 
@@ -91,7 +72,7 @@
         });
         on(el.pageInput, 'blur', () => reader.jumpToPageFromInput());
 
-        el.selectionCancelBtn.onclick = () => reader.cancelScreenshotSelection(true);
+        el.selectionCancelBtn.onclick = () => reader.cancelScreenshotSelection();
         el.selectionFullBtn.onclick = () => reader.selectFullScreenshot();
         el.selectionCopyBtn.onclick = () => { void reader.saveSelectionScreenshot('copy'); };
         el.selectionDownloadBtn.onclick = () => { void reader.saveSelectionScreenshot('download'); };
@@ -112,12 +93,7 @@
 
         on(el.imgContainer, 'dblclick', (event) => {
             event.preventDefault();
-            reader.animateTransform(220);
-            if (Math.abs(reader.scale - 1) < 0.05) {
-                reader.zoomAt(event.clientX, event.clientY, reader.getDoubleClickScale());
-                return;
-            }
-            reader.resetScaleAndPan();
+            reader.toggleZoomAt(event.clientX, event.clientY);
         });
 
         on(el.imgContainer, 'mousedown', (event) => {

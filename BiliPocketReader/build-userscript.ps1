@@ -106,11 +106,6 @@ $Compat = @"
         addListener(listener) { changeListeners.add(listener); },
         removeListener(listener) { changeListeners.delete(listener); }
     };
-    chromeShim.runtime = chromeShim.runtime || {};
-    chromeShim.runtime.onMessage = chromeShim.runtime.onMessage || {
-        addListener() {},
-        removeListener() {}
-    };
     window.chrome = chromeShim;
 
     const css = $CssJson;

@@ -55,14 +55,9 @@
         addListener(listener) { changeListeners.add(listener); },
         removeListener(listener) { changeListeners.delete(listener); }
     };
-    chromeShim.runtime = chromeShim.runtime || {};
-    chromeShim.runtime.onMessage = chromeShim.runtime.onMessage || {
-        addListener() {},
-        removeListener() {}
-    };
     window.chrome = chromeShim;
 
-    const css = "/* ===== content-base.css ===== */\n/* Bilibili Toolbox — Spotify-inspired dark theme */\r\n\r\n:root {\r\n    --acc: #fb7299;\r\n    --acc-hover: #fc8bab;\r\n    --acc-active: #e86288;\r\n    --bg-deepest: #0a0a0a;\r\n    --bg-surface: #181818;\r\n    --bg-elevated: #1f1f1f;\r\n    --bg-overlay: rgba(20, 20, 20, 0.94);\r\n    --text-primary: #ffffff;\r\n    --text-secondary: #b3b3b3;\r\n    --text-muted: #7c7c7c;\r\n    --border-subtle: rgba(255, 255, 255, 0.12);\r\n    --border-strong: #4d4d4d;\r\n    --error: #f3727f;\r\n    --error-hover: #e86a77;\r\n    --shadow-heavy: 0 8px 24px rgba(0, 0, 0, 0.5);\r\n    --shadow-card: 0 4px 8px rgba(0, 0, 0, 0.3);\r\n    --shadow-float: 0 4px 16px rgba(251, 114, 153, 0.25);\r\n    --radius-sm: 6px;\r\n    --radius-md: 8px;\r\n    --radius-lg: 12px;\r\n    --radius-pill: 9999px;\r\n    --font: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif;\r\n}\r\n\r\n\n/* ===== content-toolbox.css ===== */\n/* ===== Floating star button ===== */\r\n#bilibili-fav-float-btn {\r\n    position: fixed;\r\n    bottom: 80px;\r\n    right: 20px;\r\n    width: 50px;\r\n    height: 50px;\r\n    background: var(--acc);\r\n    border-radius: 50%;\r\n    display: flex;\r\n    align-items: center;\r\n    justify-content: center;\r\n    font-size: 24px;\r\n    cursor: pointer;\r\n    box-shadow: var(--shadow-float);\r\n    z-index: 999999;\r\n    transition: transform 0.2s, box-shadow 0.2s, opacity 0.3s, visibility 0.3s;\r\n    line-height: 1;\r\n    text-align: center;\r\n}\r\n\r\n#bilibili-fav-float-btn:hover {\r\n    transform: scale(1.1);\r\n    box-shadow: 0 6px 20px rgba(251, 114, 153, 0.4);\r\n}\r\n\r\n#bilibili-fav-float-btn.dynamic-filter-active {\r\n    border-radius: var(--radius-sm);\r\n}\r\n\r\n#bilibili-fav-float-btn.bilibili-fav-video-hidden {\r\n    opacity: 0;\r\n}\r\n\r\n#bilibili-fav-float-btn.bilibili-fav-video-visible {\r\n    opacity: 1;\r\n}\r\n\r\n/* ===== Shared panel base ===== */\r\n#bilibili-fav-panel,\r\n#bilibili-toolbox-settings-panel {\r\n    position: fixed;\r\n    bottom: 140px;\r\n    right: 20px;\r\n    width: 280px;\r\n    background: var(--bg-overlay);\r\n    backdrop-filter: blur(20px);\r\n    -webkit-backdrop-filter: blur(20px);\r\n    border-radius: var(--radius-lg);\r\n    box-shadow: var(--shadow-heavy);\r\n    z-index: 1000000;\r\n    opacity: 0;\r\n    visibility: hidden;\r\n    transition: opacity 0.2s, transform 0.2s, visibility 0.2s;\r\n    font-family: var(--font);\r\n    transform: translateY(10px);\r\n    color: var(--text-primary);\r\n    border: 1px solid var(--border-subtle);\r\n}\r\n\r\n#bilibili-fav-panel {\r\n    --bilibili-fav-columns: 2;\r\n    --bilibili-fav-item-width: 130px;\r\n    --bilibili-fav-list-gap: 4px;\r\n    --bilibili-fav-list-padding-x: 10px;\r\n    width: calc(\r\n        var(--bilibili-fav-columns) * var(--bilibili-fav-item-width)\r\n        + (var(--bilibili-fav-columns) - 1) * var(--bilibili-fav-list-gap)\r\n        + var(--bilibili-fav-list-padding-x) * 2\r\n    );\r\n}\r\n\r\n#bilibili-toolbox-settings-panel {\r\n    width: 320px;\r\n    z-index: 1000001;\r\n}\r\n\r\n#bilibili-fav-panel.show,\r\n#bilibili-toolbox-settings-panel.show {\r\n    opacity: 1;\r\n    visibility: visible;\r\n    transform: translateY(0);\r\n}\r\n\r\n/* ===== Panel header ===== */\r\n.bilibili-fav-header {\r\n    display: flex;\r\n    justify-content: space-between;\r\n    align-items: center;\r\n    padding: 10px 16px;\r\n    border-bottom: 1px solid var(--border-subtle);\r\n    background: var(--bg-elevated);\r\n    color: var(--text-primary);\r\n    border-radius: var(--radius-lg) var(--radius-lg) 0 0;\r\n    font-weight: 600;\r\n    font-size: 14px;\r\n    letter-spacing: 0.3px;\r\n}\r\n\r\n.bilibili-fav-header-actions {\r\n    display: flex;\r\n    align-items: center;\r\n    gap: 6px;\r\n}\r\n\r\n/* ===== Panel content ===== */\r\n.bilibili-fav-content { max-height: 400px; overflow: auto; }\r\n\r\n.bilibili-fav-list {\r\n    padding: 8px var(--bilibili-fav-list-padding-x);\r\n    display: grid;\r\n    grid-template-columns: repeat(var(--bilibili-fav-columns, 2), var(--bilibili-fav-item-width));\r\n    gap: var(--bilibili-fav-list-gap);\r\n}\r\n\r\n.bilibili-fav-content::-webkit-scrollbar { width: 5px; }\r\n.bilibili-fav-content::-webkit-scrollbar-track { background: transparent; }\r\n.bilibili-fav-content::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 3px; }\r\n.bilibili-fav-content::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.25); }\r\n\r\n/* ===== Toolbox settings content ===== */\r\n.bilibili-toolbox-control-content {\r\n    padding: 14px;\r\n    display: flex;\r\n    flex-direction: column;\r\n    gap: 14px;\r\n}\r\n\r\n.bilibili-toolbox-control-section {\r\n    display: flex;\r\n    flex-direction: column;\r\n    gap: 10px;\r\n}\r\n\r\n.bilibili-toolbox-section-title {\r\n    color: var(--text-secondary);\r\n    font-size: 12px;\r\n    font-weight: 700;\r\n    line-height: 1;\r\n}\r\n\r\n.bilibili-toolbox-control-row {\r\n    display: flex;\r\n    align-items: center;\r\n    justify-content: space-between;\r\n    gap: 12px;\r\n    padding: 12px 14px;\r\n    border-radius: var(--radius-md);\r\n    background: var(--bg-surface);\r\n    cursor: pointer;\r\n    border: 1px solid var(--border-subtle);\r\n}\r\n\r\n.bilibili-toolbox-control-row-stack {\r\n    align-items: stretch;\r\n    cursor: default;\r\n    flex-direction: column;\r\n    gap: 10px;\r\n}\r\n\r\n.bilibili-toolbox-control-copy {\r\n    display: flex;\r\n    flex-direction: column;\r\n    gap: 4px;\r\n    min-width: 0;\r\n}\r\n\r\n.bilibili-toolbox-control-title {\r\n    font-size: 14px;\r\n    font-weight: 600;\r\n    color: var(--text-primary);\r\n}\r\n\r\n.bilibili-toolbox-control-desc {\r\n    font-size: 12px;\r\n    color: var(--text-secondary);\r\n    line-height: 1.4;\r\n}\r\n\r\n.bilibili-toolbox-segmented {\r\n    display: grid;\r\n    grid-template-columns: repeat(4, minmax(0, 1fr));\r\n    gap: 4px;\r\n    padding: 3px;\r\n    border-radius: var(--radius-pill);\r\n    background: var(--bg-deepest);\r\n    border: 1px solid var(--border-subtle);\r\n}\r\n\r\n.bilibili-toolbox-segmented button {\r\n    min-height: 30px;\r\n    padding: 0;\r\n    color: var(--text-secondary);\r\n    background: transparent;\r\n    border: none;\r\n    border-radius: var(--radius-pill);\r\n    cursor: pointer;\r\n    font: 600 13px/1 var(--font);\r\n}\r\n\r\n.bilibili-toolbox-segmented button:hover {\r\n    color: var(--text-primary);\r\n    background: rgba(255, 255, 255, 0.08);\r\n}\r\n\r\n.bilibili-toolbox-segmented button.active {\r\n    color: #fff;\r\n    background: var(--acc);\r\n}\r\n\r\n.bilibili-toolbox-keyword-input {\r\n    width: 100%;\r\n    min-height: 38px;\r\n    padding: 0 12px;\r\n    box-sizing: border-box;\r\n    color: var(--text-primary);\r\n    background: var(--bg-deepest);\r\n    border: 1px solid var(--border-subtle);\r\n    border-radius: var(--radius-md);\r\n    font-family: var(--font);\r\n    font-size: 13px;\r\n    outline: none;\r\n    transition: border-color 0.2s, box-shadow 0.2s, opacity 0.2s;\r\n}\r\n\r\n.bilibili-toolbox-keyword-input::placeholder {\r\n    color: var(--text-muted);\r\n}\r\n\r\n.bilibili-toolbox-keyword-input:focus {\r\n    border-color: var(--acc);\r\n    box-shadow: 0 0 0 2px rgba(251, 114, 153, 0.18);\r\n}\r\n\r\n/* ===== Toggle switch ===== */\r\n.bilibili-toolbox-switch {\r\n    position: relative;\r\n    width: 46px;\r\n    height: 28px;\r\n    flex-shrink: 0;\r\n}\r\n\r\n.bilibili-toolbox-switch input {\r\n    position: absolute;\r\n    inset: 0;\r\n    opacity: 0;\r\n    cursor: pointer;\r\n    margin: 0;\r\n}\r\n\r\n.bilibili-toolbox-switch-slider {\r\n    position: absolute;\r\n    inset: 0;\r\n    border-radius: var(--radius-pill);\r\n    background: rgba(255, 255, 255, 0.2);\r\n    transition: background 0.2s;\r\n}\r\n\r\n.bilibili-toolbox-switch-slider::before {\r\n    content: \"\";\r\n    position: absolute;\r\n    top: 3px;\r\n    left: 3px;\r\n    width: 22px;\r\n    height: 22px;\r\n    border-radius: 50%;\r\n    background: #fff;\r\n    transition: transform 0.2s;\r\n    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);\r\n}\r\n\r\n.bilibili-toolbox-switch input:checked + .bilibili-toolbox-switch-slider {\r\n    background: var(--acc);\r\n}\r\n\r\n.bilibili-toolbox-switch input:checked + .bilibili-toolbox-switch-slider::before {\r\n    transform: translateX(18px);\r\n}\r\n\r\n/* ===== Empty state ===== */\r\n.bilibili-fav-empty { grid-column: 1 / -1; text-align: center; color: var(--text-muted); padding: 40px 20px; font-size: 14px; }\r\n\r\n/* ===== Toast message ===== */\r\n.bilibili-fav-msg { padding: 8px; text-align: center; font-size: 12px; display: none; }\r\n\r\n/* ===== Pill buttons (global) ===== */\r\n.bilibili-fav-add-btn,\r\n.bilibili-fav-control-btn,\r\n.bilibili-toolbox-export-btn,\r\n.bilibili-toolbox-import-btn {\r\n    padding: 10px 0;\r\n    font-size: 13px;\r\n    font-weight: 600;\r\n    border: none;\r\n    border-radius: var(--radius-pill);\r\n    cursor: pointer;\r\n    transition: all 0.2s;\r\n    color: var(--text-primary);\r\n    letter-spacing: 0.3px;\r\n    flex: 1;\r\n}\r\n\r\n.bilibili-fav-add-btn {\r\n    padding: 8px 16px;\r\n    flex: none;\r\n}\r\n\r\n.bilibili-fav-control-btn {\r\n    display: none;\r\n    padding: 8px 12px;\r\n    flex: none;\r\n}\r\n\r\n/* Primary pill — accent fill */\r\n.bilibili-fav-add-btn,\r\n.bilibili-fav-control-btn,\r\n.bilibili-toolbox-export-btn {\r\n    background: var(--acc);\r\n    color: #fff;\r\n}\r\n\r\n.bilibili-fav-add-btn:hover,\r\n.bilibili-fav-control-btn:hover,\r\n.bilibili-toolbox-export-btn:hover {\r\n    background: var(--acc-hover);\r\n}\r\n\r\n/* Secondary pill — dark fill */\r\n.bilibili-toolbox-import-btn {\r\n    background: var(--bg-elevated);\r\n    border: 1px solid var(--border-strong);\r\n}\r\n\r\n.bilibili-toolbox-import-btn:hover {\r\n    background: #2a2a2a;\r\n}\r\n\r\n/* ===== Button group layout ===== */\r\n.bilibili-toolbox-control-actions {\r\n    display: flex;\r\n    gap: 8px;\r\n    padding: 0 16px 16px;\r\n}\r\n\r\n/* ===== Export text document ===== */\r\n.bilibili-toolbox-export-dialog {\r\n    position: fixed;\r\n    inset: 0;\r\n    z-index: 1000002;\r\n    display: flex;\r\n    align-items: center;\r\n    justify-content: center;\r\n    padding: 16px;\r\n    background: rgba(0, 0, 0, 0.72);\r\n}\r\n\r\n.bilibili-toolbox-export-document {\r\n    display: flex;\r\n    width: min(640px, 100%);\r\n    max-height: min(720px, 86vh);\r\n    flex-direction: column;\r\n    overflow: hidden;\r\n    background: var(--bg-elevated);\r\n    border: 1px solid var(--border-subtle);\r\n    border-radius: var(--radius-md);\r\n    box-shadow: var(--shadow-heavy);\r\n}\r\n\r\n.bilibili-toolbox-export-header {\r\n    display: flex;\r\n    min-height: 44px;\r\n    align-items: center;\r\n    justify-content: space-between;\r\n    padding: 0 14px;\r\n    color: var(--text-primary);\r\n    font-size: 14px;\r\n    font-weight: 600;\r\n    border-bottom: 1px solid var(--border-subtle);\r\n}\r\n\r\n.bilibili-toolbox-export-close {\r\n    display: inline-flex;\r\n    width: 30px;\r\n    height: 30px;\r\n    align-items: center;\r\n    justify-content: center;\r\n    padding: 0;\r\n    color: var(--text-secondary);\r\n    background: transparent;\r\n    border: none;\r\n    border-radius: 50%;\r\n    cursor: pointer;\r\n    font-size: 22px;\r\n    line-height: 1;\r\n}\r\n\r\n.bilibili-toolbox-export-close:hover {\r\n    color: var(--text-primary);\r\n    background: rgba(255, 255, 255, 0.1);\r\n}\r\n\r\n.bilibili-toolbox-export-text {\r\n    width: 100%;\r\n    min-height: min(560px, 72vh);\r\n    padding: 14px;\r\n    resize: vertical;\r\n    box-sizing: border-box;\r\n    color: var(--text-primary);\r\n    background: var(--bg-deepest);\r\n    border: none;\r\n    outline: none;\r\n    font-family: Consolas, \"Courier New\", monospace;\r\n    font-size: 13px;\r\n    line-height: 1.5;\r\n}\r\n\r\n.bilibili-toolbox-export-footer {\r\n    display: flex;\r\n    min-height: 52px;\r\n    align-items: center;\r\n    justify-content: space-between;\r\n    gap: 12px;\r\n    padding: 8px 12px;\r\n    border-top: 1px solid var(--border-subtle);\r\n}\r\n\r\n.bilibili-toolbox-export-status {\r\n    color: var(--text-secondary);\r\n    font-size: 12px;\r\n    line-height: 1.4;\r\n}\r\n\r\n.bilibili-toolbox-export-status.is-error {\r\n    color: var(--error);\r\n}\r\n\r\n.bilibili-toolbox-export-actions {\r\n    display: flex;\r\n    flex-shrink: 0;\r\n    align-items: center;\r\n    gap: 8px;\r\n}\r\n\r\n.bilibili-toolbox-export-clipboard,\r\n.bilibili-toolbox-export-confirm {\r\n    flex-shrink: 0;\r\n    padding: 8px 18px;\r\n    color: #fff;\r\n    background: var(--acc);\r\n    border: none;\r\n    border-radius: var(--radius-pill);\r\n    cursor: pointer;\r\n    font-size: 13px;\r\n    font-weight: 600;\r\n}\r\n\r\n.bilibili-toolbox-export-clipboard:hover,\r\n.bilibili-toolbox-export-confirm:hover {\r\n    background: var(--acc-hover);\r\n}\r\n\r\n/* ===== Favorite list items ===== */\r\n.bilibili-fav-item-link {\r\n    display: block;\r\n    text-decoration: none;\r\n    color: inherit;\r\n    width: var(--bilibili-fav-item-width);\r\n    min-width: 0;\r\n    position: relative;\r\n}\r\n\r\n.bilibili-fav-item {\r\n    display: flex;\r\n    flex-direction: column;\r\n    align-items: center;\r\n    padding: 8px 6px 10px;\r\n    border-radius: var(--radius-md);\r\n    transition: background 0.2s;\r\n    text-align: center;\r\n    position: relative;\r\n    overflow: hidden;\r\n    height: 88px;\r\n    box-sizing: border-box;\r\n    background: transparent;\r\n}\r\n\r\n.bilibili-fav-item[data-readlist=\"true\"] { padding: 0; }\r\n\r\n.bilibili-fav-item-link:hover .bilibili-fav-item {\r\n    background: var(--bg-surface);\r\n}\r\n\r\n.bilibili-fav-item-info {\r\n    display: flex;\r\n    flex-direction: column;\r\n    align-items: center;\r\n    width: 100%;\r\n    height: 100%;\r\n    position: relative;\r\n    z-index: 1;\r\n}\r\n\r\n.bilibili-fav-item[data-readlist=\"true\"] .bilibili-fav-item-info {\r\n    padding: 0;\r\n    overflow: hidden;\r\n    border-radius: inherit;\r\n}\r\n\r\n/* ===== Avatar — round, no border ===== */\r\n.bilibili-fav-avatar {\r\n    width: 44px;\r\n    height: 44px;\r\n    border-radius: 50%;\r\n    object-fit: cover;\r\n    position: relative;\r\n    z-index: 1;\r\n    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);\r\n}\r\n\r\n.bilibili-fav-avatar.square {\r\n    border-radius: var(--radius-md);\r\n}\r\n\r\n.bilibili-fav-avatar.cover {\r\n    display: block;\r\n    width: 100%;\r\n    height: 100%;\r\n    border-radius: var(--radius-md);\r\n    box-shadow: none;\r\n    position: absolute;\r\n    inset: 0;\r\n}\r\n\r\n/* ===== Name label ===== */\r\n.bilibili-fav-name {\r\n    font-size: 12px;\r\n    color: var(--text-primary);\r\n    font-weight: 500;\r\n    max-width: 100%;\r\n    overflow: hidden;\r\n    text-overflow: ellipsis;\r\n    white-space: nowrap;\r\n    position: relative;\r\n    z-index: 1;\r\n    margin-top: 6px;\r\n}\r\n\r\n.bilibili-fav-item[data-readlist=\"true\"] .bilibili-fav-name {\r\n    position: absolute;\r\n    bottom: 0;\r\n    left: 0;\r\n    right: 0;\r\n    color: #fff;\r\n    background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));\r\n    padding: 20px 8px 8px;\r\n    border-radius: 0 0 var(--radius-md) var(--radius-md);\r\n    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);\r\n    font-weight: 600;\r\n}\r\n\r\n/* ===== Delete button — ghost pill ===== */\r\n.bilibili-fav-delete {\r\n    position: absolute;\r\n    top: 4px;\r\n    right: 4px;\r\n    display: flex;\r\n    align-items: center;\r\n    justify-content: center;\r\n    width: 20px;\r\n    height: 20px;\r\n    padding: 0;\r\n    font-size: 14px;\r\n    line-height: 1;\r\n    color: var(--text-primary);\r\n    background: rgba(0, 0, 0, 0.5);\r\n    border: none;\r\n    border-radius: 50%;\r\n    appearance: none;\r\n    cursor: pointer;\r\n    transition: all 0.2s;\r\n    z-index: 2;\r\n    opacity: 0;\r\n}\r\n\r\n.bilibili-fav-item:hover .bilibili-fav-delete { opacity: 1; }\r\n.bilibili-fav-delete:hover { background: var(--error); }\r\n\r\n/* ===== Dynamic filter visibility ===== */\r\n.bilibili-toolbox-dynamic-filter-active .bili-dyn-list__item:not(.bilibili-toolbox-dynamic-filter-ready),\r\n.bilibili-toolbox-dynamic-filter-active .bili-dyn-item:not(.bilibili-toolbox-dynamic-filter-ready),\r\n.bilibili-toolbox-dynamic-filter-active .bili-opus-view:not(.bilibili-toolbox-dynamic-filter-ready),\r\n.bilibili-toolbox-hide-forward-dynamic { display: none !important; }\r\n\r\n/* ══════════════════════════════════════ */\r\n\n/* ===== content-reader.css ===== */\n/*  Comic Reader — Spotify dark theme   */\r\n/* ══════════════════════════════════════ */\r\n\r\n.comic-entry-btn {\r\n    position: fixed;\r\n    bottom: 24px;\r\n    right: 24px;\r\n    z-index: 9999;\r\n    display: inline-flex;\r\n    align-items: center;\r\n    justify-content: center;\r\n    padding: 10px 18px;\r\n    cursor: pointer;\r\n    background: var(--acc);\r\n    color: #fff;\r\n    border: none;\r\n    border-radius: 24px;\r\n    font-size: 20px;\r\n    line-height: 1;\r\n    box-shadow: 0 4px 16px rgba(251,114,153,0.3);\r\n}\r\n\r\n.comic-entry-btn-touch {\r\n    bottom: 16px;\r\n    right: 16px;\r\n    padding: 12px 16px;\r\n    font-size: 18px;\r\n}\r\n\r\n#comic-reader-overlay {\r\n    position: fixed;\r\n    inset: 0;\r\n    background: var(--bg-deepest);\r\n    z-index: 10000;\r\n    display: flex;\r\n    flex-direction: column;\r\n    align-items: center;\r\n    justify-content: center;\r\n    overflow: hidden;\r\n    touch-action: none;\r\n    overscroll-behavior: none;\r\n    isolation: isolate;\r\n}\r\n\r\n.comic-page-stage {\r\n    position: absolute;\r\n    inset: 0;\r\n    overflow: hidden;\r\n    pointer-events: none;\r\n}\r\n.comic-page-current { pointer-events: auto; }\r\n.comic-page-neighbor { visibility: hidden; }\r\n.comic-page-loading {\r\n    position: absolute;\r\n    inset: 0;\r\n    display: grid;\r\n    place-items: center;\r\n    color: var(--text-primary);\r\n    font-size: 14px;\r\n}\r\n\r\n.comic-img-container,\r\n.comic-swipe-images {\r\n    position: absolute;\n    inset: 0;\n    z-index: 0;\n    display: flex;\r\n    width: 100%;\r\n    height: 100%;\r\n    align-items: center;\r\n    justify-content: center;\r\n    gap: 4px;\r\n    padding: 0;\r\n    margin: 0;\r\n    cursor: grab;\r\n    touch-action: none;\n    transform-origin: center center;\n    min-width: 0;\n    min-height: 0;\n}\n\n.comic-img-container.is-grabbing,\r\n.comic-img-container.is-grabbing img { cursor: grabbing; }\r\n\r\n.comic-img-container img,\r\n.comic-swipe-images img {\r\n    filter: var(--comic-image-filter, none);\r\n}\r\n\r\n/* ===== Reader control panels ===== */\r\n.comic-controls,\r\n.comic-settings-controls {\n    box-sizing: border-box;\n    position: fixed;\r\n    display: flex;\r\n    flex-direction: column;\r\n    gap: 6px;\r\n    background: var(--bg-elevated);\n    padding: 8px 10px;\r\n    border-radius: var(--radius-lg);\r\n    border: 1px solid var(--border-subtle);\r\n    color: var(--text-primary);\r\n    z-index: 10001;\r\n    transition: opacity 0.5s;\r\n    opacity: 1;\r\n    box-shadow: var(--shadow-heavy);\r\n}\r\n\r\n.comic-controls.is-hidden,\r\n.comic-settings-controls.is-hidden { opacity: 0; }\r\n\r\n.comic-controls { bottom: 24px; right: 24px; max-width: calc(100% - 48px); }\n.comic-settings-controls {\n    top: 24px;\n    right: 24px;\n    max-height: calc(100% - 48px);\n    overflow-y: auto;\n}\n.comic-controls .comic-reader-row { flex-wrap: wrap; }\n.comic-settings-controls \u003e .comic-btn { flex-shrink: 0; }\n\r\n.comic-settings-panel {\r\n    box-sizing: border-box;\r\n    position: fixed;\r\n    left: 50%;\r\n    top: 50%;\r\n    z-index: 10002;\r\n    display: flex;\r\n    flex-direction: column;\r\n    gap: 8px;\r\n    width: min(420px, calc(100vw - 32px));\r\n    max-height: calc(100vh - 24px);\r\n    max-height: calc(100dvh - 24px);\r\n    overflow-y: auto;\r\n    padding: 14px;\r\n    color: var(--text-primary);\r\n    background: var(--bg-elevated);\n    border: 1px solid var(--border-subtle);\r\n    border-radius: var(--radius-md);\r\n    box-shadow: var(--shadow-heavy);\r\n    opacity: 0;\r\n    visibility: hidden;\r\n    pointer-events: none;\r\n    transform: translate(-50%, -50%) scale(0.96);\r\n    transition: opacity 0.18s ease-out, transform 0.18s ease-out, visibility 0.18s;\r\n}\r\n\r\n.comic-settings-panel.show {\r\n    opacity: 1;\r\n    visibility: visible;\r\n    pointer-events: auto;\r\n    transform: translate(-50%, -50%) scale(1);\r\n}\r\n\r\n.comic-settings-heading {\r\n    margin: 0;\r\n    font: 600 17px/1.4 var(--font);\r\n    color: var(--text-primary);\r\n}\r\n\r\n.comic-settings-hint {\r\n    margin: 0;\r\n    font: 12px/1.4 var(--font);\r\n    color: var(--text-secondary);\r\n}\r\n\r\n.comic-settings-grid {\r\n    display: grid;\r\n    grid-template-columns: repeat(2, minmax(0, 1fr));\r\n    gap: 8px;\r\n}\r\n\r\n.comic-setting-btn {\r\n    position: relative;\r\n    display: flex;\r\n    flex-direction: column;\r\n    align-items: flex-start;\r\n    justify-content: center;\r\n    gap: 5px;\r\n    box-sizing: border-box;\r\n    min-width: 0;\r\n    min-height: 66px;\r\n    padding: 10px 12px;\r\n    border: 1px solid var(--border-subtle);\r\n    border-radius: var(--radius-md);\r\n    background: rgba(255, 255, 255, 0.035);\r\n    color: var(--text-primary);\r\n    font-family: var(--font);\r\n    text-align: left;\r\n    cursor: pointer;\r\n    touch-action: manipulation;\r\n    transition: background .15s, border-color .15s;\r\n}\r\n\r\n.comic-setting-label {\r\n    font-size: 12px;\r\n    line-height: 1.3;\r\n    color: var(--text-secondary);\r\n}\r\n\r\n.comic-animation-card {\r\n    position: relative;\r\n    min-width: 0;\r\n}\r\n\r\n.comic-animation-card \u003e .comic-setting-btn {\r\n    width: 100%;\r\n    height: 100%;\r\n    padding-right: 76px;\r\n}\r\n\r\n.comic-transition-toggle {\r\n    position: absolute;\r\n    right: 5px;\r\n    top: 50%;\r\n    transform: translateY(-50%);\r\n    min-height: 44px;\r\n    padding: 0 8px;\r\n    border: 1px solid var(--border-subtle);\r\n    border-radius: var(--radius-md);\r\n    background: var(--bg-secondary, #252525);\r\n    color: var(--text-secondary);\r\n    font: 12px var(--font);\r\n    cursor: pointer;\r\n    touch-action: manipulation;\r\n}\r\n\r\n.comic-transition-toggle[aria-checked=\"true\"] {\r\n    color: var(--acc-hover);\r\n    border-color: var(--acc);\r\n}\r\n\r\n.comic-transition-toggle:focus-visible {\r\n    outline: 2px solid var(--acc);\r\n    outline-offset: 2px;\r\n}\r\n\r\n.comic-setting-value {\r\n    font-size: 16px;\r\n    font-weight: 600;\r\n    line-height: 1.35;\r\n}\r\n\r\n.comic-setting-content {\r\n    display: flex;\r\n    width: 100%;\r\n    align-items: center;\r\n    justify-content: space-between;\r\n    gap: 8px;\r\n}\r\n\r\n.comic-setting-preview {\r\n    display: inline-flex;\r\n    align-items: center;\r\n    justify-content: center;\r\n    width: 50px;\r\n    height: 22px;\r\n    flex-shrink: 0;\r\n    opacity: .85;\r\n    pointer-events: none;\r\n}\r\n\r\n.comic-setting-arrow {\r\n    position: relative;\r\n    width: 50px;\r\n    height: 22px;\r\n}\r\n\r\n.comic-setting-arrow::before {\r\n    content: \u0027\u0027;\r\n    position: absolute;\r\n    left: 0;\r\n    right: 1px;\r\n    top: 10px;\r\n    height: 2px;\r\n    background: currentColor;\r\n}\r\n\r\n.comic-setting-arrow::after {\r\n    content: \u0027\u0027;\r\n    position: absolute;\r\n    top: 5px;\r\n    right: 1px;\r\n    width: 10px;\r\n    height: 10px;\r\n    border-top: 2px solid currentColor;\r\n    border-right: 2px solid currentColor;\r\n    transform: rotate(45deg);\r\n}\r\n\r\n.comic-setting-btn[data-preference-key=\"isRightToLeft\"][data-value=\"true\"] .comic-setting-arrow {\r\n    transform: rotate(180deg);\r\n}\r\n\r\n.comic-setting-btn:where([data-preference-key=\"tapPageNavigation\"][aria-pressed=\"true\"]) {\r\n    border-color: rgba(251, 114, 153, .45);\r\n    background: rgba(251, 114, 153, .10);\r\n}\r\n\r\n.comic-setting-btn:where([data-preference-key=\"tapPageNavigation\"][aria-pressed=\"true\"]) .comic-setting-value {\r\n    color: var(--acc-hover);\r\n}\r\n\r\n.comic-setting-btn:hover {\r\n    border-color: var(--acc);\r\n    background: rgba(251, 114, 153, .15);\r\n}\r\n\r\n.comic-setting-btn:focus-visible {\r\n    outline: 2px solid var(--acc);\r\n    outline-offset: 2px;\r\n}\r\n\r\n@media (max-height: 480px) {\r\n    .comic-settings-panel { padding: 10px; gap: 6px; }\r\n    .comic-settings-grid { gap: 6px; }\r\n    .comic-setting-btn { min-height: 48px; padding: 6px 10px; gap: 2px; }\r\n    .comic-setting-label { font-size: 11px; }\r\n    .comic-setting-value { font-size: 14px; }\r\n}\r\n\r\n@media (min-width: 481px) and (max-height: 480px) {\r\n    .comic-settings-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }\r\n    .comic-setting-btn[data-preference-key=\"preloadPages\"] { grid-column: 1; }\r\n}\r\n\r\n.comic-reader-row {\r\n    display: flex;\r\n    gap: 6px;\r\n    align-items: center;\r\n    justify-content: center;\r\n}\r\n\r\n.comic-reader-row-wrap { flex-wrap: wrap; }\n\n/* Thumbnail navigation stays separate from the full-size image cache. */\n#comic-reader-overlay.thumbnails-open { touch-action: pan-y; }\n.comic-thumbnails-panel[hidden] { display: none; }\n.comic-thumbnails-panel {\n    position: absolute;\n    inset: 0;\n    z-index: 10003;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    padding: 12px;\n    box-sizing: border-box;\n    background: rgba(0, 0, 0, .55);\n    touch-action: pan-y;\n}\n.comic-thumbnails-dialog {\n    box-sizing: border-box;\n    display: flex;\n    flex-direction: column;\n    width: min(720px, 100%);\n    max-height: 80%;\n    padding: 18px;\n    border: 1px solid var(--border-subtle);\n    border-radius: var(--radius-lg);\n    background: var(--bg-deepest);\n    color: var(--text-primary);\n    box-shadow: var(--shadow-heavy);\n}\n.comic-thumbnails-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }\n.comic-thumbnails-header h2 { margin: 0; font-size: 18px; font-weight: 600; color: inherit; }\n.comic-thumbnails-hint { margin: 6px 0 14px; font-size: 12px; color: var(--text-secondary); }\n.comic-thumbnails-grid {\n    position: relative;\n    display: grid;\n    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));\n    gap: 10px;\n    min-height: 0;\n    overflow-y: auto;\n    overscroll-behavior: contain;\n    touch-action: pan-y;\n    padding: 4px;\n    scrollbar-gutter: stable;\n}\n.comic-thumbnail {\n    display: flex;\n    flex-direction: column;\n    gap: 6px;\n    min-width: 0;\n    padding: 6px;\n    border: 2px solid transparent;\n    border-radius: 10px;\n    background: rgba(255, 255, 255, .06);\n    color: var(--text-primary);\n    cursor: pointer;\n    font: inherit;\n    touch-action: pan-y;\n}\n.comic-thumbnail-preview {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    width: 100%;\n    height: 132px;\n    overflow: hidden;\n    border-radius: 4px;\n    background: rgba(0, 0, 0, .25);\n    color: var(--text-secondary);\n    font-size: 12px;\n}\n.comic-thumbnail-preview img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }\n.comic-thumbnail-number { font-size: 13px; line-height: 20px; }\n.comic-thumbnail:hover { background: rgba(251, 114, 153, .12); }\n.comic-thumbnail.is-current { border-color: var(--acc); background: rgba(251, 114, 153, .16); }\n.comic-thumbnail.is-current .comic-thumbnail-number { color: var(--acc-hover); font-weight: 700; }\n.comic-thumbnail:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 1px; }\n@media (max-width: 480px) {\n    .comic-thumbnails-dialog { padding: 12px; max-height: 90%; }\n    .comic-thumbnails-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }\n    .comic-thumbnail-preview { height: 110px; }\n    #comic-reader-overlay.reader-compact .comic-reader-row { flex-wrap: wrap; }\n}\n\r\n.comic-page-info {\r\n    display: inline-flex;\r\n    align-items: center;\r\n    justify-content: center;\r\n    gap: 4px;\r\n    font-size: 14px;\r\n    min-width: 68px;\r\n    min-height: 32px;\r\n    padding: 0 2px;\r\n    color: var(--text-primary);\r\n    cursor: pointer;\r\n    white-space: nowrap;\r\n}\r\n\r\n.comic-page-display {\r\n    display: inline;\r\n}\r\n\r\n.comic-page-input {\r\n    display: none;\r\n    width: 44px;\r\n    height: 32px;\r\n    padding: 0 8px;\r\n    color: var(--text-primary);\r\n    background: var(--bg-deepest);\r\n    border: 1px solid var(--border-subtle);\r\n    border-radius: var(--radius-pill);\r\n    font: inherit;\r\n    text-align: center;\r\n    outline: none;\r\n}\r\n\r\n.comic-page-input:focus {\r\n    border-color: var(--acc);\r\n    box-shadow: 0 0 0 2px rgba(251, 114, 153, 0.18);\r\n}\r\n\r\n.comic-page-range {\r\n    display: none;\r\n    color: var(--text-secondary);\r\n}\r\n\r\n.comic-page-info.is-editing {\r\n    cursor: text;\r\n    justify-content: flex-start;\r\n}\r\n\r\n.comic-page-info.is-editing .comic-page-display {\r\n    display: none;\r\n}\r\n\r\n.comic-page-info.is-editing .comic-page-input,\r\n.comic-page-info.is-editing .comic-page-range {\r\n    display: inline-flex;\r\n}\r\n\r\n/* ===== Reader pill buttons ===== */\r\n.comic-btn {\r\n    padding: 8px 16px;\r\n    cursor: pointer;\r\n    background: var(--bg-elevated);\r\n    color: var(--text-primary);\r\n    border: 1px solid var(--border-strong);\r\n    border-radius: var(--radius-pill);\r\n    font-size: 13px;\r\n    font-weight: 500;\r\n    letter-spacing: 0.3px;\r\n    transition: background 0.15s, border-color 0.15s;\r\n}\r\n\r\n.comic-btn-alt {\r\n    background: transparent;\r\n    border-color: var(--border-subtle);\r\n}\r\n\r\n.comic-btn:hover { background: #2a2a2a; }\r\n\r\n.comic-btn-alt:hover { background: var(--bg-elevated); }\r\n\r\n.comic-btn.active {\r\n    background: var(--acc);\r\n    border-color: var(--acc);\r\n    color: #fff;\r\n}\r\n.comic-btn.active:hover { background: var(--acc-hover); }\r\n\r\n/* ===== Reader toast ===== */\r\n.comic-toast {\r\n    position: fixed;\r\n    left: 50%;\r\n    transform: translateX(-50%);\r\n    padding: 8px 16px;\r\n    border-radius: var(--radius-pill);\r\n    font-size: 13px;\r\n    font-weight: 500;\r\n    color: var(--text-primary);\r\n    z-index: 10004;\r\n    opacity: 0;\r\n    transition: opacity 0.2s;\r\n    pointer-events: none;\r\n    background: var(--bg-overlay);\r\n    backdrop-filter: blur(12px);\r\n    -webkit-backdrop-filter: blur(12px);\r\n    border: 1px solid var(--border-subtle);\r\n    box-shadow: var(--shadow-card);\r\n    top: 18px;\r\n}\r\n\r\n.comic-toast.is-visible { opacity: 1; }\r\n\r\n.comic-toast.is-error { background: rgba(180, 40, 40, 0.94); }\r\n\r\n/* ===== Reader images ===== */\r\n#comic-reader-overlay img {\r\n    cursor: grab;\r\n    display: block;\r\n    max-width: none;\r\n    max-height: none;\r\n    object-fit: contain;\r\n    box-shadow: 0 0 30px rgba(0, 0, 0, 0.4);\r\n    touch-action: none;\r\n    user-select: none;\r\n    -webkit-user-drag: none;\r\n    flex-shrink: 0;\r\n}\r\n\r\n#comic-reader-overlay .comic-img-full,\r\n#comic-reader-overlay .comic-img-half {\r\n    max-width: none;\r\n    max-height: none;\r\n}\r\n\r\n/* ===== Screenshot selection ===== */\r\n.comic-selection-overlay {\r\n    position: fixed;\r\n    inset: 0;\r\n    z-index: 10003;\r\n    display: none;\r\n    cursor: crosshair;\r\n    touch-action: none;\r\n    isolation: isolate;\r\n    background: rgba(10,10,10,0.01);\r\n}\r\n\r\n.comic-selection-hint {\r\n    position: fixed;\r\n    top: 18px;\r\n    right: 92px;\r\n    z-index: 3;\r\n    box-sizing: border-box;\r\n    width: 236px;\r\n    max-width: calc(100vw - 110px);\r\n    padding: 10px 12px;\r\n    border-radius: var(--radius-md);\r\n    background: rgba(15,15,15,0.92);\r\n    color: #fff;\r\n    font-size: 13px;\r\n    line-height: 1.45;\r\n    text-align: left;\r\n    pointer-events: none;\r\n    border: 1px solid var(--border-subtle);\r\n    box-shadow: var(--shadow-card);\r\n}\r\n\r\n.comic-selection-toolbar {\r\n    position: fixed;\r\n    top: 18px;\r\n    right: 18px;\r\n    z-index: 4;\r\n    display: flex;\r\n    flex-direction: column;\r\n    width: 64px;\r\n    max-height: calc(100vh - 36px);\r\n    overflow-y: auto;\r\n    gap: 10px;\r\n    align-items: stretch;\r\n}\r\n\r\n.comic-selection-action {\r\n    box-sizing: border-box;\r\n    min-width: 64px;\r\n    min-height: 44px;\r\n    flex-shrink: 0;\r\n    padding: 10px 12px;\r\n    border: none;\r\n    border-radius: var(--radius-pill);\r\n    color: #fff;\r\n    font-size: 13px;\r\n    line-height: 1.3;\r\n    cursor: pointer;\r\n    box-shadow: 0 4px 12px rgba(0,0,0,0.25);\r\n}\r\n\r\n.comic-selection-copy { background: var(--acc); }\r\n.comic-selection-download { background: #287f55; }\r\n.comic-selection-full { background: #3467a8; }\r\n.comic-selection-cancel { background: #d33; }\r\n\r\n.comic-selection-action.is-disabled {\r\n    opacity: 0.45;\r\n    cursor: not-allowed;\r\n}\r\n\r\n.comic-selection-box {\r\n    position: absolute;\r\n    z-index: 1;\r\n    display: none;\r\n    border: 2px dashed var(--acc);\r\n    background: rgba(251,114,153,0.18);\r\n    box-shadow: 0 0 0 1px rgba(255,255,255,0.25) inset;\r\n    cursor: move;\r\n    pointer-events: auto;\r\n}\r\n\r\n.comic-sel-handle {\r\n    position: absolute;\r\n    width: 28px;\r\n    height: 28px;\r\n    pointer-events: auto;\r\n    display: none;\r\n    z-index: 2;\r\n    transform: translate(-50%,-50%);\r\n    touch-action: none;\r\n}\r\n\r\n.comic-sel-handle::after {\r\n    content: \"\";\r\n    position: absolute;\r\n    left: 50%;\r\n    top: 50%;\r\n    width: 12px;\r\n    height: 12px;\r\n    background: var(--acc);\r\n    border: 2px solid #fff;\r\n    border-radius: 50%;\r\n    box-shadow: 0 1px 4px rgba(0,0,0,0.4);\r\n    transform: translate(-50%,-50%);\r\n}\r\n\r\n.comic-sel-handle[data-dir=\"n\"],\r\n.comic-sel-handle[data-dir=\"s\"] {\r\n    width: max(28px, calc(100% - 40px));\r\n}\r\n\r\n.comic-sel-handle[data-dir=\"e\"],\r\n.comic-sel-handle[data-dir=\"w\"] {\r\n    height: max(28px, calc(100% - 40px));\r\n}\r\n\r\n.comic-sel-handle[data-dir=\"nw\"],\r\n.comic-sel-handle[data-dir=\"ne\"],\r\n.comic-sel-handle[data-dir=\"se\"],\r\n.comic-sel-handle[data-dir=\"sw\"] {\r\n    width: 34px;\r\n    height: 34px;\r\n    z-index: 3;\r\n}\r\n\r\n/* ===== Compact layout (mobile) ===== */\r\n#comic-reader-overlay.reader-compact .comic-btn {\r\n    min-width: 54px;\r\n    min-height: 44px;\r\n    padding: 10px 12px;\r\n    font-size: 14px;\r\n}\r\n\r\n#comic-reader-overlay.reader-compact .comic-controls {\r\n    left: auto;\r\n    right: max(12px, env(safe-area-inset-right));\r\n    bottom: max(12px, env(safe-area-inset-bottom));\r\n    width: fit-content;\r\n    max-width: calc(100vw - 24px);\r\n    padding: 8px 12px;\r\n}\r\n\r\n#comic-reader-overlay.reader-compact .comic-settings-controls {\r\n    top: max(12px, env(safe-area-inset-top));\r\n    left: auto;\r\n    right: max(12px, env(safe-area-inset-right));\r\n    width: fit-content;\r\n    max-width: 96px;\r\n    flex-direction: column;\n    flex-wrap: nowrap;\n    justify-content: flex-start;\n    max-height: 40vh;\r\n    overflow-y: auto;\r\n    padding: 8px 12px;\r\n}\r\n\r\n#comic-reader-overlay.reader-compact .comic-settings-panel {\n    padding: 10px;\n}\n\n@media (max-height: 480px) {\n    #comic-reader-overlay.reader-compact .comic-settings-controls {\n        display: grid;\n        grid-template-columns: repeat(2, minmax(0, 1fr));\n        max-width: calc(100vw - 24px);\n        max-height: calc(100dvh - 24px);\n    }\n}\n\r\n#comic-reader-overlay.reader-compact .comic-toast {\r\n    top: 12px;\r\n    max-width: calc(100vw - 24px);\r\n}\r\n\r\n#comic-reader-overlay.reader-compact .comic-selection-hint {\r\n    top: 12px;\r\n    right: 86px;\r\n    max-width: calc(100vw - 98px);\r\n    font-size: 12px;\r\n}\r\n\r\n#comic-reader-overlay.reader-compact .comic-selection-toolbar {\r\n    top: 12px;\r\n    right: 12px;\r\n    max-height: calc(100vh - 24px);\r\n}\r\n\r\n#comic-reader-overlay.reader-compact .comic-selection-action {\r\n    padding: 10px 12px;\r\n    font-size: 12px;\r\n}\r\n\n/* ===== content-responsive.css ===== */\n@media (hover: none), (pointer: coarse) {\r\n    #bilibili-fav-float-btn.bilibili-fav-touch {\r\n        bottom: max(76px, env(safe-area-inset-bottom));\r\n        right: max(16px, env(safe-area-inset-right));\r\n        width: 54px;\r\n        height: 54px;\r\n        font-size: 24px;\r\n        opacity: 1 !important;\r\n        visibility: visible !important;\r\n    }\r\n\r\n    #bilibili-fav-panel,\r\n    #bilibili-toolbox-settings-panel {\r\n        right: max(12px, env(safe-area-inset-right));\r\n        bottom: max(140px, calc(env(safe-area-inset-bottom) + 84px));\r\n        max-height: min(70vh, 560px);\r\n        overflow: hidden;\r\n    }\r\n\r\n    #bilibili-fav-panel {\r\n        width: min(\r\n            calc(\r\n                var(--bilibili-fav-columns) * var(--bilibili-fav-item-width)\r\n                + (var(--bilibili-fav-columns) - 1) * var(--bilibili-fav-list-gap)\r\n                + var(--bilibili-fav-list-padding-x) * 2\r\n            ),\r\n            calc(100vw - 24px)\r\n        );\r\n    }\r\n\r\n    #bilibili-toolbox-settings-panel {\r\n        width: min(320px, calc(100vw - 24px));\r\n    }\r\n\r\n    .bilibili-fav-header {\r\n        gap: 8px;\r\n        padding: 10px 12px;\r\n    }\r\n\r\n    .bilibili-fav-header-actions {\r\n        flex-shrink: 0;\r\n    }\r\n\r\n    .bilibili-fav-control-btn {\r\n        display: inline-flex;\r\n        align-items: center;\r\n        justify-content: center;\r\n    }\r\n\r\n    .bilibili-fav-add-btn,\r\n    .bilibili-fav-control-btn,\r\n    .bilibili-toolbox-export-btn,\r\n    .bilibili-toolbox-import-btn {\r\n        min-height: 42px;\r\n    }\r\n\r\n    .bilibili-fav-content {\r\n        max-height: min(52vh, 420px);\r\n    }\r\n\r\n    .bilibili-fav-delete {\r\n        width: 26px;\r\n        height: 26px;\r\n        font-size: 16px;\r\n    }\r\n\r\n    .bilibili-fav-item-link {\r\n        touch-action: manipulation;\r\n    }\r\n\r\n    .comic-sel-handle {\r\n        width: 36px;\r\n        height: 36px;\r\n    }\r\n\r\n    .comic-sel-handle[data-dir=\"n\"],\r\n    .comic-sel-handle[data-dir=\"s\"] {\r\n        width: max(36px, calc(100% - 48px));\r\n    }\r\n\r\n    .comic-sel-handle[data-dir=\"e\"],\r\n    .comic-sel-handle[data-dir=\"w\"] {\r\n        height: max(36px, calc(100% - 48px));\r\n    }\r\n\r\n    .comic-sel-handle[data-dir=\"nw\"],\r\n    .comic-sel-handle[data-dir=\"ne\"],\r\n    .comic-sel-handle[data-dir=\"se\"],\r\n    .comic-sel-handle[data-dir=\"sw\"] {\r\n        width: 44px;\r\n        height: 44px;\r\n    }\r\n\r\n    #comic-reader-overlay.reader-compact .comic-reader-row {\r\n        gap: 6px;\r\n        flex-wrap: wrap;\r\n    }\r\n\r\n    #comic-reader-overlay.reader-compact .comic-settings-controls { gap: 8px; }\r\n\r\n    #comic-reader-overlay.reader-compact .comic-selection-hint { text-align: left; }\r\n}\r\n\n";
+    const css = "/* ===== content-base.css ===== */\n/* Bilibili Toolbox — Spotify-inspired dark theme */\r\n\r\n:root {\r\n    --acc: #fb7299;\r\n    --acc-hover: #fc8bab;\r\n    --acc-active: #e86288;\r\n    --bg-deepest: #0a0a0a;\r\n    --bg-surface: #181818;\r\n    --bg-elevated: #1f1f1f;\r\n    --bg-overlay: rgba(20, 20, 20, 0.94);\r\n    --text-primary: #ffffff;\r\n    --text-secondary: #b3b3b3;\r\n    --text-muted: #7c7c7c;\r\n    --border-subtle: rgba(255, 255, 255, 0.12);\r\n    --border-strong: #4d4d4d;\r\n    --error: #f3727f;\r\n    --error-hover: #e86a77;\r\n    --shadow-heavy: 0 8px 24px rgba(0, 0, 0, 0.5);\r\n    --shadow-card: 0 4px 8px rgba(0, 0, 0, 0.3);\r\n    --shadow-float: 0 4px 16px rgba(251, 114, 153, 0.25);\r\n    --radius-sm: 6px;\r\n    --radius-md: 8px;\r\n    --radius-lg: 12px;\r\n    --radius-pill: 9999px;\r\n    --font: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif;\r\n}\r\n\r\n\n/* ===== content-toolbox.css ===== */\n/* ===== Floating star button ===== */\r\n#bilibili-fav-float-btn {\r\n    position: fixed;\r\n    bottom: 80px;\r\n    right: 20px;\r\n    width: 50px;\r\n    height: 50px;\r\n    background: var(--acc);\r\n    border-radius: 50%;\r\n    display: flex;\r\n    align-items: center;\r\n    justify-content: center;\r\n    font-size: 24px;\r\n    cursor: pointer;\r\n    box-shadow: var(--shadow-float);\r\n    z-index: 999999;\r\n    transition: transform 0.2s, box-shadow 0.2s, opacity 0.3s, visibility 0.3s;\r\n    line-height: 1;\r\n    text-align: center;\r\n}\r\n\r\n#bilibili-fav-float-btn:hover {\r\n    transform: scale(1.1);\r\n    box-shadow: 0 6px 20px rgba(251, 114, 153, 0.4);\r\n}\r\n\r\n#bilibili-fav-float-btn.dynamic-filter-active {\r\n    border-radius: var(--radius-sm);\r\n}\r\n\r\n#bilibili-fav-float-btn.bilibili-fav-video-hidden {\r\n    opacity: 0;\r\n}\r\n\r\n#bilibili-fav-float-btn.bilibili-fav-video-visible {\r\n    opacity: 1;\r\n}\r\n\r\n/* ===== Shared panel base ===== */\r\n#bilibili-fav-panel,\r\n#bilibili-toolbox-settings-panel {\r\n    position: fixed;\r\n    bottom: 140px;\r\n    right: 20px;\r\n    width: 280px;\r\n    background: var(--bg-overlay);\r\n    backdrop-filter: blur(20px);\r\n    -webkit-backdrop-filter: blur(20px);\r\n    border-radius: var(--radius-lg);\r\n    box-shadow: var(--shadow-heavy);\r\n    z-index: 1000000;\r\n    opacity: 0;\r\n    visibility: hidden;\r\n    transition: opacity 0.2s, transform 0.2s, visibility 0.2s;\r\n    font-family: var(--font);\r\n    transform: translateY(10px);\r\n    color: var(--text-primary);\r\n    border: 1px solid var(--border-subtle);\r\n}\r\n\r\n#bilibili-fav-panel {\r\n    --bilibili-fav-columns: 2;\r\n    --bilibili-fav-item-width: 130px;\r\n    --bilibili-fav-list-gap: 4px;\r\n    --bilibili-fav-list-padding-x: 10px;\r\n    width: calc(\r\n        var(--bilibili-fav-columns) * var(--bilibili-fav-item-width)\r\n        + (var(--bilibili-fav-columns) - 1) * var(--bilibili-fav-list-gap)\r\n        + var(--bilibili-fav-list-padding-x) * 2\r\n    );\r\n}\r\n\r\n#bilibili-toolbox-settings-panel {\r\n    width: 320px;\r\n    z-index: 1000001;\r\n}\r\n\r\n#bilibili-fav-panel.show,\r\n#bilibili-toolbox-settings-panel.show {\r\n    opacity: 1;\r\n    visibility: visible;\r\n    transform: translateY(0);\r\n}\r\n\r\n/* ===== Panel header ===== */\r\n.bilibili-fav-header {\r\n    display: flex;\r\n    justify-content: space-between;\r\n    align-items: center;\r\n    padding: 10px 16px;\r\n    border-bottom: 1px solid var(--border-subtle);\r\n    background: var(--bg-elevated);\r\n    color: var(--text-primary);\r\n    border-radius: var(--radius-lg) var(--radius-lg) 0 0;\r\n    font-weight: 600;\r\n    font-size: 14px;\r\n    letter-spacing: 0.3px;\r\n}\r\n\r\n.bilibili-fav-header-actions {\r\n    display: flex;\r\n    align-items: center;\r\n    gap: 6px;\r\n}\r\n\r\n/* ===== Panel content ===== */\r\n.bilibili-fav-content { max-height: 400px; overflow: auto; }\r\n\r\n.bilibili-fav-list {\r\n    padding: 8px var(--bilibili-fav-list-padding-x);\r\n    display: grid;\r\n    grid-template-columns: repeat(var(--bilibili-fav-columns, 2), var(--bilibili-fav-item-width));\r\n    gap: var(--bilibili-fav-list-gap);\r\n}\r\n\r\n.bilibili-fav-content::-webkit-scrollbar { width: 5px; }\r\n.bilibili-fav-content::-webkit-scrollbar-track { background: transparent; }\r\n.bilibili-fav-content::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 3px; }\r\n.bilibili-fav-content::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.25); }\r\n\r\n/* ===== Toolbox settings content ===== */\r\n.bilibili-toolbox-control-content {\r\n    padding: 14px;\r\n    display: flex;\r\n    flex-direction: column;\r\n    gap: 14px;\r\n}\r\n\r\n.bilibili-toolbox-control-section {\r\n    display: flex;\r\n    flex-direction: column;\r\n    gap: 10px;\r\n}\r\n\r\n.bilibili-toolbox-section-title {\r\n    color: var(--text-secondary);\r\n    font-size: 12px;\r\n    font-weight: 700;\r\n    line-height: 1;\r\n}\r\n\r\n.bilibili-toolbox-control-row {\r\n    display: flex;\r\n    align-items: center;\r\n    justify-content: space-between;\r\n    gap: 12px;\r\n    padding: 12px 14px;\r\n    border-radius: var(--radius-md);\r\n    background: var(--bg-surface);\r\n    cursor: pointer;\r\n    border: 1px solid var(--border-subtle);\r\n}\r\n\r\n.bilibili-toolbox-control-row-stack {\r\n    align-items: stretch;\r\n    cursor: default;\r\n    flex-direction: column;\r\n    gap: 10px;\r\n}\r\n\r\n.bilibili-toolbox-control-copy {\r\n    display: flex;\r\n    flex-direction: column;\r\n    gap: 4px;\r\n    min-width: 0;\r\n}\r\n\r\n.bilibili-toolbox-control-title {\r\n    font-size: 14px;\r\n    font-weight: 600;\r\n    color: var(--text-primary);\r\n}\r\n\r\n.bilibili-toolbox-control-desc {\r\n    font-size: 12px;\r\n    color: var(--text-secondary);\r\n    line-height: 1.4;\r\n}\r\n\r\n.bilibili-toolbox-segmented {\r\n    display: grid;\r\n    grid-template-columns: repeat(4, minmax(0, 1fr));\r\n    gap: 4px;\r\n    padding: 3px;\r\n    border-radius: var(--radius-pill);\r\n    background: var(--bg-deepest);\r\n    border: 1px solid var(--border-subtle);\r\n}\r\n\r\n.bilibili-toolbox-segmented button {\r\n    min-height: 30px;\r\n    padding: 0;\r\n    color: var(--text-secondary);\r\n    background: transparent;\r\n    border: none;\r\n    border-radius: var(--radius-pill);\r\n    cursor: pointer;\r\n    font: 600 13px/1 var(--font);\r\n}\r\n\r\n.bilibili-toolbox-segmented button:hover {\r\n    color: var(--text-primary);\r\n    background: rgba(255, 255, 255, 0.08);\r\n}\r\n\r\n.bilibili-toolbox-segmented button.active {\r\n    color: #fff;\r\n    background: var(--acc);\r\n}\r\n\r\n.bilibili-toolbox-keyword-input {\r\n    width: 100%;\r\n    min-height: 38px;\r\n    padding: 0 12px;\r\n    box-sizing: border-box;\r\n    color: var(--text-primary);\r\n    background: var(--bg-deepest);\r\n    border: 1px solid var(--border-subtle);\r\n    border-radius: var(--radius-md);\r\n    font-family: var(--font);\r\n    font-size: 13px;\r\n    outline: none;\r\n    transition: border-color 0.2s, box-shadow 0.2s, opacity 0.2s;\r\n}\r\n\r\n.bilibili-toolbox-keyword-input::placeholder {\r\n    color: var(--text-muted);\r\n}\r\n\r\n.bilibili-toolbox-keyword-input:focus {\r\n    border-color: var(--acc);\r\n    box-shadow: 0 0 0 2px rgba(251, 114, 153, 0.18);\r\n}\r\n\r\n/* ===== Toggle switch ===== */\r\n.bilibili-toolbox-switch {\r\n    position: relative;\r\n    width: 46px;\r\n    height: 28px;\r\n    flex-shrink: 0;\r\n}\r\n\r\n.bilibili-toolbox-switch input {\r\n    position: absolute;\r\n    inset: 0;\r\n    opacity: 0;\r\n    cursor: pointer;\r\n    margin: 0;\r\n}\r\n\r\n.bilibili-toolbox-switch-slider {\r\n    position: absolute;\r\n    inset: 0;\r\n    border-radius: var(--radius-pill);\r\n    background: rgba(255, 255, 255, 0.2);\r\n    transition: background 0.2s;\r\n}\r\n\r\n.bilibili-toolbox-switch-slider::before {\r\n    content: \"\";\r\n    position: absolute;\r\n    top: 3px;\r\n    left: 3px;\r\n    width: 22px;\r\n    height: 22px;\r\n    border-radius: 50%;\r\n    background: #fff;\r\n    transition: transform 0.2s;\r\n    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);\r\n}\r\n\r\n.bilibili-toolbox-switch input:checked + .bilibili-toolbox-switch-slider {\r\n    background: var(--acc);\r\n}\r\n\r\n.bilibili-toolbox-switch input:checked + .bilibili-toolbox-switch-slider::before {\r\n    transform: translateX(18px);\r\n}\r\n\r\n/* ===== Empty state ===== */\r\n.bilibili-fav-empty { grid-column: 1 / -1; text-align: center; color: var(--text-muted); padding: 40px 20px; font-size: 14px; }\r\n\r\n/* ===== Toast message ===== */\r\n.bilibili-fav-msg { padding: 8px; text-align: center; font-size: 12px; display: none; }\r\n\r\n/* ===== Pill buttons (global) ===== */\r\n.bilibili-fav-add-btn,\r\n.bilibili-fav-control-btn,\r\n.bilibili-toolbox-export-btn,\r\n.bilibili-toolbox-import-btn {\r\n    padding: 10px 0;\r\n    font-size: 13px;\r\n    font-weight: 600;\r\n    border: none;\r\n    border-radius: var(--radius-pill);\r\n    cursor: pointer;\r\n    transition: all 0.2s;\r\n    color: var(--text-primary);\r\n    letter-spacing: 0.3px;\r\n    flex: 1;\r\n}\r\n\r\n.bilibili-fav-add-btn {\r\n    padding: 8px 16px;\r\n    flex: none;\r\n}\r\n\r\n.bilibili-fav-control-btn {\r\n    display: none;\r\n    padding: 8px 12px;\r\n    flex: none;\r\n}\r\n\r\n/* Primary pill — accent fill */\r\n.bilibili-fav-add-btn,\r\n.bilibili-fav-control-btn,\r\n.bilibili-toolbox-export-btn {\r\n    background: var(--acc);\r\n    color: #fff;\r\n}\r\n\r\n.bilibili-fav-add-btn:hover,\r\n.bilibili-fav-control-btn:hover,\r\n.bilibili-toolbox-export-btn:hover {\r\n    background: var(--acc-hover);\r\n}\r\n\r\n/* Secondary pill — dark fill */\r\n.bilibili-toolbox-import-btn {\r\n    background: var(--bg-elevated);\r\n    border: 1px solid var(--border-strong);\r\n}\r\n\r\n.bilibili-toolbox-import-btn:hover {\r\n    background: #2a2a2a;\r\n}\r\n\r\n/* ===== Button group layout ===== */\r\n.bilibili-toolbox-control-actions {\r\n    display: flex;\r\n    gap: 8px;\r\n    padding: 0 16px 16px;\r\n}\r\n\r\n/* ===== Export text document ===== */\r\n.bilibili-toolbox-export-dialog {\r\n    position: fixed;\r\n    inset: 0;\r\n    z-index: 1000002;\r\n    display: flex;\r\n    align-items: center;\r\n    justify-content: center;\r\n    padding: 16px;\r\n    background: rgba(0, 0, 0, 0.72);\r\n}\r\n\r\n.bilibili-toolbox-export-document {\r\n    display: flex;\r\n    width: min(640px, 100%);\r\n    max-height: min(720px, 86vh);\r\n    flex-direction: column;\r\n    overflow: hidden;\r\n    background: var(--bg-elevated);\r\n    border: 1px solid var(--border-subtle);\r\n    border-radius: var(--radius-md);\r\n    box-shadow: var(--shadow-heavy);\r\n}\r\n\r\n.bilibili-toolbox-export-header {\r\n    display: flex;\r\n    min-height: 44px;\r\n    align-items: center;\r\n    justify-content: space-between;\r\n    padding: 0 14px;\r\n    color: var(--text-primary);\r\n    font-size: 14px;\r\n    font-weight: 600;\r\n    border-bottom: 1px solid var(--border-subtle);\r\n}\r\n\r\n.bilibili-toolbox-export-close {\r\n    display: inline-flex;\r\n    width: 30px;\r\n    height: 30px;\r\n    align-items: center;\r\n    justify-content: center;\r\n    padding: 0;\r\n    color: var(--text-secondary);\r\n    background: transparent;\r\n    border: none;\r\n    border-radius: 50%;\r\n    cursor: pointer;\r\n    font-size: 22px;\r\n    line-height: 1;\r\n}\r\n\r\n.bilibili-toolbox-export-close:hover {\r\n    color: var(--text-primary);\r\n    background: rgba(255, 255, 255, 0.1);\r\n}\r\n\r\n.bilibili-toolbox-export-text {\r\n    width: 100%;\r\n    min-height: min(560px, 72vh);\r\n    padding: 14px;\r\n    resize: vertical;\r\n    box-sizing: border-box;\r\n    color: var(--text-primary);\r\n    background: var(--bg-deepest);\r\n    border: none;\r\n    outline: none;\r\n    font-family: Consolas, \"Courier New\", monospace;\r\n    font-size: 13px;\r\n    line-height: 1.5;\r\n}\r\n\r\n.bilibili-toolbox-export-footer {\r\n    display: flex;\r\n    min-height: 52px;\r\n    align-items: center;\r\n    justify-content: space-between;\r\n    gap: 12px;\r\n    padding: 8px 12px;\r\n    border-top: 1px solid var(--border-subtle);\r\n}\r\n\r\n.bilibili-toolbox-export-status {\r\n    color: var(--text-secondary);\r\n    font-size: 12px;\r\n    line-height: 1.4;\r\n}\r\n\r\n.bilibili-toolbox-export-status.is-error {\r\n    color: var(--error);\r\n}\r\n\r\n.bilibili-toolbox-export-actions {\r\n    display: flex;\r\n    flex-shrink: 0;\r\n    align-items: center;\r\n    gap: 8px;\r\n}\r\n\r\n.bilibili-toolbox-export-clipboard,\r\n.bilibili-toolbox-export-confirm {\r\n    flex-shrink: 0;\r\n    padding: 8px 18px;\r\n    color: #fff;\r\n    background: var(--acc);\r\n    border: none;\r\n    border-radius: var(--radius-pill);\r\n    cursor: pointer;\r\n    font-size: 13px;\r\n    font-weight: 600;\r\n}\r\n\r\n.bilibili-toolbox-export-clipboard:hover,\r\n.bilibili-toolbox-export-confirm:hover {\r\n    background: var(--acc-hover);\r\n}\r\n\r\n/* ===== Favorite list items ===== */\r\n.bilibili-fav-item-link {\r\n    display: block;\r\n    text-decoration: none;\r\n    color: inherit;\r\n    width: var(--bilibili-fav-item-width);\r\n    min-width: 0;\r\n    position: relative;\r\n}\r\n\r\n.bilibili-fav-item {\r\n    display: flex;\r\n    flex-direction: column;\r\n    align-items: center;\r\n    padding: 8px 6px 10px;\r\n    border-radius: var(--radius-md);\r\n    transition: background 0.2s;\r\n    text-align: center;\r\n    position: relative;\r\n    overflow: hidden;\r\n    height: 88px;\r\n    box-sizing: border-box;\r\n    background: transparent;\r\n}\r\n\r\n.bilibili-fav-item[data-readlist=\"true\"] { padding: 0; }\r\n\r\n.bilibili-fav-item-link:hover .bilibili-fav-item {\r\n    background: var(--bg-surface);\r\n}\r\n\r\n.bilibili-fav-item-info {\r\n    display: flex;\r\n    flex-direction: column;\r\n    align-items: center;\r\n    width: 100%;\r\n    height: 100%;\r\n    position: relative;\r\n    z-index: 1;\r\n}\r\n\r\n.bilibili-fav-item[data-readlist=\"true\"] .bilibili-fav-item-info {\r\n    padding: 0;\r\n    overflow: hidden;\r\n    border-radius: inherit;\r\n}\r\n\r\n/* ===== Avatar — round, no border ===== */\r\n.bilibili-fav-avatar {\r\n    width: 44px;\r\n    height: 44px;\r\n    border-radius: 50%;\r\n    object-fit: cover;\r\n    position: relative;\r\n    z-index: 1;\r\n    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);\r\n}\r\n\r\n.bilibili-fav-avatar.square {\r\n    border-radius: var(--radius-md);\r\n}\r\n\r\n.bilibili-fav-avatar.cover {\r\n    display: block;\r\n    width: 100%;\r\n    height: 100%;\r\n    border-radius: var(--radius-md);\r\n    box-shadow: none;\r\n    position: absolute;\r\n    inset: 0;\r\n}\r\n\r\n/* ===== Name label ===== */\r\n.bilibili-fav-name {\r\n    font-size: 12px;\r\n    color: var(--text-primary);\r\n    font-weight: 500;\r\n    max-width: 100%;\r\n    overflow: hidden;\r\n    text-overflow: ellipsis;\r\n    white-space: nowrap;\r\n    position: relative;\r\n    z-index: 1;\r\n    margin-top: 6px;\r\n}\r\n\r\n.bilibili-fav-item[data-readlist=\"true\"] .bilibili-fav-name {\r\n    position: absolute;\r\n    bottom: 0;\r\n    left: 0;\r\n    right: 0;\r\n    color: #fff;\r\n    background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));\r\n    padding: 20px 8px 8px;\r\n    border-radius: 0 0 var(--radius-md) var(--radius-md);\r\n    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);\r\n    font-weight: 600;\r\n}\r\n\r\n/* ===== Delete button — ghost pill ===== */\r\n.bilibili-fav-delete {\r\n    position: absolute;\r\n    top: 4px;\r\n    right: 4px;\r\n    display: flex;\r\n    align-items: center;\r\n    justify-content: center;\r\n    width: 20px;\r\n    height: 20px;\r\n    padding: 0;\r\n    font-size: 14px;\r\n    line-height: 1;\r\n    color: var(--text-primary);\r\n    background: rgba(0, 0, 0, 0.5);\r\n    border: none;\r\n    border-radius: 50%;\r\n    appearance: none;\r\n    cursor: pointer;\r\n    transition: all 0.2s;\r\n    z-index: 2;\r\n    opacity: 0;\r\n}\r\n\r\n.bilibili-fav-item:hover .bilibili-fav-delete { opacity: 1; }\r\n.bilibili-fav-delete:hover { background: var(--error); }\r\n\r\n/* ===== Dynamic filter visibility ===== */\r\n.bilibili-toolbox-dynamic-filter-active .bili-dyn-list__item:not(.bilibili-toolbox-dynamic-filter-ready),\r\n.bilibili-toolbox-dynamic-filter-active .bili-dyn-item:not(.bilibili-toolbox-dynamic-filter-ready),\r\n.bilibili-toolbox-dynamic-filter-active .bili-opus-view:not(.bilibili-toolbox-dynamic-filter-ready),\r\n.bilibili-toolbox-hide-forward-dynamic { display: none !important; }\r\n\r\n/* ══════════════════════════════════════ */\r\n\n/* ===== content-reader.css ===== */\n/*  Comic Reader — Spotify dark theme   */\r\n/* ══════════════════════════════════════ */\r\n\r\n.comic-entry-btn {\r\n    position: fixed;\r\n    bottom: 24px;\r\n    right: 24px;\r\n    z-index: 9999;\r\n    display: inline-flex;\r\n    align-items: center;\r\n    justify-content: center;\r\n    padding: 10px 18px;\r\n    cursor: pointer;\r\n    background: var(--acc);\r\n    color: #fff;\r\n    border: none;\r\n    border-radius: 24px;\r\n    font-size: 20px;\r\n    line-height: 1;\r\n    box-shadow: 0 4px 16px rgba(251,114,153,0.3);\r\n}\r\n\r\n.comic-entry-btn-touch {\r\n    bottom: 16px;\r\n    right: 16px;\r\n    padding: 12px 16px;\r\n    font-size: 18px;\r\n}\r\n\r\n#comic-reader-overlay {\r\n    position: fixed;\r\n    inset: 0;\r\n    background: var(--bg-deepest);\r\n    z-index: 10000;\r\n    display: flex;\r\n    flex-direction: column;\r\n    align-items: center;\r\n    justify-content: center;\r\n    overflow: hidden;\r\n    touch-action: none;\r\n    overscroll-behavior: none;\r\n    isolation: isolate;\r\n}\r\n\r\n.comic-page-stage {\r\n    position: absolute;\r\n    inset: 0;\r\n    overflow: hidden;\r\n    pointer-events: none;\r\n}\r\n.comic-page-current { pointer-events: auto; }\r\n.comic-page-neighbor { visibility: hidden; }\r\n.comic-page-loading {\r\n    position: absolute;\r\n    inset: 0;\r\n    display: grid;\r\n    place-items: center;\r\n    color: var(--text-primary);\r\n    font-size: 14px;\r\n}\r\n\r\n.comic-img-container,\r\n.comic-swipe-images {\r\n    position: absolute;\n    inset: 0;\n    z-index: 0;\n    display: flex;\r\n    width: 100%;\r\n    height: 100%;\r\n    align-items: center;\r\n    justify-content: center;\r\n    gap: 4px;\r\n    padding: 0;\r\n    margin: 0;\r\n    cursor: grab;\r\n    touch-action: none;\n    transform-origin: center center;\n    min-width: 0;\n    min-height: 0;\n}\n\n.comic-img-container.is-grabbing,\r\n.comic-img-container.is-grabbing img { cursor: grabbing; }\r\n\r\n.comic-img-container img,\r\n.comic-swipe-images img {\r\n    filter: var(--comic-image-filter, none);\r\n}\r\n\r\n/* ===== Reader control panels ===== */\r\n.comic-controls,\r\n.comic-settings-controls {\n    box-sizing: border-box;\n    position: fixed;\r\n    display: flex;\r\n    flex-direction: column;\r\n    gap: 6px;\r\n    background: var(--bg-elevated);\n    padding: 8px 10px;\r\n    border-radius: var(--radius-lg);\r\n    border: 1px solid var(--border-subtle);\r\n    color: var(--text-primary);\r\n    z-index: 10001;\r\n    transition: opacity 0.5s;\r\n    opacity: 1;\r\n    box-shadow: var(--shadow-heavy);\r\n}\r\n\r\n.comic-controls.is-hidden,\r\n.comic-settings-controls.is-hidden { opacity: 0; }\r\n\r\n.comic-controls { bottom: 24px; right: 24px; max-width: calc(100% - 48px); }\n.comic-settings-controls {\n    top: 24px;\n    right: 24px;\n    max-height: calc(100% - 48px);\n    overflow-y: auto;\n}\n.comic-settings-controls > .comic-btn { flex-shrink: 0; }\n\r\n.comic-settings-panel {\r\n    box-sizing: border-box;\r\n    position: fixed;\r\n    left: 50%;\r\n    top: 50%;\r\n    z-index: 10002;\r\n    width: min(360px, calc(100vw - 24px));\r\n    max-height: calc(100vh - 24px);\r\n    max-height: calc(100dvh - 24px);\r\n    overflow-y: auto;\r\n    padding: 14px;\r\n    color: var(--text-primary);\r\n    background: #242428;\r\n    border: 1px solid #48484d;\r\n    border-radius: 12px;\r\n    box-shadow: var(--shadow-heavy);\r\n    transform: translate(-50%, -50%);\r\n    opacity: 0;\r\n    visibility: hidden;\r\n}\r\n\r\n.comic-settings-panel.show { opacity: 1; visibility: visible; }\r\n\r\n.comic-settings-header {\r\n    display: flex;\r\n    align-items: baseline;\r\n    justify-content: space-between;\r\n    gap: 8px;\r\n    margin-bottom: 10px;\r\n}\r\n.comic-settings-heading { margin: 0; font: 600 17px/1.4 var(--font); }\r\n\r\n.comic-settings-grid {\r\n    display: grid;\r\n    grid-template-columns: repeat(2, minmax(0, 1fr));\r\n    gap: 6px;\r\n}\r\n\r\n.comic-setting-btn, .comic-transition-toggle {\r\n    box-sizing: border-box;\r\n    min-width: 0;\r\n    min-height: 44px;\r\n    border: 1px solid #505055;\r\n    border-radius: 7px;\r\n    background: #333338;\r\n    color: #f5f5f6;\r\n    font-family: var(--font);\r\n    cursor: pointer;\r\n    touch-action: manipulation;\r\n}\r\n.comic-setting-btn {\r\n    display: flex;\r\n    flex-direction: column;\r\n    align-items: flex-start;\r\n    justify-content: center;\r\n    gap: 2px;\r\n    padding: 7px 10px;\r\n    text-align: left;\r\n}\r\n.comic-setting-label { font-size: 12px; line-height: 1.3; opacity: .84; }\r\n.comic-setting-value { font-size: 15px; font-weight: 600; line-height: 1.35; white-space: nowrap; }\r\n.comic-setting-value[data-mark]::before { content: attr(data-mark); margin-right: .4em; }\r\n\r\n.comic-setting-btn[data-value=\"white\"], .comic-setting-btn[data-value=\"lightGray\"] { color: #202024; }\r\n.comic-setting-btn[data-value=\"warm\"] { background: #f1c998; color: #382a1b; }\r\n.comic-setting-btn[data-value=\"grayscale\"] { background: #595959; }\r\n\r\n.comic-animation-card { display: flex; gap: 2px; }\r\n.comic-animation-card > .comic-setting-btn { flex: 1; border-radius: 7px 0 0 7px; }\r\n.comic-transition-toggle {\r\n    flex: 0 0 46px;\r\n    padding: 2px;\r\n    border-radius: 0 7px 7px 0;\r\n    font-size: 12px;\r\n    line-height: 1.45;\r\n    white-space: pre-line;\r\n}\r\n.comic-transition-toggle[aria-checked=\"true\"],\r\n.comic-setting-btn[data-preference-key=\"tapPageNavigation\"][aria-pressed=\"true\"] { background: #30473b; color: #dbf3e2; }\r\n\r\n@media (hover: hover) {\r\n    .comic-setting-btn:hover, .comic-transition-toggle:hover { border-color: var(--acc); }\r\n}\r\n.comic-setting-btn:focus-visible, .comic-transition-toggle:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }\r\n\r\n.comic-reader-row {\r\n    display: flex;\r\n    flex-wrap: wrap;\r\n    gap: 6px;\r\n    align-items: center;\r\n    justify-content: center;\r\n}\r\n\r\n/* Thumbnail navigation stays separate from the full-size image cache. */\n#comic-reader-overlay.thumbnails-open { touch-action: pan-y; }\n.comic-thumbnails-panel:not([open]) { display: none; }\r\n.comic-thumbnails-panel {\n    position: fixed;\r\n    inset: 0;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    width: 100%;\r\n    height: 100%;\r\n    max-width: none;\r\n    max-height: none;\r\n    margin: 0;\r\n    padding: 12px;\n    box-sizing: border-box;\n    border: 0;\r\n    background: transparent;\r\n    touch-action: pan-y;\n}\n.comic-thumbnails-panel::backdrop { background: rgba(0, 0, 0, .55); }\r\n.comic-thumbnails-dialog {\n    box-sizing: border-box;\n    display: flex;\n    flex-direction: column;\n    width: min(720px, 100%);\n    max-height: 80%;\n    padding: 18px;\n    border: 1px solid var(--border-subtle);\n    border-radius: var(--radius-lg);\n    background: var(--bg-deepest);\n    color: var(--text-primary);\n    box-shadow: var(--shadow-heavy);\n}\n.comic-thumbnails-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }\n.comic-thumbnails-header h2 { margin: 0; font-size: 18px; font-weight: 600; color: inherit; }\n.comic-thumbnails-hint { margin: 6px 0 14px; font-size: 12px; color: var(--text-secondary); }\n.comic-thumbnails-grid {\n    position: relative;\n    display: grid;\n    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));\n    gap: 10px;\n    min-height: 0;\n    overflow-y: auto;\n    overscroll-behavior: contain;\n    touch-action: pan-y;\n    padding: 4px;\n    scrollbar-gutter: stable;\n}\n.comic-thumbnail {\n    display: flex;\n    flex-direction: column;\n    gap: 6px;\n    min-width: 0;\n    padding: 6px;\n    border: 2px solid transparent;\n    border-radius: 10px;\n    background: rgba(255, 255, 255, .06);\n    color: var(--text-primary);\n    cursor: pointer;\n    font: inherit;\n    touch-action: pan-y;\n}\n.comic-thumbnail-preview {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    width: 100%;\n    height: 132px;\n    overflow: hidden;\n    border-radius: 4px;\n    background: rgba(0, 0, 0, .25);\n    color: var(--text-secondary);\n    font-size: 12px;\n}\n.comic-thumbnail-preview img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }\n.comic-thumbnail-number { font-size: 13px; line-height: 20px; }\n.comic-thumbnail:hover { background: rgba(251, 114, 153, .12); }\n.comic-thumbnail.is-current { border-color: var(--acc); background: rgba(251, 114, 153, .16); }\n.comic-thumbnail.is-current .comic-thumbnail-number { color: var(--acc-hover); font-weight: 700; }\n.comic-thumbnail:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 1px; }\n@media (max-width: 480px) {\n    .comic-thumbnails-dialog { padding: 12px; max-height: 90%; }\n    .comic-thumbnails-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }\n    .comic-thumbnail-preview { height: 110px; }\n}\n\r\n.comic-page-info {\r\n    display: inline-flex;\r\n    align-items: center;\r\n    justify-content: center;\r\n    gap: 4px;\r\n    font-size: 14px;\r\n    min-width: 68px;\r\n    min-height: 32px;\r\n    padding: 0 2px;\r\n    color: var(--text-primary);\r\n    cursor: pointer;\r\n    white-space: nowrap;\r\n}\r\n\r\n.comic-page-display {\r\n    display: inline;\r\n}\r\n\r\n.comic-page-input {\r\n    display: none;\r\n    width: 44px;\r\n    height: 32px;\r\n    padding: 0 8px;\r\n    color: var(--text-primary);\r\n    background: var(--bg-deepest);\r\n    border: 1px solid var(--border-subtle);\r\n    border-radius: var(--radius-pill);\r\n    font: inherit;\r\n    text-align: center;\r\n    outline: none;\r\n}\r\n\r\n.comic-page-input:focus {\r\n    border-color: var(--acc);\r\n    box-shadow: 0 0 0 2px rgba(251, 114, 153, 0.18);\r\n}\r\n\r\n.comic-page-range {\r\n    display: none;\r\n    color: var(--text-secondary);\r\n}\r\n\r\n.comic-page-info.is-editing {\r\n    cursor: text;\r\n    justify-content: flex-start;\r\n}\r\n\r\n.comic-page-info.is-editing .comic-page-display {\r\n    display: none;\r\n}\r\n\r\n.comic-page-info.is-editing .comic-page-input,\r\n.comic-page-info.is-editing .comic-page-range {\r\n    display: inline-flex;\r\n}\r\n\r\n/* ===== Reader pill buttons ===== */\r\n.comic-btn {\r\n    padding: 8px 16px;\r\n    cursor: pointer;\r\n    background: var(--bg-elevated);\r\n    color: var(--text-primary);\r\n    border: 1px solid var(--border-strong);\r\n    border-radius: var(--radius-pill);\r\n    font-size: 13px;\r\n    font-weight: 500;\r\n    letter-spacing: 0.3px;\r\n    transition: background 0.15s, border-color 0.15s;\r\n}\r\n\r\n.comic-btn-alt {\r\n    background: transparent;\r\n    border-color: var(--border-subtle);\r\n}\r\n\r\n.comic-btn:hover { background: #2a2a2a; }\r\n\r\n.comic-btn-alt:hover { background: var(--bg-elevated); }\r\n\r\n.comic-btn.active {\r\n    background: var(--acc);\r\n    border-color: var(--acc);\r\n    color: #fff;\r\n}\r\n.comic-btn.active:hover { background: var(--acc-hover); }\r\n\r\n/* ===== Reader toast ===== */\r\n.comic-toast {\r\n    position: fixed;\r\n    left: 50%;\r\n    transform: translateX(-50%);\r\n    padding: 8px 16px;\r\n    border-radius: var(--radius-pill);\r\n    font-size: 13px;\r\n    font-weight: 500;\r\n    color: var(--text-primary);\r\n    z-index: 10004;\r\n    opacity: 0;\r\n    transition: opacity 0.2s;\r\n    pointer-events: none;\r\n    background: var(--bg-overlay);\r\n    backdrop-filter: blur(12px);\r\n    -webkit-backdrop-filter: blur(12px);\r\n    border: 1px solid var(--border-subtle);\r\n    box-shadow: var(--shadow-card);\r\n    top: 18px;\r\n}\r\n\r\n.comic-toast.is-visible { opacity: 1; }\r\n\r\n.comic-toast.is-error { background: rgba(180, 40, 40, 0.94); }\r\n\r\n/* ===== Reader images ===== */\r\n#comic-reader-overlay img {\r\n    cursor: grab;\r\n    display: block;\r\n    max-width: none;\r\n    max-height: none;\r\n    object-fit: contain;\r\n    box-shadow: 0 0 30px rgba(0, 0, 0, 0.4);\r\n    touch-action: none;\r\n    user-select: none;\r\n    -webkit-user-drag: none;\r\n    flex-shrink: 0;\r\n}\r\n\r\n/* ===== Screenshot selection ===== */\r\n.comic-selection-overlay {\r\n    position: fixed;\r\n    inset: 0;\r\n    z-index: 10003;\r\n    display: none;\r\n    cursor: crosshair;\r\n    touch-action: none;\r\n    isolation: isolate;\r\n    background: rgba(10,10,10,0.01);\r\n}\r\n\r\n.comic-selection-hint {\r\n    position: fixed;\r\n    top: 18px;\r\n    right: 92px;\r\n    z-index: 3;\r\n    box-sizing: border-box;\r\n    width: 236px;\r\n    max-width: calc(100vw - 110px);\r\n    padding: 10px 12px;\r\n    border-radius: var(--radius-md);\r\n    background: rgba(15,15,15,0.92);\r\n    color: #fff;\r\n    font-size: 13px;\r\n    line-height: 1.45;\r\n    text-align: left;\r\n    pointer-events: none;\r\n    border: 1px solid var(--border-subtle);\r\n    box-shadow: var(--shadow-card);\r\n}\r\n\r\n.comic-selection-toolbar {\r\n    position: fixed;\r\n    top: 18px;\r\n    right: 18px;\r\n    z-index: 4;\r\n    display: flex;\r\n    flex-direction: column;\r\n    width: 64px;\r\n    max-height: calc(100vh - 36px);\r\n    overflow-y: auto;\r\n    gap: 10px;\r\n    align-items: stretch;\r\n}\r\n\r\n.comic-selection-action {\r\n    box-sizing: border-box;\r\n    min-width: 64px;\r\n    min-height: 44px;\r\n    flex-shrink: 0;\r\n    padding: 10px 12px;\r\n    border: none;\r\n    border-radius: var(--radius-pill);\r\n    color: #fff;\r\n    font-size: 13px;\r\n    line-height: 1.3;\r\n    cursor: pointer;\r\n    box-shadow: 0 4px 12px rgba(0,0,0,0.25);\r\n}\r\n\r\n.comic-selection-copy { background: var(--acc); }\r\n.comic-selection-download { background: #287f55; }\r\n.comic-selection-full { background: #3467a8; }\r\n.comic-selection-cancel { background: #d33; }\r\n\r\n.comic-selection-action:disabled {\r\n    opacity: 0.45;\r\n    cursor: not-allowed;\r\n}\r\n\r\n.comic-selection-box {\r\n    position: absolute;\r\n    z-index: 1;\r\n    display: none;\r\n    border: 2px dashed var(--acc);\r\n    background: rgba(251,114,153,0.18);\r\n    box-shadow: 0 0 0 1px rgba(255,255,255,0.25) inset;\r\n    cursor: move;\r\n    pointer-events: auto;\r\n}\r\n\r\n.comic-sel-handle {\r\n    position: absolute;\r\n    width: 28px;\r\n    height: 28px;\r\n    pointer-events: auto;\r\n    display: none;\r\n    z-index: 2;\r\n    transform: translate(-50%,-50%);\r\n    touch-action: none;\r\n}\r\n.comic-selection-box.has-valid-selection .comic-sel-handle { display: block; }\r\n\r\n.comic-sel-handle::after {\r\n    content: \"\";\r\n    position: absolute;\r\n    left: 50%;\r\n    top: 50%;\r\n    width: 12px;\r\n    height: 12px;\r\n    background: var(--acc);\r\n    border: 2px solid #fff;\r\n    border-radius: 50%;\r\n    box-shadow: 0 1px 4px rgba(0,0,0,0.4);\r\n    transform: translate(-50%,-50%);\r\n}\r\n\r\n.comic-sel-handle[data-dir=\"n\"],\r\n.comic-sel-handle[data-dir=\"s\"] {\r\n    width: max(28px, calc(100% - 40px));\r\n}\r\n\r\n.comic-sel-handle[data-dir=\"e\"],\r\n.comic-sel-handle[data-dir=\"w\"] {\r\n    height: max(28px, calc(100% - 40px));\r\n}\r\n\r\n.comic-sel-handle[data-dir=\"nw\"],\r\n.comic-sel-handle[data-dir=\"ne\"],\r\n.comic-sel-handle[data-dir=\"se\"],\r\n.comic-sel-handle[data-dir=\"sw\"] {\r\n    width: 34px;\r\n    height: 34px;\r\n    z-index: 3;\r\n}\r\n\r\n@media (hover: none), (pointer: coarse) {\r\n    .comic-sel-handle { width: 36px; height: 36px; }\r\n    .comic-sel-handle[data-dir=\"n\"], .comic-sel-handle[data-dir=\"s\"] {\r\n        width: max(36px, calc(100% - 48px));\r\n    }\r\n    .comic-sel-handle[data-dir=\"e\"], .comic-sel-handle[data-dir=\"w\"] {\r\n        height: max(36px, calc(100% - 48px));\r\n    }\r\n    .comic-sel-handle[data-dir=\"nw\"], .comic-sel-handle[data-dir=\"ne\"],\r\n    .comic-sel-handle[data-dir=\"se\"], .comic-sel-handle[data-dir=\"sw\"] {\r\n        width: 44px;\r\n        height: 44px;\r\n    }\r\n}\r\n\r\n/* ===== Compact layout (mobile) ===== */\r\n#comic-reader-overlay.reader-compact .comic-btn {\r\n    min-width: 54px;\r\n    min-height: 44px;\r\n    padding: 10px 12px;\r\n    font-size: 14px;\r\n}\r\n\r\n#comic-reader-overlay.reader-compact .comic-controls {\r\n    left: auto;\r\n    right: max(12px, env(safe-area-inset-right));\r\n    bottom: max(12px, env(safe-area-inset-bottom));\r\n    width: fit-content;\r\n    max-width: calc(100vw - 24px);\r\n    padding: 8px 12px;\r\n}\r\n\r\n#comic-reader-overlay.reader-compact .comic-settings-controls {\r\n    top: max(12px, env(safe-area-inset-top));\r\n    left: auto;\r\n    right: max(12px, env(safe-area-inset-right));\r\n    width: fit-content;\r\n    max-width: 96px;\r\n    flex-direction: column;\n    flex-wrap: nowrap;\n    justify-content: flex-start;\n    max-height: 40vh;\r\n    overflow-y: auto;\r\n    padding: 8px 12px;\r\n}\r\n\r\n#comic-reader-overlay.reader-compact .comic-settings-panel {\n    padding: 10px;\n}\n\n@media (max-height: 480px) {\n    #comic-reader-overlay.reader-compact .comic-settings-controls {\n        display: grid;\n        grid-template-columns: repeat(2, minmax(0, 1fr));\n        max-width: calc(100vw - 24px);\n        max-height: calc(100dvh - 24px);\n    }\n}\n\r\n#comic-reader-overlay.reader-compact .comic-toast {\r\n    top: 12px;\r\n    max-width: calc(100vw - 24px);\r\n}\r\n\r\n#comic-reader-overlay.reader-compact .comic-selection-hint {\r\n    top: 12px;\r\n    right: 86px;\r\n    max-width: calc(100vw - 98px);\r\n    font-size: 12px;\r\n}\r\n\r\n#comic-reader-overlay.reader-compact .comic-selection-toolbar {\r\n    top: 12px;\r\n    right: 12px;\r\n    max-height: calc(100vh - 24px);\r\n}\r\n\r\n#comic-reader-overlay.reader-compact .comic-selection-action {\r\n    padding: 10px 12px;\r\n    font-size: 12px;\r\n}\r\n\r\n@media (hover: none), (pointer: coarse) {\r\n    #comic-reader-overlay.reader-compact .comic-settings-controls { gap: 8px; }\r\n    #comic-reader-overlay.reader-compact .comic-selection-hint { text-align: left; }\r\n}\r\n\n/* ===== content-responsive.css ===== */\n@media (hover: none), (pointer: coarse) {\r\n    #bilibili-fav-float-btn.bilibili-fav-touch {\r\n        bottom: max(76px, env(safe-area-inset-bottom));\r\n        right: max(16px, env(safe-area-inset-right));\r\n        width: 54px;\r\n        height: 54px;\r\n        font-size: 24px;\r\n        opacity: 1 !important;\r\n        visibility: visible !important;\r\n    }\r\n\r\n    #bilibili-fav-panel,\r\n    #bilibili-toolbox-settings-panel {\r\n        right: max(12px, env(safe-area-inset-right));\r\n        bottom: max(140px, calc(env(safe-area-inset-bottom) + 84px));\r\n        max-height: min(70vh, 560px);\r\n        overflow: hidden;\r\n    }\r\n\r\n    #bilibili-fav-panel {\r\n        width: min(\r\n            calc(\r\n                var(--bilibili-fav-columns) * var(--bilibili-fav-item-width)\r\n                + (var(--bilibili-fav-columns) - 1) * var(--bilibili-fav-list-gap)\r\n                + var(--bilibili-fav-list-padding-x) * 2\r\n            ),\r\n            calc(100vw - 24px)\r\n        );\r\n    }\r\n\r\n    #bilibili-toolbox-settings-panel {\r\n        width: min(320px, calc(100vw - 24px));\r\n    }\r\n\r\n    .bilibili-fav-header {\r\n        gap: 8px;\r\n        padding: 10px 12px;\r\n    }\r\n\r\n    .bilibili-fav-header-actions {\r\n        flex-shrink: 0;\r\n    }\r\n\r\n    .bilibili-fav-control-btn {\r\n        display: inline-flex;\r\n        align-items: center;\r\n        justify-content: center;\r\n    }\r\n\r\n    .bilibili-fav-add-btn,\r\n    .bilibili-fav-control-btn,\r\n    .bilibili-toolbox-export-btn,\r\n    .bilibili-toolbox-import-btn {\r\n        min-height: 42px;\r\n    }\r\n\r\n    .bilibili-fav-content {\r\n        max-height: min(52vh, 420px);\r\n    }\r\n\r\n    .bilibili-fav-delete {\r\n        width: 26px;\r\n        height: 26px;\r\n        font-size: 16px;\r\n    }\r\n\r\n    .bilibili-fav-item-link {\r\n        touch-action: manipulation;\r\n    }\r\n}\r\n\n";
     function injectStyle() {
         if (document.getElementById('bilibili-toolbox-userscript-style')) return;
         const style = document.createElement('style');
@@ -177,7 +172,7 @@
     }
 
     function getSettingValue(data, key, fallback = false) {
-        const settings = normalizeToolboxData(data).settings;
+        const settings = normalizeSettings(normalizeObject(data).settings);
         return Object.prototype.hasOwnProperty.call(settings, key)
             ? settings[key]
             : fallback;
@@ -338,11 +333,13 @@
     if (!window.Shared) throw new Error('BilibiliToolbox: shared.js not loaded');
 
     const Toolbox = window.BilibiliToolbox;
+    const Shared = window.Shared;
+    const settingKeys = Object.values(Shared.TOOLBOX_SETTINGS);
 
-    let dataCache = window.Shared.createDefaultData();
+    let cache = snapshot(Shared.createDefaultData());
+    let lastPublished = cache;
     let initialized = false;
-    let changeListeners = new Set();
-    let storageListener = null;
+    const changeListeners = new Set();
     let mutationQueue = Promise.resolve();
 
     function enqueueMutation(operation) {
@@ -351,39 +348,45 @@
         return result;
     }
 
-    function dataSignature(data) {
-        return JSON.stringify(window.Shared.normalizeToolboxData(data));
+    function snapshot(value) {
+        const data = Shared.normalizeToolboxData(value);
+        return {
+            data,
+            favorites: JSON.stringify(data.favorites),
+            settings: { ...data.settings, readerPreferences: JSON.stringify(data.settings.readerPreferences) }
+        };
     }
 
     async function read() {
-        const result = await chrome.storage.local.get([window.Shared.SHARED_STORAGE_KEY]);
-        dataCache = window.Shared.normalizeToolboxData(result[window.Shared.SHARED_STORAGE_KEY]);
-        return dataCache;
+        const before = lastPublished;
+        const result = await chrome.storage.local.get([Shared.SHARED_STORAGE_KEY]);
+        if (lastPublished === before) cache = snapshot(result[Shared.SHARED_STORAGE_KEY]);
+        return cache.data;
     }
 
     async function persist(data) {
-        const next = window.Shared.normalizeToolboxData(data);
-        if (dataSignature(next) === dataSignature(dataCache)) return dataCache;
-        await chrome.storage.local.set({ [window.Shared.SHARED_STORAGE_KEY]: next });
+        const next = snapshot(data);
+        if (next.favorites === cache.favorites &&
+            settingKeys.every(key => next.settings[key] === cache.settings[key])) return cache.data;
+        const before = lastPublished;
+        await chrome.storage.local.set({ [Shared.SHARED_STORAGE_KEY]: next.data });
         // onChanged may already have delivered this value while set was pending.
-        publish(next);
-        return dataCache;
+        if (lastPublished === before) publish(next);
+        return cache.data;
     }
 
     function write(data) {
-        const next = window.Shared.normalizeToolboxData(data);
-        return enqueueMutation(async () => { await read(); return persist(next); });
+        return update(() => data);
     }
 
-    function publish(data) {
-        if (dataSignature(data) === dataSignature(dataCache)) return;
-        dataCache = data;
-        notify(dataCache);
-    }
-
-    function notify(data) {
-        const normalized = window.Shared.normalizeToolboxData(data);
-        changeListeners.forEach(listener => listener(normalized));
+    function publish(next) {
+        const favoritesChanged = lastPublished.favorites !== next.favorites;
+        const changedSettings = new Set(settingKeys.filter(key => lastPublished.settings[key] !== next.settings[key]));
+        cache = next;
+        if (favoritesChanged || changedSettings.size) {
+            lastPublished = next;
+            changeListeners.forEach(listener => listener(next.data, { favoritesChanged, changedSettings }));
+        }
     }
 
     function update(mutator) {
@@ -402,8 +405,8 @@
     }
 
     function getSetting(key, fallback = false) {
-        return Object.prototype.hasOwnProperty.call(dataCache.settings, key)
-            ? dataCache.settings[key]
+        return Object.prototype.hasOwnProperty.call(cache.data.settings, key)
+            ? cache.data.settings[key]
             : fallback;
     }
 
@@ -413,26 +416,25 @@
     }
 
     function handleExtensionStorageChange(changes, areaName) {
-        if (areaName !== 'local' || !changes[window.Shared.SHARED_STORAGE_KEY]) return;
-        const nextData = window.Shared.normalizeToolboxData(changes[window.Shared.SHARED_STORAGE_KEY].newValue);
-        publish(nextData);
+        const change = changes[Shared.SHARED_STORAGE_KEY];
+        if (areaName === 'local' && change) publish(snapshot(change.newValue));
     }
 
     async function init() {
         if (!initialized) {
-            storageListener = handleExtensionStorageChange;
-            chrome.storage.onChanged.addListener(storageListener);
+            chrome.storage.onChanged.addListener(handleExtensionStorageChange);
             initialized = true;
         }
 
-        return read();
+        const data = await read();
+        lastPublished = cache;
+        return data;
     }
 
     function destroy() {
-        if (storageListener) chrome.storage.onChanged.removeListener(storageListener);
-        storageListener = null;
+        if (initialized) chrome.storage.onChanged.removeListener(handleExtensionStorageChange);
         initialized = false;
-        changeListeners = new Set();
+        changeListeners.clear();
     }
 
     function parseFavoriteBlockContent(content) {
@@ -548,7 +550,7 @@
         return typeof value === 'string' ? value.replace(/\s+/g, '').trim() : '';
     }
 
-    function createExportText(data = dataCache) {
+    function createExportText(data = cache.data) {
         return window.Shared.normalizeToolboxData(data).favorites
             .map(item => {
                 const key = window.Shared.getFavoriteKey(item);
@@ -733,7 +735,7 @@
     const FADE_SHIFT_DISTANCE = 60;
     const SMOOTH_SCALE_START = 0.95;
     const DEFAULT_ANIMATION_MODE = 'smooth';
-    const ANIMATION_MODES = ['smooth', 'fade', 'parallel'];
+    const ANIMATION_MODES = Object.freeze(['smooth', 'fade', 'parallel']);
     const activeTransitions = new WeakMap();
     const IMMEDIATE_RENDER_MODE = 'immediate';
 
@@ -763,11 +765,6 @@
         return animate && hasExistingImage ? normalizeMode(animationMode) : IMMEDIATE_RENDER_MODE;
     }
 
-    function resolveTransitionDirection(step, isRightToLeft, lastStep) {
-        const normalizedStep = step || (isRightToLeft ? lastStep : -lastStep) || 1;
-        return isRightToLeft ? (normalizedStep > 0 ? 1 : -1) : (normalizedStep > 0 ? -1 : 1);
-    }
-
     function getBaseTransform(getTransform) {
         return typeof getTransform === 'function' ? getTransform() : 'scale(1) translate(0px,0px)';
     }
@@ -782,7 +779,7 @@
         return `${transform} scale(${scale})`;
     }
 
-    function playTransition(mode, imgContainer, renderIndex, getCurrentIndex, transitionToken, getTransitionToken, loadImages, direction, getTransform, getShiftedTransformFn) {
+    function playTransition(mode, imgContainer, direction, getTransform, getShiftedTransformFn, commit) {
         const smooth = mode === 'smooth';
         Object.assign(imgContainer.style, {
             transition: `${smooth ? `transform ${FADE_ANIMATION_DURATION}ms, ` : ''}opacity ${FADE_ANIMATION_DURATION}ms`,
@@ -790,29 +787,22 @@
             filter: 'none'
         });
         if (smooth) imgContainer.style.transform = withSubtleScale(getShiftedTransform(getShiftedTransformFn, getTransform, direction * FADE_SHIFT_DISTANCE));
-        scheduleCommit(imgContainer, () => {
-            if (renderIndex !== getCurrentIndex()) return;
-            if (transitionToken !== getTransitionToken()) return;
-            loadImages(renderIndex, mode, direction);
-        });
+        scheduleCommit(imgContainer, () => commit(mode));
     }
 
     function runTransitionFlow(options) {
         const {
-            animate, imgContainer, animationMode, step, isRightToLeft, lastStep,
-            renderIndex, getCurrentIndex, transitionToken, getTransitionToken, loadImages,
-            getTransform, getShiftedTransform
+            animate, imgContainer, animationMode, direction, getTransform, getShiftedTransform, commit
         } = options;
         cancelTransition(imgContainer);
         const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
         const renderMode = resolveRenderMode(animate && !reduceMotion, Boolean(imgContainer.firstChild), animationMode);
-        const direction = resolveTransitionDirection(step, isRightToLeft, lastStep);
 
         if (renderMode === 'smooth' || renderMode === 'fade') {
-            playTransition(renderMode, imgContainer, renderIndex, getCurrentIndex, transitionToken, getTransitionToken, loadImages, direction, getTransform, getShiftedTransform);
+            playTransition(renderMode, imgContainer, direction, getTransform, getShiftedTransform, commit);
             return;
         }
-        loadImages(renderIndex, IMMEDIATE_RENDER_MODE, direction);
+        commit(IMMEDIATE_RENDER_MODE);
     }
 
     function finishAnimatedRender(imgContainer, animationMode, transitionDirection, applyTransform, getTransform, getShiftedTransformFn) {
@@ -860,7 +850,7 @@
 
     const Toolbox = window.BilibiliToolbox;
     const bilibiliDom = Toolbox.bilibiliDom;
-    const IMAGE_ATTRS = [
+    const IMAGE_ATTRS = Object.freeze([
         'data-origin-src',
         'data-original',
         'data-original-src',
@@ -869,7 +859,7 @@
         'data-image',
         'data-src',
         'src'
-    ];
+    ]);
     const IMAGE_FILE_PATTERN = /\.(?:jpe?g|png|webp|gif|avif)(?:$|[?#])/i;
 
     function normalizeImageUrl(rawSrc, options = {}) {
@@ -896,6 +886,15 @@
         return IMAGE_FILE_PATTERN.test(src);
     }
 
+    function isNoiseImageUrl(src) {
+        // Inline credit avatars may have no avatar wrapper. Match the resource
+        // path so original URLs and resized/AVIF variants are excluded alike.
+        return /^https?:\/\/[^/]+\/bfs\/face\//i.test(src)
+            || src.includes('emote')
+            || src.includes('emoji')
+            || src.includes('garb');
+    }
+
     function getImageSource(img, options = {}) {
         for (const attr of IMAGE_ATTRS) {
             const value = img.getAttribute(attr);
@@ -908,20 +907,7 @@
     function isNoiseImage(img, src) {
         return img.closest('.reply-item, .user-face, .avatar, .sub-reply-container, .v-popover')
             || img.classList.contains('emoji')
-            || src.includes('emote')
-            || src.includes('emoji')
-            || src.includes('garb');
-    }
-
-    function pushBestImage(images, fileSet, img, options = {}) {
-        const src = getImageSource(img, options);
-        if (!src || isNoiseImage(img, src)) return;
-
-        const fileName = getImageIdentity(src);
-        if (!fileName || fileSet.has(fileName)) return;
-
-        fileSet.add(fileName);
-        images.push(src);
+            || isNoiseImageUrl(src);
     }
 
     function collectDynamicImagesFromState(options = {}) {
@@ -933,56 +919,40 @@
             if (!Array.isArray(pics)) return [];
             return pics
                 .map(pic => normalizeImageUrl(pic?.url || '', options))
-                .filter(isLikelyImageUrl);
+                .filter(src => isLikelyImageUrl(src) && !isNoiseImageUrl(src));
         });
     }
 
-    function collectDynamicImagesFromDom(options = {}) {
-        const fileSet = new Set();
-        const images = [];
-        const primaryImages = bilibiliDom.getPrimaryImages();
-        primaryImages.forEach(img => pushBestImage(images, fileSet, img, options));
-
-        // Thumbnail strips are a last resort. They are useful on some album
-        // pages, but preferring them can make the reader display low-res images.
-        if (images.length === 0) {
-            bilibiliDom.getFallbackImages().forEach(img => pushBestImage(images, fileSet, img, options));
-        }
-
-        return images;
-    }
-
-    function sortImagesByDomPosition(images) {
-        return [...images].sort((a, b) => {
-            const getTop = (url) => {
-                const fn = getImageIdentity(url);
-                const el = document.querySelector(`img[src*="${fn}"], img[data-src*="${fn}"]`);
-                return el ? el.getBoundingClientRect().top + window.scrollY : 0;
-            };
-            return getTop(a) - getTop(b);
+    function collectDomImages(elements, options) {
+        return elements.flatMap(element => {
+            const src = getImageSource(element, options);
+            return src && !isNoiseImage(element, src) ? [{ src, element }] : [];
         });
     }
 
     function collectImages(options = {}) {
         const stateImages = collectDynamicImagesFromState(options);
-        const mergedImages = stateImages.length ? stateImages : sortImagesByDomPosition(collectDynamicImagesFromDom(options));
+        let images = stateImages.length ? stateImages.map(src => ({ src }))
+            : collectDomImages(bilibiliDom.getPrimaryImages(), options);
+        // Only use the thumbnail strip when no full-page sources are available.
+        if (!images.length) images = collectDomImages(bilibiliDom.getFallbackImages(), options);
         const seen = new Set();
-        return mergedImages.filter(src => {
+        const unique = images.filter(({ src }) => {
             const fileName = getImageIdentity(src);
             if (!fileName || seen.has(fileName)) return false;
             seen.add(fileName);
             return true;
         });
+        if (stateImages.length) return unique.map(({ src }) => src);
+        return unique.map(({ src, element }) => ({ src, top: element.getBoundingClientRect().top }))
+            .sort((a, b) => a.top - b.top).map(({ src }) => src);
     }
 
     Toolbox.comicImages = {
         normalizeImageUrl,
-        getImageIdentity,
-        isLikelyImageUrl,
+        IMAGE_ATTRS,
         getImageSource,
         collectDynamicImagesFromState,
-        collectDynamicImagesFromDom,
-        sortImagesByDomPosition,
         collectImages
     };
 })();
@@ -999,60 +969,62 @@
     const Shared = window.Shared;
     const Toolbox = window.BilibiliToolbox;
     const storage = Toolbox.storage;
-    const VIEW_MODES = Object.freeze(['auto', 'single', 'double']);
-    const IMAGE_RENDER_MODES = Object.freeze(['sharp', 'smooth']);
-    const BACKGROUND_MODES = Object.freeze(['black', 'darkGray', 'lightGray', 'white']);
-    const FILTER_MODES = Object.freeze(['original', 'soft', 'warm', 'grayscale']);
     const MILD_CLARITY_STRENGTH = 40;
-    const CLARITY_STRENGTHS = Object.freeze([0, MILD_CLARITY_STRENGTH, 100]);
-    const PRELOAD_PAGES = Object.freeze(['2', '4', '6', 'all']);
-    const IMAGE_MEMORY_POLICIES = Object.freeze(['page', 'previous']);
-    const ANIMATION_MODES = Object.freeze([...Toolbox.animations.ANIMATION_MODES]);
-    const DEFAULT_READER_PREFERENCES = Object.freeze({
-        isRightToLeft: true,
-        viewMode: 'double',
-        animationMode: 'smooth',
-        transitionEnabled: true,
-        imageRenderMode: 'sharp',
-        backgroundMode: 'white',
-        filterMode: 'original',
-        clarityStrength: 0,
-        preloadPages: 'all',
-        imageMemoryPolicy: 'page',
-        tapPageNavigation: true
+    const definitions = Object.freeze({
+        imageRenderMode: {
+            button: 'imageRenderBtn', title: '显示质量', defaultValue: 'sharp',
+            choices: ['sharp', 'smooth'], sync: ['syncImageRenderButton'],
+            afterChange: reader => reader.refreshImagesForRenderMode()
+        },
+        filterMode: {
+            button: 'filterBtn', title: '图像滤镜', defaultValue: 'original',
+            choices: ['original', 'warm', 'grayscale'], sync: ['syncFilterControl', 'applyReaderFilter']
+        },
+        clarityStrength: {
+            button: 'clarityBtn', title: '清晰度增强', defaultValue: 0,
+            choices: [0, MILD_CLARITY_STRENGTH, 100], sync: ['syncClarityControl', 'applyReaderFilter']
+        },
+        backgroundMode: {
+            button: 'backgroundBtn', title: '背景颜色', defaultValue: 'white',
+            choices: ['black', 'darkGray', 'lightGray', 'white'], sync: ['syncBackgroundButton', 'applyReaderBackground']
+        },
+        animationMode: {
+            button: 'animationBtn', title: '翻页动画', defaultValue: Toolbox.animations.DEFAULT_ANIMATION_MODE,
+            choices: Toolbox.animations.ANIMATION_MODES, sync: ['syncAnimationButton'],
+            afterChange: reader => reader.refreshPageAnimation()
+        },
+        transitionEnabled: {
+            button: 'transitionBtn', title: '过渡动画', defaultValue: true,
+            sync: ['syncAnimationButton'], afterChange: reader => reader.refreshPageAnimation()
+        },
+        viewMode: {
+            button: 'viewModeBtn', title: '显示张数', defaultValue: 'double',
+            choices: ['auto', 'single', 'double'], sync: ['syncViewModeButton'],
+            afterChange: reader => reader.render(false)
+        },
+        tapPageNavigation: {
+            button: 'tapPageBtn', title: '点击翻页', defaultValue: true, sync: ['syncTapPageButton']
+        },
+        isRightToLeft: {
+            button: 'directionBtn', title: '阅读方向', defaultValue: true, sync: ['updateDirection', 'syncDirectionButton']
+        }
     });
-    const MODES_BY_KEY = Object.freeze({
-        viewMode: VIEW_MODES,
-        animationMode: ANIMATION_MODES,
-        imageRenderMode: IMAGE_RENDER_MODES,
-        backgroundMode: BACKGROUND_MODES,
-        filterMode: FILTER_MODES,
-        preloadPages: PRELOAD_PAGES,
-        imageMemoryPolicy: IMAGE_MEMORY_POLICIES
-    });
-
-    function normalizeMode(key, value) {
-        return MODES_BY_KEY[key].includes(value) ? value : DEFAULT_READER_PREFERENCES[key];
-    }
-
-    function normalizeAnimationMode(mode) {
-        return normalizeMode('animationMode', mode);
-    }
-
-    function normalizeFilterMode(mode) {
-        return normalizeMode('filterMode', mode);
-    }
+    const DEFAULT_READER_PREFERENCES = Object.freeze(Object.fromEntries(
+        Object.entries(definitions).map(([key, definition]) => [key, definition.defaultValue])
+    ));
 
     function normalizeClarityStrength(value) {
         if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
-        return CLARITY_STRENGTHS.reduce((nearest, strength) =>
+        return definitions.clarityStrength.choices.reduce((nearest, strength) =>
             Math.abs(value - strength) < Math.abs(value - nearest) ? strength : nearest, 0);
     }
 
     function normalizeValue(key, value) {
+        if (!Object.hasOwn(definitions, key)) return undefined;
+        const definition = definitions[key];
         if (key === 'clarityStrength') return normalizeClarityStrength(value);
-        if (MODES_BY_KEY[key]) return normalizeMode(key, value);
-        return typeof value === 'boolean' ? value : DEFAULT_READER_PREFERENCES[key];
+        if (!definition.choices) return typeof value === 'boolean' ? value : definition.defaultValue;
+        return definition.choices.includes(value) ? value : definition.defaultValue;
     }
 
     function normalizePreferences(value = {}) {
@@ -1072,19 +1044,8 @@
     }
 
     Toolbox.readerPreferences = {
-        VIEW_MODES,
-        IMAGE_RENDER_MODES,
-        BACKGROUND_MODES,
-        FILTER_MODES,
-        MILD_CLARITY_STRENGTH,
-        CLARITY_STRENGTHS,
-        normalizeClarityStrength,
-        PRELOAD_PAGES,
-        IMAGE_MEMORY_POLICIES,
-        ANIMATION_MODES,
+        definitions,
         DEFAULT_READER_PREFERENCES,
-        normalizeAnimationMode,
-        normalizeFilterMode,
         normalizeValue,
         normalize: normalizePreferences,
         load: loadPreferences,
@@ -1312,6 +1273,14 @@
     const MAX_RENDER_SCALE = 2;
     const PAN_EDGE_ALLOWANCE = 72;
 
+    function fitToViewport(sizes, viewport, gap) {
+        if (!viewport?.width || !viewport.height || !sizes.length) return 1;
+        const width = sizes.reduce((sum, size) => sum + size.width, 0);
+        const height = Math.max(...sizes.map(size => size.height));
+        const ratio = Math.min(Math.max(1, viewport.width - gap) / width, viewport.height / height);
+        return width && height && Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+    }
+
     const methods = {
         setTransformTransition(value) {
             if (!this.el.imgContainer) return;
@@ -1345,91 +1314,33 @@
             };
         },
 
-        getSharpDisplaySizes(images, isFull) {
-            const { sizes, fitRatio } = this.getImageDisplayLayout(images, isFull);
-            this.sharpDisplayFitRatio = fitRatio;
-            return sizes;
-        },
-
-        getImageDisplayLayout(images, isFull) {
+        getImageDisplayLayout(images, viewport = this.el.reader?.getBoundingClientRect()) {
             const naturalSizes = images.map(img => this.getEffectiveImageSize(img));
-            const displaySizes = isFull ? naturalSizes : this.alignSharpDisplayHeights(naturalSizes);
-            const fitRatio = this.getSharpDisplayFitRatio(displaySizes);
+            const height = Math.max(0, ...naturalSizes.map(size => size.height));
+            const spread = naturalSizes.map(size => {
+                if (!size.width || !size.height || size.height >= height) return size;
+                return { width: size.width * (height / size.height), height };
+            });
+            const gap = images.length > 1 ? this.getImageGap() * (images.length - 1) : 0;
+            const fitRatio = fitToViewport(spread, viewport, gap);
 
             // Keep layout/paint bounds near the viewport even for huge originals.
             // CSS sizing preserves the source pixels for zoom and screenshot export.
-            const sizes = displaySizes.map(size => ({
-                width: size.width * fitRatio,
-                height: size.height * fitRatio
+            const sizes = spread.map(size => ({
+                width: Math.max(1, size.width * fitRatio),
+                height: Math.max(1, size.height * fitRatio)
             }));
-            return { sizes, fitRatio };
+            return { sizes, fitRatio, gap };
         },
 
-        alignSharpDisplayHeights(sizes) {
-            const targetHeight = Math.max(...sizes.map(size => size.height || 0));
-            if (!targetHeight) return sizes;
-
-            return sizes.map(size => {
-                if (!size.width || !size.height || size.height >= targetHeight) return size;
-                const ratio = targetHeight / size.height;
-                return {
-                    width: size.width * ratio,
-                    height: targetHeight
-                };
-            });
-        },
-
-        getSharpDisplayFitRatio(sizes) {
-            const readerRect = this.el.reader?.getBoundingClientRect();
-            if (!readerRect || !sizes.length) return 1;
-
-            const gap = this.getImageGap() * Math.max(0, sizes.length - 1);
-            const width = sizes.reduce((sum, size) => sum + size.width, 0);
-            const height = Math.max(...sizes.map(size => size.height || 0));
-            if (!width || !height || !readerRect.width || !readerRect.height) return 1;
-
-            const ratio = Math.min(Math.max(1, readerRect.width - gap) / width, readerRect.height / height);
-            return Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
-        },
-
-        getDisplayedImageSize(img) {
-            const displayWidth = Number.parseFloat(img.dataset.displayWidth || '');
-            const displayHeight = Number.parseFloat(img.dataset.displayHeight || '');
-            if (Number.isFinite(displayWidth) && displayWidth > 0
-                && Number.isFinite(displayHeight) && displayHeight > 0) {
-                return { width: displayWidth, height: displayHeight };
-            }
-            return this.getEffectiveImageSize(img);
-        },
-
-        updateFitScale(images = Array.from(this.el.imgContainer?.querySelectorAll('img') || [])) {
-            const readerRect = this.el.reader?.getBoundingClientRect();
-            this.viewportRect = readerRect;
+        layoutCurrentImages(images = Array.from(this.el.imgContainer?.querySelectorAll('img') || [])) {
+            const viewport = this.el.reader?.getBoundingClientRect();
+            const { sizes, fitRatio, gap } = this.getImageDisplayLayout(images, viewport);
+            this.viewportRect = viewport;
             this.panGeometry = null;
-            if (!readerRect || !images.length) {
-                this.fitScale = 1;
-                this.contentNaturalWidth = 0;
-                this.contentNaturalHeight = 0;
-                return;
-            }
-
-            const sizes = images.map(img => this.getDisplayedImageSize(img));
-            const gap = this.getImageGap() * Math.max(0, images.length - 1);
-            const width = sizes.reduce((sum, size) => sum + size.width, 0) + gap;
-            const height = Math.max(...sizes.map(size => size.height));
-
-            this.contentNaturalWidth = width;
-            this.contentNaturalHeight = height;
-            if (!width || !height || !readerRect.width || !readerRect.height) {
-                this.fitScale = 1;
-                return;
-            }
-
-            const naturalSizes = images.map(img => this.getEffectiveImageSize(img));
-            this.sharpDisplayFitRatio = this.getSharpDisplayFitRatio(
-                images.length === 1 ? naturalSizes : this.alignSharpDisplayHeights(naturalSizes)
-            );
-            this.fitScale = this.getSharpDisplayFitRatio(sizes);
+            this.sharpDisplayFitRatio = fitRatio;
+            this.fitScale = fitToViewport(sizes, viewport, gap);
+            images.forEach((img, index) => this.setupImg(img, sizes[index]));
         },
 
         getRenderScale(scale = this.scale) {
@@ -1448,22 +1359,6 @@
         getDoubleClickScale() {
             const baseFitRatio = this.getBaseFitRatio();
             return Math.min(this.getMaxScale(), Math.max(DOUBLE_CLICK_SCALE, 1 / baseFitRatio));
-        },
-
-        setupImagesForRenderMode(images) {
-            const isFull = images.length === 1;
-            const displaySizes = this.getSharpDisplaySizes(images, isFull);
-            images.forEach((img, index) => this.setupImg(img, isFull, displaySizes[index]));
-        },
-
-        applyImageRenderMode() {
-            const images = Array.from(this.el.imgContainer?.querySelectorAll('img') || []);
-            this.setupImagesForRenderMode(images);
-            this.scale = 1;
-            this.translateX = 0;
-            this.translateY = 0;
-            this.updateFitScale(images);
-            this.applyTransform();
         },
 
         getPanLimits() {
@@ -1534,17 +1429,19 @@
 
         resetScaleAndPan() {
             this.scale = 1;
-            this.translateX = 0;
-            this.translateY = 0;
+            this.translateX = this.translateY = 0;
             this.applyTransform();
+        },
+
+        toggleZoomAt(clientX, clientY) {
+            this.animateTransform(220);
+            if (Math.abs(this.scale - 1) < 0.05) this.zoomAt(clientX, clientY, this.getDoubleClickScale());
+            else this.resetScaleAndPan();
         },
 
         resetTransform() {
             this.clearPendingTap();
             this.animateTransform(220);
-            this.scale = 1;
-            this.translateX = 0;
-            this.translateY = 0;
             this.rotation = 0;
             this.lastTapTime = 0;
             this.twoFingerTapCandidate = false;
@@ -1552,7 +1449,8 @@
             this.lastTwoFingerTapCenterX = 0;
             this.lastTwoFingerTapCenterY = 0;
             this.syncRotateButton();
-            this.applyImageRenderMode();
+            this.layoutCurrentImages();
+            this.resetScaleAndPan();
         },
 
         getTransformStyle(screenTranslateX = 0, screenTranslateY = 0) {
@@ -1560,13 +1458,9 @@
             return `scale(${renderScale}) translate(${this.translateX + screenTranslateX / renderScale}px,${this.translateY + screenTranslateY / renderScale}px)`;
         },
 
-        writeTransform() {
-            if (this.el.imgContainer) this.el.imgContainer.style.transform = this.getTransformStyle();
-        },
-
         applyTransform() {
             this.clampTransform();
-            this.writeTransform();
+            if (this.el.imgContainer) this.el.imgContainer.style.transform = this.getTransformStyle();
         },
 
         handleMouseMove(e) {
@@ -1603,6 +1497,7 @@
 
     const Toolbox = window.BilibiliToolbox;
     const readerScreenshot = Toolbox.readerScreenshot;
+    const MIN_SELECTION_SIZE = 8;
 
     const methods = {
         setSelectionHint(text) {
@@ -1623,7 +1518,7 @@
         },
 
         hasValidSelection(rect = this.normalizeSelectionRect()) {
-            return Boolean(rect && rect.width >= 8 && rect.height >= 8);
+            return Boolean(rect && rect.width >= MIN_SELECTION_SIZE && rect.height >= MIN_SELECTION_SIZE);
         },
 
         updateSelectionActions() {
@@ -1631,50 +1526,37 @@
             for (const button of [this.el.selectionCopyBtn, this.el.selectionDownloadBtn]) {
                 if (!button) continue;
                 button.disabled = !enabled;
-                button.classList.toggle('is-disabled', !enabled);
             }
         },
 
         updateSelectionBox() {
             const rect = this.normalizeSelectionRect();
+            const box = this.el.selectionBox;
+            box.classList.toggle('has-valid-selection', this.hasValidSelection(rect));
             if (!rect) {
-                this.el.selectionBox.style.display = 'none';
-                this._hideHandles();
+                box.style.display = 'none';
                 return;
             }
-            Object.assign(this.el.selectionBox.style, {
+            Object.assign(box.style, {
                 display: 'block', left: `${rect.x}px`, top: `${rect.y}px`,
                 width: `${rect.width}px`, height: `${rect.height}px`
             });
-            const valid = this.hasValidSelection(rect);
-            const w = rect.width, h = rect.height;
-            const pos = { nw: [0,0], n: [w/2,0], ne: [w,0], e: [w,h/2], se: [w,h], s: [w/2,h], sw: [0,h], w: [0,h/2] };
-            for (const [dir, [x, y]] of Object.entries(pos)) {
-                const el = this.selectionHandles[dir];
-                if (!el) continue;
-                el.style.display = valid ? 'block' : 'none';
-                el.style.left = `${x}px`;
-                el.style.top = `${y}px`;
-            }
         },
 
         clearSelectionBox() {
-            this.isDraggingSelection = false;
-            this.selectionPointerId = null;
-            this.resizeDirection = null;
-            this.selectionDragMode = null;
-            this.selectionMoveStart = null;
-            this.selectionMoveRect = null;
+            this.endSelectionDrag();
             this.selectionStart = null;
             this.selectionCurrent = null;
-            this.el.selectionBox.style.display = 'none';
-            this._hideHandles();
+            this.updateSelectionBox();
             this.updateSelectionActions();
         },
 
-        _hideHandles() {
-            for (const h of Object.values(this.selectionHandles)) {
-                h.style.display = 'none';
+        endSelectionDrag() {
+            if (!this.selectionDrag) return;
+            const { pointerId } = this.selectionDrag;
+            this.selectionDrag = null;
+            if (this.el.selectionOverlay.hasPointerCapture?.(pointerId)) {
+                this.el.selectionOverlay.releasePointerCapture(pointerId);
             }
         },
 
@@ -1695,7 +1577,7 @@
             if (this.hideTimer) clearTimeout(this.hideTimer);
         },
 
-        cancelScreenshotSelection(showMessage = false, restoreControls = true) {
+        cancelScreenshotSelection(restoreControls = true) {
             this.screenshotTask?.cancel();
             if (!this.isSelectingScreenshot) return;
             this.isSelectingScreenshot = false;
@@ -1706,74 +1588,60 @@
         },
 
         handleSelectionPointerDown(e) {
-            if (!this.isSelectingScreenshot || e.button === 2 || e.target.closest?.('button')) return;
-            e.preventDefault();
-            this.selectionPointerId = e.pointerId;
-
+            if (!this.isSelectingScreenshot || this.selectionDrag || e.button === 2 || e.target.closest?.('button')) return;
             const handle = e.target.closest?.('.comic-sel-handle');
-            if (handle && this.hasValidSelection()) {
-                const rect = this.normalizeSelectionRect();
+            const rect = this.normalizeSelectionRect();
+            const valid = this.hasValidSelection(rect);
+            if (handle && !valid) return;
+            e.preventDefault();
+
+            const drag = { pointerId: e.pointerId, mode: 'create' };
+            if (handle || (valid && e.target === this.el.selectionBox)) {
                 this.selectionStart = { x: rect.x, y: rect.y };
                 this.selectionCurrent = { x: rect.x + rect.width, y: rect.y + rect.height };
-                this.resizeDirection = handle.dataset.dir;
-                this.isDraggingSelection = true;
-                this.setSelectionHint('\u62d6\u52a8\u8fb9\u89d2\u8c03\u6574\u9009\u533a\u8303\u56f4');
-                this.el.selectionOverlay.setPointerCapture?.(e.pointerId);
-                return;
+                if (handle) {
+                    drag.mode = 'resize';
+                    drag.direction = handle.dataset.dir;
+                    this.setSelectionHint('拖动边角调整选区范围');
+                } else {
+                    drag.mode = 'move';
+                    drag.start = this.getReaderPoint(e.clientX, e.clientY);
+                    drag.rect = rect;
+                    this.setSelectionHint('拖动选区移动截图范围');
+                }
+            } else {
+                this.selectionStart = this.getReaderPoint(e.clientX, e.clientY);
+                this.selectionCurrent = this.selectionStart;
+                this.updateSelectionBox();
+                this.updateSelectionActions();
+                this.setSelectionHint('拖动选择截图范围，完成后拖动边角微调');
             }
 
-            if (e.target === this.el.selectionBox && this.hasValidSelection()) {
-                const rect = this.normalizeSelectionRect();
-                this.selectionStart = { x: rect.x, y: rect.y };
-                this.selectionCurrent = { x: rect.x + rect.width, y: rect.y + rect.height };
-                this.resizeDirection = null;
-                this.selectionDragMode = 'move';
-                this.selectionMoveStart = this.getReaderPoint(e.clientX, e.clientY);
-                this.selectionMoveRect = rect;
-                this.isDraggingSelection = true;
-                this.setSelectionHint('\u62d6\u52a8\u9009\u533a\u79fb\u52a8\u622a\u56fe\u8303\u56f4');
-                this.el.selectionOverlay.setPointerCapture?.(e.pointerId);
-                return;
-            }
-
-            if (e.target.closest?.('.comic-sel-handle')) return;
-
-            this.isDraggingSelection = true;
-            this.resizeDirection = null;
-            this.selectionDragMode = 'create';
-            this.selectionMoveStart = null;
-            this.selectionMoveRect = null;
-            this.selectionStart = this.getReaderPoint(e.clientX, e.clientY);
-            this.selectionCurrent = this.selectionStart;
-            this.updateSelectionBox();
-            this.updateSelectionActions();
-            this.setSelectionHint('\u62d6\u52a8\u9009\u62e9\u622a\u56fe\u8303\u56f4\uff0c\u5b8c\u6210\u540e\u62d6\u52a8\u8fb9\u89d2\u5fae\u8c03');
+            this.selectionDrag = drag;
             this.el.selectionOverlay.setPointerCapture?.(e.pointerId);
         },
 
         handleSelectionPointerMove(e) {
-            if (!this.isSelectingScreenshot || !this.isDraggingSelection) return;
-            if (this.selectionPointerId !== null && e.pointerId !== this.selectionPointerId) return;
+            const drag = this.selectionDrag;
+            if (!this.isSelectingScreenshot || !drag || e.pointerId !== drag.pointerId) return;
             e.preventDefault();
 
             const pt = this.getReaderPoint(e.clientX, e.clientY);
-            const MIN = 8;
-
-            if (this.selectionDragMode === 'move' && this.selectionMoveStart && this.selectionMoveRect) {
+            if (drag.mode === 'move') {
                 const readerRect = this.el.reader.getBoundingClientRect();
-                const dx = pt.x - this.selectionMoveStart.x;
-                const dy = pt.y - this.selectionMoveStart.y;
-                const rect = this.selectionMoveRect;
+                const dx = pt.x - drag.start.x;
+                const dy = pt.y - drag.start.y;
+                const rect = drag.rect;
                 const x = Math.max(0, Math.min(readerRect.width - rect.width, rect.x + dx));
                 const y = Math.max(0, Math.min(readerRect.height - rect.height, rect.y + dy));
                 this.selectionStart = { x, y };
                 this.selectionCurrent = { x: x + rect.width, y: y + rect.height };
-            } else if (this.resizeDirection) {
-                const d = this.resizeDirection;
-                if (d.includes('w')) this.selectionStart.x = Math.min(pt.x, this.selectionCurrent.x - MIN);
-                if (d.includes('e')) this.selectionCurrent.x = Math.max(pt.x, this.selectionStart.x + MIN);
-                if (d.includes('n')) this.selectionStart.y = Math.min(pt.y, this.selectionCurrent.y - MIN);
-                if (d.includes('s')) this.selectionCurrent.y = Math.max(pt.y, this.selectionStart.y + MIN);
+            } else if (drag.mode === 'resize') {
+                const direction = drag.direction;
+                if (direction.includes('w')) this.selectionStart.x = Math.min(pt.x, this.selectionCurrent.x - MIN_SELECTION_SIZE);
+                if (direction.includes('e')) this.selectionCurrent.x = Math.max(pt.x, this.selectionStart.x + MIN_SELECTION_SIZE);
+                if (direction.includes('n')) this.selectionStart.y = Math.min(pt.y, this.selectionCurrent.y - MIN_SELECTION_SIZE);
+                if (direction.includes('s')) this.selectionCurrent.y = Math.max(pt.y, this.selectionStart.y + MIN_SELECTION_SIZE);
             } else {
                 this.selectionCurrent = pt;
             }
@@ -1783,23 +1651,13 @@
         },
 
         handleSelectionPointerUp(e) {
-            if (!this.isSelectingScreenshot || !this.isDraggingSelection) return;
-            if (this.selectionPointerId !== null && e.pointerId !== this.selectionPointerId) return;
+            if (!this.isSelectingScreenshot || !this.selectionDrag || e.pointerId !== this.selectionDrag.pointerId) return;
             e.preventDefault();
-            this.isDraggingSelection = false;
-            this.selectionPointerId = null;
-            this.resizeDirection = null;
-            this.selectionDragMode = null;
-            this.selectionMoveStart = null;
-            this.selectionMoveRect = null;
-
-            if (!this.selectionStart && !this.selectionCurrent) return;
-
-            this.el.selectionOverlay.releasePointerCapture?.(e.pointerId);
-            this.updateSelectionBox();
-            this.updateSelectionActions();
+            this.endSelectionDrag();
 
             if (this.hasValidSelection()) {
+                this.updateSelectionBox();
+                this.updateSelectionActions();
                 this.setSelectionHint('\u9009\u533a\u5df2\u5c31\u7eea\uff0c\u62d6\u52a8\u8fb9\u89d2\u5fae\u8c03\uff0c\u6216\u70b9\u51fb\u590d\u5236\u6216\u4e0b\u8f7d');
             } else {
                 this.clearSelectionBox();
@@ -1864,21 +1722,23 @@
     if (!window.BilibiliToolbox) throw new Error('BilibiliToolbox: shared.js not loaded');
 
     const Toolbox = window.BilibiliToolbox;
-    let clarityFilterSequence = 0;
+    const definitions = Toolbox.readerPreferences.definitions;
+    let filterSequence = 0;
 
-    function createClarityFilter(reader) {
-        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        svg.setAttribute('width', '0');
-        svg.setAttribute('height', '0');
-        svg.setAttribute('aria-hidden', 'true');
-        svg.style.position = 'absolute';
+    function createImageFilter(svg, id) {
         const filter = document.createElementNS(svg.namespaceURI, 'filter');
-        filter.id = `bpr-clarity-${++clarityFilterSequence}`;
+        filter.id = id;
         filter.setAttribute('x', '0%');
         filter.setAttribute('y', '0%');
         filter.setAttribute('width', '100%');
         filter.setAttribute('height', '100%');
         filter.setAttribute('color-interpolation-filters', 'sRGB');
+        svg.appendChild(filter);
+        return filter;
+    }
+
+    function createClarityFilter(reader, svg, id) {
+        const filter = createImageFilter(svg, id);
         const convolution = document.createElementNS(svg.namespaceURI, 'feConvolveMatrix');
         // The strength control updates this unit-sum four-neighbour kernel.
         convolution.setAttribute('order', '3');
@@ -1887,9 +1747,18 @@
         convolution.setAttribute('edgeMode', 'duplicate');
         convolution.setAttribute('preserveAlpha', 'true');
         filter.appendChild(convolution);
-        svg.appendChild(filter);
         reader.el.clarityFilter = filter;
         reader.el.clarityConvolution = convolution;
+    }
+
+    function createImageFilters(reader) {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('width', '0');
+        svg.setAttribute('height', '0');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.style.position = 'absolute';
+        const sequence = ++filterSequence;
+        createClarityFilter(reader, svg, `bpr-clarity-${sequence}`);
         reader.el.reader.appendChild(svg);
     }
 
@@ -1911,27 +1780,14 @@
         label.textContent = title;
         const value = document.createElement('span');
         value.className = 'comic-setting-value';
-        if (preferenceKey === 'isRightToLeft') {
-            const content = document.createElement('span');
-            content.className = 'comic-setting-content';
-            const preview = document.createElement('span');
-            preview.className = 'comic-setting-preview';
-            preview.setAttribute('aria-hidden', 'true');
-            const arrow = document.createElement('span');
-            arrow.className = 'comic-setting-arrow';
-            preview.appendChild(arrow);
-            content.append(value, preview);
-            button.append(label, content);
-        } else {
-            button.append(label, value);
-        }
+        button.append(label, value);
         return button;
     }
 
     function createReaderUi(reader) {
         reader.el.reader = document.createElement('div');
         reader.el.reader.id = 'comic-reader-overlay';
-        createClarityFilter(reader);
+        createImageFilters(reader);
 
         reader.el.imgContainer = document.createElement('div');
         reader.el.imgContainer.className = 'comic-img-container';
@@ -1951,7 +1807,7 @@
         const row = document.createElement('div');
         row.className = 'comic-reader-row';
         const secondRow = document.createElement('div');
-        secondRow.className = 'comic-reader-row comic-reader-row-wrap';
+        secondRow.className = 'comic-reader-row';
 
         [
             ['rightBtn', '\u2192', '\u5411\u53f3\u7ffb\u9875', 'comic-btn'],
@@ -1968,40 +1824,31 @@
         ].forEach(([key, text, title, style]) => {
             reader.el[key] = createButton(text, title, style);
         });
+        const settingsHeader = document.createElement('div');
+        settingsHeader.className = 'comic-settings-header';
         const settingsTitle = document.createElement('h2');
         settingsTitle.className = 'comic-settings-heading';
         settingsTitle.textContent = '阅读设置';
-        const settingsHint = document.createElement('p');
-        settingsHint.className = 'comic-settings-hint';
-        settingsHint.textContent = '点击切换 · 自动保存';
+        settingsHeader.append(settingsTitle);
         const settingsGrid = document.createElement('div');
         settingsGrid.className = 'comic-settings-grid';
-        [
-            ['imageRenderBtn', '显示质量', 'imageRenderMode'],
-            ['filterBtn', '图像滤镜', 'filterMode'],
-            ['preloadBtn', '漫画预加载', 'preloadPages'],
-            ['imageMemoryBtn', '图片内存', 'imageMemoryPolicy'],
-            ['clarityBtn', '清晰度增强', 'clarityStrength'],
-            ['backgroundBtn', '背景颜色', 'backgroundMode'],
-            ['animationBtn', '翻页动画', 'animationMode'],
-            ['viewModeBtn', '显示张数', 'viewMode'],
-            ['tapPageBtn', '点击翻页', 'tapPageNavigation'],
-            ['directionBtn', '阅读方向', 'isRightToLeft']
-        ].forEach(([key, title, preferenceKey]) => {
-            reader.el[key] = createSettingsButton(title, preferenceKey);
-            if (key === 'animationBtn') {
+        for (const [preferenceKey, { button, title }] of Object.entries(definitions)) {
+            if (preferenceKey === 'transitionEnabled') continue;
+            const control = createSettingsButton(title, preferenceKey);
+            reader.el[button] = control;
+            if (preferenceKey === 'animationMode') {
                 const card = document.createElement('div');
                 card.className = 'comic-animation-card';
                 const toggle = createButton('', '', 'comic-transition-toggle');
                 toggle.type = 'button';
                 toggle.setAttribute('role', 'switch');
-                toggle.setAttribute('aria-label', '过渡动画');
-                reader.el.transitionBtn = toggle;
-                card.append(reader.el[key], toggle);
+                toggle.setAttribute('aria-label', definitions.transitionEnabled.title);
+                reader.el[definitions.transitionEnabled.button] = toggle;
+                card.append(control, toggle);
                 settingsGrid.appendChild(card);
-            } else settingsGrid.appendChild(reader.el[key]);
-        });
-        reader.el.settingsPanel.append(settingsTitle, settingsHint, settingsGrid);
+            } else settingsGrid.appendChild(control);
+        }
+        reader.el.settingsPanel.append(settingsHeader, settingsGrid);
 
         reader.el.pageInfo = document.createElement('span');
         reader.el.pageInfo.className = 'comic-page-info';
@@ -2063,8 +1910,9 @@
             h.className = 'comic-sel-handle';
             h.dataset.dir = dir;
             h.style.cursor = cursor;
+            h.style.left = dir.includes('w') ? '0%' : dir.includes('e') ? '100%' : '50%';
+            h.style.top = dir.includes('n') ? '0%' : dir.includes('s') ? '100%' : '50%';
             reader.el.selectionBox.appendChild(h);
-            reader.selectionHandles[dir] = h;
         }
 
         reader.el.selectionToolbar.append(reader.el.selectionCancelBtn, reader.el.selectionCopyBtn, reader.el.selectionDownloadBtn, reader.el.selectionFullBtn);
@@ -2079,21 +1927,11 @@
         reader.el.reader.append(reader.el.imgContainer, reader.el.controls, reader.el.settingsControls, reader.el.settingsPanel, reader.el.toast, reader.el.selectionOverlay);
 
         document.body.appendChild(reader.el.reader);
-        reader.updateDirection();
-        reader.syncDirectionButton();
-        reader.syncAnimationButton();
-        reader.syncViewModeButton();
-        reader.syncImageRenderButton();
-        reader.syncFilterControl();
-        reader.syncClarityControl();
-        reader.syncPreloadControl();
-        reader.syncImageMemoryControl();
-        reader.syncBackgroundButton();
-        reader.syncTapPageButton();
+        for (const name of new Set(Object.values(definitions).flatMap(definition => definition.sync))) {
+            reader[name]();
+        }
         reader.syncRotateButton();
         reader.syncFullscreenButton();
-        reader.applyReaderBackground();
-        reader.applyReaderFilter();
         reader.applyResponsiveLayout();
     }
 
@@ -2148,16 +1986,13 @@
 
     const methods = {
         isThumbnailsVisible() {
-            return Boolean(this.el.thumbnailPanel && !this.el.thumbnailPanel.hidden);
+            return Boolean(this.el.thumbnailPanel?.open);
         },
 
         createThumbnailPanel() {
-            const panel = document.createElement('div');
+            const panel = document.createElement('dialog');
             panel.className = 'comic-thumbnails-panel';
             panel.id = 'comic-thumbnails-panel';
-            panel.hidden = true;
-            panel.setAttribute('role', 'dialog');
-            panel.setAttribute('aria-modal', 'true');
             panel.setAttribute('aria-label', '缩略图导航');
             const dialog = document.createElement('div');
             dialog.className = 'comic-thumbnails-dialog';
@@ -2172,16 +2007,19 @@
             close.setAttribute('aria-label', '关闭缩略图导航');
             const hint = document.createElement('p');
             hint.className = 'comic-thumbnails-hint';
-            hint.textContent = `共 ${this.imgList.length} 页 · 点击跳转，粉色标记当前页`;
             const grid = document.createElement('div');
             grid.className = 'comic-thumbnails-grid';
             header.append(title, close);
             dialog.append(header, hint, grid);
             panel.appendChild(dialog);
             this.el.reader.appendChild(panel);
-            Object.assign(this.el, { thumbnailPanel: panel, thumbnailGrid: grid, thumbnailCloseBtn: close, thumbnailHint: hint });
+            Object.assign(this.el, { thumbnailPanel: panel, thumbnailGrid: grid, thumbnailHint: hint });
             const on = (...args) => this.eventBag.on(...args);
             on(close, 'click', () => this.hideThumbnails(true));
+            on(panel, 'cancel', event => {
+                event.preventDefault();
+                this.hideThumbnails(true);
+            });
             on(panel, 'click', event => {
                 event.stopPropagation();
                 if (event.target === panel) this.hideThumbnails(true);
@@ -2199,11 +2037,6 @@
             });
             on(panel, 'keydown', event => {
                 event.stopPropagation();
-                if (event.key === 'Escape') {
-                    event.preventDefault();
-                    this.hideThumbnails(true);
-                    return;
-                }
                 const cards = Array.from(grid.children);
                 const index = cards.indexOf(document.activeElement);
                 let next = null;
@@ -2216,14 +2049,6 @@
                 if (next !== null) {
                     event.preventDefault();
                     cards[next].focus();
-                }
-                if (event.key === 'Tab') {
-                    const last = cards.at(-1) || close;
-                    if (event.shiftKey && document.activeElement === close) {
-                        event.preventDefault(); last.focus();
-                    } else if (!event.shiftKey && document.activeElement === last) {
-                        event.preventDefault(); close.focus();
-                    }
                 }
             });
         },
@@ -2253,8 +2078,8 @@
                 fragment.appendChild(card);
             });
             grid.replaceChildren(fragment);
-            panel.hidden = false;
             this.el.reader.classList.add('thumbnails-open');
+            panel.showModal();
             this.el.thumbnailsBtn.setAttribute('aria-expanded', 'true');
             this.syncThumbnailSelection();
             const current = grid.children[this.displayedIndex] || grid.firstElementChild;
@@ -2294,7 +2119,7 @@
             this.thumbnailObserver?.disconnect();
             this.thumbnailObserver = null;
             if (!this.el.thumbnailPanel) return;
-            this.el.thumbnailPanel.hidden = true;
+            if (this.el.thumbnailPanel.open) this.el.thumbnailPanel.close();
             this.el.reader.classList.remove('thumbnails-open');
             this.el.thumbnailsBtn.setAttribute('aria-expanded', 'false');
             for (const card of this.el.thumbnailGrid.children) releaseThumbnail(card);
@@ -2331,39 +2156,24 @@
     });
     const READER_FILTER_CSS = Object.freeze({
         original: 'none',
-        soft: 'brightness(.94) contrast(.92) saturate(.92)',
         warm: 'sepia(.18) saturate(.9) brightness(.96)',
         grayscale: 'grayscale(1)'
     });
     const READER_FILTER_LABELS = Object.freeze({
         original: '\u539f\u56fe',
-        soft: '\u67d4\u548c',
         warm: '\u6696\u8272\u62a4\u773c',
         grayscale: '\u9ed1\u767d'
     });
-    const READER_ANIMATION_LABELS = Object.freeze({ smooth: '平滑', fade: '淡入', parallel: '平行' });
-    const PREFERENCE_EFFECTS = {
-        isRightToLeft: ['updateDirection', 'syncDirectionButton'],
-        animationMode: ['syncAnimationButton'],
-        transitionEnabled: ['syncAnimationButton'],
-        viewMode: ['syncViewModeButton'],
-        imageRenderMode: ['syncImageRenderButton'],
-        filterMode: ['syncFilterControl', 'applyReaderFilter'],
-        clarityStrength: ['syncClarityControl', 'applyReaderFilter'],
-        preloadPages: ['syncPreloadControl', 'syncImageLoadingSettings'],
-        imageMemoryPolicy: ['syncImageMemoryControl', 'syncImageLoadingSettings'],
-        backgroundMode: ['syncBackgroundButton', 'applyReaderBackground'],
-        tapPageNavigation: ['syncTapPageButton']
-    };
-
     function preferenceValue(reader, key) {
         return readerPreferences.normalizeValue(key, reader[key]);
     }
 
-    function syncSettingButton(reader, button, key, text, title) {
+    function syncSettingButton(reader, button, text, title, mark) {
         if (!button) return;
-        const value = preferenceValue(reader, key);
-        button.querySelector('.comic-setting-value').textContent = text;
+        const value = preferenceValue(reader, button.dataset.preferenceKey);
+        const caption = button.querySelector('.comic-setting-value');
+        caption.textContent = text;
+        if (mark) caption.dataset.mark = mark;
         button.dataset.value = String(value);
         button.setAttribute('aria-label', `${button.dataset.settingLabel}：${text}`);
         if (typeof value === 'boolean') button.setAttribute('aria-pressed', String(value));
@@ -2376,44 +2186,45 @@
         },
 
         setPreference(key, value) {
-            if (!Object.hasOwn(PREFERENCE_EFFECTS, key)) throw new Error('Unknown reader preference: ' + key);
+            if (!Object.hasOwn(readerPreferences.definitions, key)) throw new Error('Unknown reader preference: ' + key);
+            const definition = readerPreferences.definitions[key];
             const next = readerPreferences.normalizeValue(key, value);
             if (this[key] === next) return;
             this[key] = next;
-            PREFERENCE_EFFECTS[key].forEach(name => this[name]());
+            definition.sync.forEach(name => this[name]());
             this.savePreferences();
-            if (key === 'animationMode' || key === 'transitionEnabled') {
-                if (this.isOpen && this.currentIndex !== this.displayedIndex) {
-                    // Rendering owns cancellation and the next preview schedule.
-                    this.render(false);
-                } else {
-                    animations.cancel(this.el.imgContainer);
-                    this.applyTransform?.();
-                    this.swipe?.reset();
-                    this.swipe?.schedule();
-                }
-            }
-            if (key === 'viewMode') this.render(false);
-            if (key === 'imageRenderMode') this.refreshImagesForRenderMode();
+            definition.afterChange?.(this);
         },
 
-        cyclePreference(key, modes) {
-            const next = modes[(modes.indexOf(this[key]) + 1) % modes.length];
+        cyclePreference(key) {
+            const { choices } = readerPreferences.definitions[key];
+            const next = choices ? choices[(choices.indexOf(this[key]) + 1) % choices.length] : !this[key];
             this.setPreference(key, next);
+        },
+
+        refreshPageAnimation() {
+            if (this.isOpen && this.currentIndex !== this.displayedIndex) {
+                this.render(false);
+                return;
+            }
+            animations.cancel(this.el.imgContainer);
+            this.applyTransform?.();
+            this.swipe?.reset();
+            this.swipe?.schedule();
         },
 
         syncAnimationButton() {
             const mode = animations.normalizeAnimationMode(this.animationMode);
-            const descriptions = {
-                smooth: '先淡出到背景色，再淡入下一页，配合短距离平移和细微缩放。',
-                fade: '当前页先淡出到阅读背景色，再淡入下一页。',
-                parallel: '当前页与相邻页平行横移，触屏拖动时紧随手指。'
-            };
-            syncSettingButton(this, this.el.animationBtn, 'animationMode', READER_ANIMATION_LABELS[mode], descriptions[mode]);
+            const [text, title] = {
+                smooth: ['平滑', '先淡出到背景色，再淡入下一页，配合短距离平移和细微缩放。'],
+                fade: ['淡入', '当前页先淡出到阅读背景色，再淡入下一页。'],
+                parallel: ['平行', '当前页与相邻页平行横移，触屏拖动时紧随手指。']
+            }[mode];
+            syncSettingButton(this, this.el.animationBtn, text, title);
             const toggle = this.el.transitionBtn;
             if (toggle) {
                 const enabled = preferenceValue(this, 'transitionEnabled');
-                toggle.textContent = enabled ? '过渡：开' : '过渡：关';
+                toggle.textContent = enabled ? '跟手\n开' : '跟手\n关';
                 toggle.setAttribute('aria-checked', String(enabled));
                 toggle.title = '开启：滑动超过 24 像素后跟手过渡；关闭：松手后播放所选翻页动画。每次滑动最多翻一页。';
             }
@@ -2422,17 +2233,17 @@
         syncDirectionButton() {
             const dir = preferenceValue(this, 'isRightToLeft');
             const text = dir ? '从右往左' : '从左往右';
-            syncSettingButton(this, this.el.directionBtn, 'isRightToLeft', text, `阅读方向：${text}。`);
+            syncSettingButton(this, this.el.directionBtn, text, `阅读方向：${text}。`, dir ? '←' : '→');
         },
 
         syncViewModeButton() {
             const map = {
-                auto: ['自动', '根据图片宽高自动选择单图或双图，宽图单独显示。'],
-                single: ['单图', '每次显示一张漫画图片。'],
-                double: ['双图', '每次尽量同时显示两张漫画图片。']
+                auto: ['自动', '1–2', '根据图片宽高自动选择单图或双图，宽图单独显示。'],
+                single: ['单图', '▯', '每次显示一张漫画图片。'],
+                double: ['双图', '▯▯', '每次尽量同时显示两张漫画图片。']
             };
-            const [text, title] = map[preferenceValue(this, 'viewMode')] || map.auto;
-            syncSettingButton(this, this.el.viewModeBtn, 'viewMode', text, title);
+            const [text, mark, title] = map[preferenceValue(this, 'viewMode')];
+            syncSettingButton(this, this.el.viewModeBtn, text, title, mark);
         },
 
         syncImageRenderButton() {
@@ -2440,25 +2251,27 @@
             const title = sharp
                 ? '\u663e\u793a\u6a21\u5f0f\uff1a\u539f\u56fe\uff08\u4fdd\u7559\u81ea\u7136\u50cf\u7d20\uff0c\u53cc\u51fb 1:1 \u67e5\u770b\uff09'
                 : '\u663e\u793a\u6a21\u5f0f\uff1a\u6d41\u7545\uff08\u6d4f\u89c8\u5668\u9002\u5c4f\u7f29\u653e\uff0c\u7ffb\u9875\u548c\u7f29\u653e\u66f4\u67d4\u548c\uff09';
-            syncSettingButton(this, this.el.imageRenderBtn, 'imageRenderMode', sharp ? '原图' : '流畅', title);
+            syncSettingButton(this, this.el.imageRenderBtn, sharp ? '原图' : '流畅', title);
         },
 
         syncBackgroundButton() {
             const mode = preferenceValue(this, 'backgroundMode');
             const label = READER_BACKGROUND_LABELS[mode];
-            syncSettingButton(this, this.el.backgroundBtn, 'backgroundMode', label, `背景颜色：${label}。`);
+            const button = this.el.backgroundBtn;
+            if (button) button.style.backgroundColor = this.getReaderBackgroundColor();
+            syncSettingButton(this, button, label, `背景颜色：${label}。`);
         },
 
         syncFilterControl() {
-            const mode = readerPreferences.normalizeFilterMode(this.filterMode);
-            syncSettingButton(this, this.el.filterBtn, 'filterMode', READER_FILTER_LABELS[mode], '图像滤镜仅影响显示，不影响原图和截图。');
+            const mode = preferenceValue(this, 'filterMode');
+            syncSettingButton(this, this.el.filterBtn, READER_FILTER_LABELS[mode], '图像滤镜仅影响显示，不影响原图和截图。');
         },
 
         syncClarityControl() {
             const strength = preferenceValue(this, 'clarityStrength');
-            const text = { 0: '关闭', 40: '轻度', 100: '较强' }[strength];
-            syncSettingButton(this, this.el.clarityBtn, 'clarityStrength', text,
-                '清晰度增强：关闭 / 轻度 / 较强。锐化文字和线条边缘，同时用于截图；出现白边或网点过重时可降低一档。');
+            const [text, mark] = { 0: ['关闭', '○○'], 40: ['轻度', '●○'], 100: ['较强', '●●'] }[strength];
+            syncSettingButton(this, this.el.clarityBtn, text,
+                '清晰度增强：关闭 / 轻度 / 较强。锐化文字和线条边缘，同时用于截图；出现白边或网点过重时可降低一档。', mark);
             const amount = strength * 0.003;
             this.el.clarityConvolution?.setAttribute('kernelMatrix',
                 `0 ${-amount} 0 ${-amount} ${1 + 4 * amount} ${-amount} 0 ${-amount} 0`);
@@ -2484,24 +2297,7 @@
             const title = enabled
                 ? '\u70b9\u51fb\u5c4f\u5e55\u5de6\u53f3\u533a\u57df\u7ffb\u9875\uff08\u6ed1\u52a8\u7ffb\u9875\u59cb\u7ec8\u5f00\u542f\uff09'
                 : '\u70b9\u51fb\u5c4f\u5e55\u4e0d\u7ffb\u9875\uff08\u6ed1\u52a8\u7ffb\u9875\u59cb\u7ec8\u5f00\u542f\uff09';
-            syncSettingButton(this, this.el.tapPageBtn, 'tapPageNavigation', enabled ? '开启' : '关闭', `仅移动端：${title}`);
-        },
-
-        syncPreloadControl() {
-            const mode = preferenceValue(this, 'preloadPages');
-            const text = mode === 'all' ? '全部' : `${mode}页`;
-            const title = mode === 'all'
-                ? '进入页面即从第一页开始，依次逐张预加载本篇漫画图片；已加载图片直接复用。'
-                : `打开页面时提前加载前${mode}页，阅读时提前加载后续${mode}页；每张图片计为一页。`;
-            syncSettingButton(this, this.el.preloadBtn, 'preloadPages', text, title);
-        },
-
-        syncImageMemoryControl() {
-            const previous = preferenceValue(this, 'imageMemoryPolicy') === 'previous';
-            const title = previous
-                ? '翻页后释放当前图片之前的图片，返回时会重新加载。'
-                : '关闭阅读器后仍保留已加载图片，离开漫画页面时清空。';
-            syncSettingButton(this, this.el.imageMemoryBtn, 'imageMemoryPolicy', previous ? '释放前页' : '关闭页释放', title);
+            syncSettingButton(this, this.el.tapPageBtn, enabled ? '开启' : '关闭', `仅移动端：${title}`, enabled ? '✓' : '–');
         },
 
         syncRotateButton() {
@@ -2555,7 +2351,7 @@
         },
 
         getReaderFilterCss() {
-            const mode = readerPreferences.normalizeFilterMode(this.filterMode);
+            const mode = preferenceValue(this, 'filterMode');
             return READER_FILTER_CSS[mode] || READER_FILTER_CSS.original;
         },
 
@@ -2632,11 +2428,11 @@
             const rect = this.el.reader.getBoundingClientRect();
             const x = clientX - rect.left;
             if (this.tapPageNavigation && x < rect.width * TAP_ZONE_RATIO) {
-                this.turnPage(null, this.isRightToLeft ? this.lastStep : -this.lastStep);
+                this.turnFromSide(null, -1);
                 return;
             }
             if (this.tapPageNavigation && x > rect.width * (1 - TAP_ZONE_RATIO)) {
-                this.turnPage(null, this.isRightToLeft ? -this.lastStep : this.lastStep);
+                this.turnFromSide(null, 1);
                 return;
             }
 
@@ -2660,12 +2456,7 @@
                 this.lastTapTime = 0;
                 this.lastTapX = 0;
                 this.lastTapY = 0;
-                this.animateTransform(220);
-                if (Math.abs(this.scale - 1) < 0.05) {
-                    this.zoomAt(clientX, clientY, this.getDoubleClickScale());
-                    return;
-                }
-                this.resetScaleAndPan();
+                this.toggleZoomAt(clientX, clientY);
                 return;
             }
 
@@ -2859,8 +2650,7 @@
             // A pending foreground render can temporarily prevent the swipe
             // engine from starting. Preserve navigation in that case only.
             if (Math.abs(deltaX) >= SWIPE_THRESHOLD && Math.abs(deltaX) > Math.abs(deltaY)) {
-                const dir = (deltaX > 0) !== this.isRightToLeft ? -this.lastStep : this.lastStep;
-                this.turnPage(null, dir);
+                this.turnFromSide(null, deltaX > 0 ? -1 : 1);
             }
         }
     };
@@ -2954,11 +2744,8 @@
             for (const slot of this.slots.values()) {
                 slot.stage?.querySelectorAll('img').forEach(img => img.remove());
                 slot.stage?.remove();
-                slot.release();
             }
             this.slots.clear();
-            this.warmProtection?.();
-            this.warmProtection = null;
         }
 
         schedule(delay = 120) {
@@ -2967,9 +2754,6 @@
             if (this.preparing || [-1, 1].every(direction =>
                 !r.canTurnPage(direction) || this.slots.has(direction))) return;
             clearTimeout(this.prepareTimer);
-            // Protect predecessors before the existing memory-policy microtask.
-            this.warmProtection ||= r.imageLoader.protectImages(
-                r.imgList.slice(Math.max(0, r.currentIndex - 2), r.currentIndex + r.activePageCount + 2));
             const epoch = this.epoch;
             this.prepareTimer = setTimeout(() => {
                 this.prepareTimer = null;
@@ -2982,9 +2766,6 @@
                 }).finally(() => {
                     if (epoch !== this.epoch) return;
                     this.preparing = false;
-                    this.warmProtection?.();
-                    this.warmProtection = null;
-                    r.pruneImageCache();
                 });
             }, delay);
         }
@@ -2995,13 +2776,11 @@
             const cached = this.slots.get(direction);
             if (cached) return cached.promise;
             const epoch = this.epoch;
-            const index = r.currentIndex;
-            const start = direction < 0 ? Math.max(0, index - 2) : index + r.activePageCount;
-            const slot = this.createSlot(direction, r.imgList.slice(start, direction < 0 ? index : start + 2));
+            const slot = this.createSlot(direction);
             const { hint } = slot;
             slot.promise = (async () => {
                 const target = direction < 0 ? await r.getPreviousPageGroupIndex()
-                    : r.getNextPageGroupIndex(r.activePageCount);
+                    : r.getNextPageGroupIndex();
                 if (epoch !== this.epoch) return null;
                 const result = await Toolbox.readerPageGroups.loadVisibleImages({
                     currentIndex: target, imgList: r.imgList, viewMode: r.viewMode,
@@ -3017,10 +2796,8 @@
             return slot.promise;
         }
 
-        createSlot(direction, sources) {
-            const r = this.reader;
-            const slot = { stage: null, hint: null, result: null,
-                release: r.imageLoader.protectImages(sources) };
+        createSlot(direction) {
+            const slot = { stage: null, hint: null, result: null };
             this.slots.set(direction, slot);
             if (!this.hasVisuals) return slot;
             const stage = document.createElement('div');
@@ -3063,9 +2840,8 @@
             const content = document.createElement('div');
             content.className = 'comic-swipe-images';
             content.style.flexDirection = r.isRightToLeft ? 'row-reverse' : 'row';
-            const { sizes } = r.getImageDisplayLayout(result.images, result.images.length === 1);
-            result.images.forEach((img, i) => r.setupImg(img, result.images.length === 1,
-                sizes[i]));
+            const { sizes } = r.getImageDisplayLayout(result.images);
+            result.images.forEach((img, i) => r.setupImg(img, sizes[i]));
             content.append(...result.images);
             slot.stage.replaceChildren(content);
             slot.result = { ...result, index: target };
@@ -3078,7 +2854,7 @@
             this.programmatic = true;
             this.width = r.viewportRect?.width || r.el.reader.clientWidth;
             const direction = Math.sign(step || index - r.displayedIndex) || 1;
-            const slot = this.createSlot(direction, result.images.map(img => img.src));
+            const slot = this.createSlot(direction);
             slot.promise = this.fillSlot(slot, result, index, epoch);
             await slot.promise;
             if (epoch !== this.epoch || token !== r.pageFlipToken || !r.isOpen) return;
@@ -3106,7 +2882,7 @@
             // Detach the preview before committing; commitImages schedules its
             // replacement once, with the new cache protections in place.
             this.reset();
-            r.commitImages(result.images, 'immediate', 0, result.preloadStart);
+            r.commitImages(result.images, 'immediate');
         }
 
         direction(offset) {
@@ -3355,7 +3131,7 @@
             this.stopMotion();
             this.write(0);
             this.setStageStyle('willChange', '');
-            this.reader.preloadImages(this.reader.currentIndex + this.reader.activePageCount);
+            this.reader.preloadImages();
         }
     }
 
@@ -3407,14 +3183,14 @@
 
         const canUseDoubleMode = viewMode === 'double' || (viewMode === 'auto' && !isWideImageForReader(img1));
         if (!canUseDoubleMode || currentIndex + 1 >= imgList.length) {
-            return { images: [img1], preloadStart: currentIndex + 1 };
+            return { images: [img1] };
         }
 
         const img2 = await (second || loadImage(imgList[currentIndex + 1]));
-        if (!img2) return { images: [img1], preloadStart: currentIndex + 1 };
+        if (!img2) return { images: [img1] };
 
         const images = viewMode === 'auto' && isWideImageForReader(img2) ? [img1] : [img1, img2];
-        return { images, preloadStart: currentIndex + images.length };
+        return { images };
     }
 
     Toolbox.readerPageGroups = {
@@ -3434,10 +3210,7 @@
     if (!window.BilibiliToolbox?.readerPreferences) throw new Error('BilibiliToolbox: reader-preferences.js not loaded');
 
     const Toolbox = window.BilibiliToolbox;
-    const readerPreferences = Toolbox.readerPreferences;
-    const VIEW_MODES = readerPreferences.VIEW_MODES;
-    const IMAGE_RENDER_MODES = readerPreferences.IMAGE_RENDER_MODES;
-    const BACKGROUND_MODES = readerPreferences.BACKGROUND_MODES;
+    const definitions = Toolbox.readerPreferences.definitions;
     const SCALE_STEP = 0.1;
 
     function stop(handler) {
@@ -3460,31 +3233,15 @@
             if (event.key !== 'Escape') event.stopPropagation();
         });
 
-        el.leftBtn.onclick = (event) => reader.turnPage(event, reader.isRightToLeft ? reader.lastStep : -reader.lastStep);
-        el.rightBtn.onclick = (event) => reader.turnPage(event, reader.isRightToLeft ? -reader.lastStep : reader.lastStep);
+        el.leftBtn.onclick = (event) => reader.turnFromSide(event, -1);
+        el.rightBtn.onclick = (event) => reader.turnFromSide(event, 1);
 
         el.offsetIncBtn.onclick = (event) => reader.offsetPage(event, reader.isRightToLeft ? 1 : -1);
         el.offsetDecBtn.onclick = (event) => reader.offsetPage(event, reader.isRightToLeft ? -1 : 1);
 
-        const preferenceButtons = [
-            [el.directionBtn, 'isRightToLeft'],
-            [el.transitionBtn, 'transitionEnabled'],
-            [el.animationBtn, 'animationMode', readerPreferences.ANIMATION_MODES],
-            [el.viewModeBtn, 'viewMode', VIEW_MODES],
-            [el.imageRenderBtn, 'imageRenderMode', IMAGE_RENDER_MODES],
-            [el.filterBtn, 'filterMode', readerPreferences.FILTER_MODES],
-            [el.clarityBtn, 'clarityStrength', readerPreferences.CLARITY_STRENGTHS],
-            [el.preloadBtn, 'preloadPages', readerPreferences.PRELOAD_PAGES],
-            [el.imageMemoryBtn, 'imageMemoryPolicy', readerPreferences.IMAGE_MEMORY_POLICIES],
-            [el.backgroundBtn, 'backgroundMode', BACKGROUND_MODES],
-            [el.tapPageBtn, 'tapPageNavigation']
-        ];
-        preferenceButtons.forEach(([button, key, modes]) => {
-            button.onclick = stop(() => {
-                if (modes) reader.cyclePreference(key, modes);
-                else reader.setPreference(key, !reader[key]);
-            });
-        });
+        for (const [key, { button }] of Object.entries(definitions)) {
+            el[button].onclick = stop(() => reader.cyclePreference(key));
+        }
         el.settingsBtn.onclick = stop(() => reader.toggleSettingsPanel());
         el.thumbnailsBtn.onclick = stop(() => reader.toggleThumbnails());
 
@@ -3519,7 +3276,7 @@
         });
         on(el.pageInput, 'blur', () => reader.jumpToPageFromInput());
 
-        el.selectionCancelBtn.onclick = () => reader.cancelScreenshotSelection(true);
+        el.selectionCancelBtn.onclick = () => reader.cancelScreenshotSelection();
         el.selectionFullBtn.onclick = () => reader.selectFullScreenshot();
         el.selectionCopyBtn.onclick = () => { void reader.saveSelectionScreenshot('copy'); };
         el.selectionDownloadBtn.onclick = () => { void reader.saveSelectionScreenshot('download'); };
@@ -3540,12 +3297,7 @@
 
         on(el.imgContainer, 'dblclick', (event) => {
             event.preventDefault();
-            reader.animateTransform(220);
-            if (Math.abs(reader.scale - 1) < 0.05) {
-                reader.zoomAt(event.clientX, event.clientY, reader.getDoubleClickScale());
-                return;
-            }
-            reader.resetScaleAndPan();
+            reader.toggleZoomAt(event.clientX, event.clientY);
         });
 
         on(el.imgContainer, 'mousedown', (event) => {
@@ -3584,25 +3336,24 @@
 })();
 
 // ===== reader-image-loader.js =====
-// Bilibili Toolbox - reader image cache and configurable preload scheduling
+// Bilibili Toolbox - article image cache and ordered preloading
 (function() {
     'use strict';
     const Toolbox = window.BilibiliToolbox;
-    const PRELOAD_COUNTS = Object.freeze({ '2': 2, '4': 4, '6': 6 });
 
     class ReaderImageLoader {
-        constructor(getState) {
-            this.getState = getState;
+        constructor(reader) {
+            this.reader = reader;
             this.imageCache = new Map();
             this.preloadToken = 0;
             this.preloadTimer = null;
             this.preloadActive = null;
-            this.imageProtections = new Set();
+            this.preloadList = [];
+            this.preloadIndex = 0;
         }
 
         loadImage(src, preload = false) {
-            const state = this.getState();
-            if (!(state.isOpen || state.isPreparing) || !src) return Promise.resolve(null);
+            if (!(this.reader.isOpen || this.reader.isPreparing) || !src) return Promise.resolve(null);
             const cached = this.imageCache.get(src);
             if (cached) {
                 if (!preload) cached.image.fetchPriority = 'high';
@@ -3613,7 +3364,7 @@
             }
 
             const img = new Image();
-            const entry = { image: img, pixels: 0, promise: null, settled: false, released: false };
+            const entry = { image: img, promise: null, settled: false, released: false };
             img.decoding = 'async';
             img.fetchPriority = preload ? 'low' : 'high';
             entry.promise = new Promise((resolve) => {
@@ -3627,7 +3378,6 @@
                     resolve(null); // Also unblock a network/decode wait on close.
                 };
                 img.onload = async () => {
-                    entry.pixels = img.naturalWidth * img.naturalHeight;
                     // onload can precede the first decoded frame of a large original.
                     try { await img.decode?.(); } catch (_) { /* onload already succeeded. */ }
                     if (entry.released) return;
@@ -3665,59 +3415,48 @@
             entry?.release();
         }
 
-        protectImages(sources) {
-            const protection = new Set(sources);
-            this.imageProtections.add(protection);
-            return () => this.imageProtections.delete(protection);
-        }
-
         cancelPreload() {
             this.preloadToken += 1;
             clearTimeout(this.preloadTimer);
             this.preloadTimer = null;
         }
 
-        getPreloadCount() {
-            const state = this.getState();
-            return PRELOAD_COUNTS[state.preloadPages] || state.imgList.length;
-        }
-
-        preloadImages(startIndex = 0, delay = 800) {
+        preloadImages(delay = 800) {
             this.cancelPreload();
-            const state = this.getState();
-            if (!(state.isOpen || state.isPreparing) || !Array.isArray(state.imgList) || state.imgList.length === 0) return;
-            const loadAll = !PRELOAD_COUNTS[state.preloadPages];
-            // Every full-article queue resumes at the earliest missing page,
-            // including when opened or restarted while reading a later page.
-            const start = loadAll ? 0 : Math.max(0, Math.min(startIndex, state.imgList.length));
-            const end = Math.min(state.imgList.length, start + this.getPreloadCount());
+            const { isOpen, isPreparing, imgList } = this.reader;
+            if (!(isOpen || isPreparing) || !imgList.length) return;
+            if (this.preloadList !== imgList) {
+                if (imgList.length !== this.preloadList.length ||
+                    !imgList.every((src, i) => src === this.preloadList[i])) {
+                    this.preloadIndex = 0;
+                }
+                this.preloadList = imgList;
+            }
+            if (this.preloadIndex >= imgList.length) return;
             const token = this.preloadToken;
-            let index = start;
+            let index = this.preloadIndex;
             const next = async () => {
                 this.preloadTimer = null;
                 // A previous navigation may still be decoding one background
                 // image. Never start a second speculative decode alongside it.
                 if (this.preloadActive) await this.preloadActive;
                 if (token !== this.preloadToken) return;
-                const currentState = this.getState();
-                while (index < end) {
-                    const cached = this.imageCache.get(state.imgList[index]);
-                    // Respect explicit disposal of already-read pages. Full
-                    // preloading must not reload them after every page turn.
-                    const releasedPage = loadAll && currentState.imageMemoryPolicy === 'previous' &&
-                        index < (currentState.displayedIndex ?? currentState.currentIndex);
-                    if (!releasedPage && !(cached && (!loadAll || cached.settled))) break;
-                    index += 1;
-                }
-                if (index >= end) return;
-                this.pruneImageCache();
+                index = Math.max(index, this.preloadIndex);
+                const start = index;
+                while (index < imgList.length && this.imageCache.get(imgList[index])?.settled) index++;
+                if (start === this.preloadIndex) this.preloadIndex = index;
+                if (index >= imgList.length) return;
                 // An unfinished foreground request also belongs to this ordered
                 // queue: wait for its decode before advancing to the next page.
-                const pending = this.loadImage(state.imgList[index++], true);
+                const pending = this.loadImage(imgList[index], true);
                 this.preloadActive = pending;
-                await pending;
+                const loaded = await pending;
                 if (this.preloadActive === pending) this.preloadActive = null;
-                if (token === this.preloadToken && index < end) {
+                // Retry an unsuccessful page on the next schedule. This pass can
+                // still prepare every page after it.
+                if (loaded && this.preloadList === imgList && this.preloadIndex === index) this.preloadIndex++;
+                index++;
+                if (token === this.preloadToken && index < imgList.length) {
                     this.preloadTimer = setTimeout(next, 120);
                 }
             };
@@ -3726,38 +3465,16 @@
             this.preloadTimer = setTimeout(next, delay);
         }
 
-        pruneImageCache() {
-            const state = this.getState();
-            if (state.imageMemoryPolicy !== 'previous') return;
-            if (!this.imageCache.size || !Array.isArray(state.imgList) || !state.imgList.length) return;
-            const visibleSources = new Set(state.visibleSources || []);
-            for (const protection of this.imageProtections) {
-                for (const src of protection) visibleSources.add(src);
-            }
-            // Backward navigation can prepare predecessors while a later page
-            // remains visible. Keep the incoming single/double group until commit.
-            for (const src of state.imgList.slice(state.currentIndex, state.currentIndex + 2)) visibleSources.add(src);
-            const index = Math.max(0, state.displayedIndex ?? state.currentIndex);
-            const retainedSources = new Set(state.imgList.slice(index));
-            for (const src of this.imageCache.keys()) {
-                if (!visibleSources.has(src) && !retainedSources.has(src)) this.releaseCachedImage(src);
-            }
-        }
-
-        pause() {
+        release(all) {
             this.cancelPreload();
             for (const [src, entry] of this.imageCache) {
-                if (!entry.settled) this.releaseCachedImage(src);
+                if (all || !entry.settled) this.releaseCachedImage(src);
             }
             this.preloadActive = null;
-            this.imageProtections.clear();
-        }
-
-        clear() {
-            this.cancelPreload();
-            for (const src of this.imageCache.keys()) this.releaseCachedImage(src);
-            this.preloadActive = null;
-            this.imageProtections.clear();
+            if (all) {
+                this.preloadList = [];
+                this.preloadIndex = 0;
+            }
         }
     }
     Toolbox.ReaderImageLoader = ReaderImageLoader;
@@ -3809,12 +3526,9 @@
             this.imgList = [];
             this.currentIndex = 0;
             this.displayedIndex = 0;
-            this.lastStep = 2;
             this.scale = 1;
             this.fitScale = 1;
             this.sharpDisplayFitRatio = 1;
-            this.contentNaturalWidth = 0;
-            this.contentNaturalHeight = 0;
             this.translateX = 0;
             this.translateY = 0;
             this.hideTimer = null;
@@ -3823,18 +3537,11 @@
             this.activePageCount = 1;
             this.controlsVisible = true;
             this.isTouchDevice = Shared.isTouchLikeDevice();
-            this.isCompactLayout = false;
             this.isSelectingScreenshot = false;
-            this.isDraggingSelection = false;
+            this.selectionDrag = null;
             this.selectionStart = null;
             this.selectionCurrent = null;
             this.selectionWasControlsVisible = true;
-            this.selectionPointerId = null;
-            this.resizeDirection = null;
-            this.selectionDragMode = null;
-            this.selectionMoveStart = null;
-            this.selectionMoveRect = null;
-            this.selectionHandles = {};
             this.pageFlipToken = 0;
             this.transformTransitionTimer = null;
             this.isOpen = false;
@@ -3856,13 +3563,7 @@
 
             // DOM 元素引用
             this.el = {};
-            this.imageLoader = new Toolbox.ReaderImageLoader(() => ({
-                isOpen: this.isOpen, isPreparing: this.isPreparing, imgList: this.imgList,
-                currentIndex: this.currentIndex, activePageCount: this.activePageCount,
-                displayedIndex: this.displayedIndex, preloadPages: this.preloadPages,
-                imageMemoryPolicy: this.imageMemoryPolicy,
-                visibleSources: Array.from(this.el.imgContainer?.querySelectorAll?.('img') || [], img => img.src)
-            }));
+            this.imageLoader = new Toolbox.ReaderImageLoader(this);
             this.eventBag = null;
 
             readerTransform.attach(this);
@@ -3892,7 +3593,7 @@
             this.prepareImages();
         }
 
-        // Warm the selected number of images as soon as a readable page is entered.
+        // Some articles add more image URLs after the entry button appears.
         prepareImages() {
             if (this.isOpen || this.isPreparing) return;
             this.isPreparing = true;
@@ -3902,19 +3603,9 @@
                 this.entryImageTimer = null;
                 if (!this.isPreparing) return;
                 const images = this.collectReaderImages();
-                const loadAll = this.preloadPages === 'all';
-                const count = loadAll ? images.length : this.imageLoader.getPreloadCount();
-                const changed = loadAll ? images.join('\n') !== this.imgList.join('\n') :
-                    images.slice(0, count).join('\n') !== this.imgList.slice(0, count).join('\n');
+                if (images.length === this.imgList.length && images.every((src, i) => src === this.imgList[i])) return;
                 this.imgList = images;
-                if (changed) {
-                    this.pruneImageCache();
-                    this.preloadImages(0, 0);
-                }
-                if (this.preloadPages !== 'all' && images.length >= count) {
-                    this.entryImageObserver?.disconnect();
-                    this.entryImageObserver = null;
-                }
+                this.preloadImages(0);
             };
             this.entryImageObserver = new MutationObserver(() => {
                 if (this.entryImageTimer !== null) return;
@@ -3922,8 +3613,7 @@
             });
             this.entryImageObserver.observe(document.body, {
                 childList: true, subtree: true, attributes: true,
-                attributeFilter: ['src', 'data-origin-src', 'data-original', 'data-original-src',
-                    'data-large-src', 'data-url', 'data-image', 'data-src']
+                attributeFilter: comicImages.IMAGE_ATTRS
             });
             refresh();
         }
@@ -3934,19 +3624,6 @@
             this.entryImageObserver = null;
             clearTimeout(this.entryImageTimer);
             this.entryImageTimer = null;
-        }
-
-        syncImageLoadingSettings() {
-            this.cancelPreload();
-            this.pruneImageCache();
-            if (this.isOpen) {
-                this.preloadImages(this.currentIndex + this.activePageCount, 0);
-            } else if (this.isPreparing) {
-                this.stopPreparingImages();
-                // The URLs can be unchanged while the selected count increases.
-                this.imgList = [];
-                this.prepareImages();
-            }
         }
 
         // 2. 启动阅读器
@@ -3962,9 +3639,8 @@
             this.stopPreparingImages();
             this.currentIndex = 0;
             this.displayedIndex = 0;
-            this.lastStep = 2;
+            this.activePageCount = 1;
             this.isDragging = false;
-            this.animationMode = readerPreferences.normalizeAnimationMode(this.animationMode);
 
             // 隐藏收藏夹悬浮按钮
             const favBtn = document.getElementById('bilibili-fav-float-btn');
@@ -3976,12 +3652,8 @@
             this.render();
         }
 
-        getImageCollectionOptions() {
-            return { preserveBiliSuffix: this.imageRenderMode === 'smooth' };
-        }
-
         collectReaderImages() {
-            return comicImages.collectImages(this.getImageCollectionOptions());
+            return comicImages.collectImages({ preserveBiliSuffix: this.imageRenderMode === 'smooth' });
         }
 
         refreshImagesForRenderMode() {
@@ -3989,9 +3661,6 @@
             const images = this.collectReaderImages();
             if (images.length === 0) return;
             this.imgList = images;
-            this.cancelPreload();
-            // Keep the visible originals until their replacements are decoded.
-            this.pruneImageCache();
             this.currentIndex = Math.min(this.currentIndex, this.imgList.length - 1);
             this.render(false);
         }
@@ -4017,24 +3686,17 @@
             }
         }
 
-        isCompactViewport() {
-            return window.innerWidth < MOBILE_BREAKPOINT || this.isTouchDevice;
-        }
-
         applyResponsiveLayout() {
-            this.isCompactLayout = this.isCompactViewport();
-            this.el.reader.classList.toggle('reader-compact', this.isCompactLayout);
-            const images = Array.from(this.el.imgContainer?.querySelectorAll('img') || []);
-            if (images.length) this.setupImagesForRenderMode(images);
-            this.updateFitScale();
+            this.el.reader.classList.toggle('reader-compact', window.innerWidth < MOBILE_BREAKPOINT || this.isTouchDevice);
+            this.layoutCurrentImages();
             this.applyTransform();
         }
 
-        setControlsOpacity(opacity) {
-            const hidden = opacity === '0';
-            this.el.controls.classList.toggle('is-hidden', hidden);
-            this.el.settingsControls.classList.toggle('is-hidden', hidden);
-            if (hidden) {
+        setControlsVisible(visible) {
+            this.controlsVisible = visible;
+            this.el.controls.classList.toggle('is-hidden', !visible);
+            this.el.settingsControls.classList.toggle('is-hidden', !visible);
+            if (!visible) {
                 this.hideSettingsPanel();
                 this.hideThumbnails();
             }
@@ -4042,13 +3704,11 @@
 
         showControls() {
             if (this.hideTimer) { clearTimeout(this.hideTimer); this.hideTimer = null; }
-            if (!this.controlsVisible) this.setControlsOpacity('1');
-            this.controlsVisible = true;
+            if (!this.controlsVisible) this.setControlsVisible(true);
         }
 
         hideControls() {
-            this.controlsVisible = false;
-            this.setControlsOpacity('0');
+            this.setControlsVisible(false);
         }
 
         scheduleHideControls() {
@@ -4099,15 +3759,17 @@
             if (!container) return;
             const renderIndex = this.currentIndex;
             const transitionToken = ++this.pageFlipToken;
+            const isCurrent = () => transitionToken === this.pageFlipToken &&
+                container === this.el.imgContainer && renderIndex === this.currentIndex;
             this.cancelPreload();
             animations.cancel(container);
-            this.pruneImageCache();
             this.applyTransform();
-            const result = prepared || await this.loadImages(renderIndex, transitionToken);
-            if (transitionToken !== this.pageFlipToken || container !== this.el.imgContainer) return;
+            const result = prepared || await this.loadImages(renderIndex, isCurrent);
+            if (!isCurrent()) return;
             if (!result) {
                 if (container.firstChild) this.currentIndex = this.displayedIndex;
                 this.showReaderMessage('图片加载失败，请重试', true);
+                this.preloadImages();
                 return;
             }
             if (animate && this.animationMode === 'parallel' && container.firstChild &&
@@ -4115,70 +3777,49 @@
                 await this.swipe.play(result, renderIndex, step, transitionToken);
                 return;
             }
+            const direction = step ? Math.sign(step) * (this.isRightToLeft ? 1 : -1) : 1;
             animations.runTransition({
                 animate,
-                imgContainer: this.el.imgContainer,
+                imgContainer: container,
                 animationMode: this.animationMode,
-                step,
-                isRightToLeft: this.isRightToLeft,
-                lastStep: this.lastStep,
-                renderIndex,
-                getCurrentIndex: () => this.currentIndex,
-                transitionToken,
-                getTransitionToken: () => this.pageFlipToken,
+                direction,
                 getTransform: () => this.getTransformStyle(),
                 getShiftedTransform: (screenTranslateX) => this.getTransformStyle(screenTranslateX),
-                loadImages: (_index, mode, direction) => {
-                    if (transitionToken !== this.pageFlipToken || container !== this.el.imgContainer) return;
-                    this.commitImages(result.images, mode, direction, result.preloadStart);
+                commit: mode => {
+                    if (isCurrent()) this.commitImages(result.images, mode, direction);
                 }
             });
         }
 
         // 6. 智能图片加载逻辑（决定单双页）
-        async loadImages(renderIndex, transitionToken = this.pageFlipToken) {
-            if (renderIndex !== this.currentIndex) return;
-            const result = await readerPageGroups.loadVisibleImages({
+        loadImages(renderIndex, isCurrent) {
+            return readerPageGroups.loadVisibleImages({
                 currentIndex: renderIndex,
                 imgList: this.imgList,
                 viewMode: this.viewMode,
-                loadImage: (src) => transitionToken === this.pageFlipToken ? this.loadImage(src) : Promise.resolve(null),
+                loadImage: (src) => isCurrent() ? this.loadImage(src) : Promise.resolve(null),
                 isWideImage: (img) => this.isWideImage(img)
             });
-            if (renderIndex !== this.currentIndex || transitionToken !== this.pageFlipToken) return;
-            return result;
-        }
-
-        resetPageInteractionState() {
-            this.scale = 1;
-            this.fitScale = 1;
-            this.sharpDisplayFitRatio = 1;
-            this.contentNaturalWidth = 0;
-            this.contentNaturalHeight = 0;
-            this.translateX = 0;
-            this.translateY = 0;
-            this.lastTapTime = 0;
-            this.clearPendingTap();
         }
 
         get imageCache() { return this.imageLoader.imageCache; }
-        get preloadActive() { return this.imageLoader.preloadActive; }
         loadImage(src, preload = false) { return this.imageLoader.loadImage(src, preload); }
         cancelPreload() { this.imageLoader.cancelPreload(); }
-        preloadImages(start = 0, delay = 800) { this.imageLoader.preloadImages(start, delay); }
-        pruneImageCache() { this.imageLoader.pruneImageCache(); }
+        preloadImages(delay) { this.imageLoader.preloadImages(delay); }
 
         isWideImage(img) {
             return readerPageGroups.isWideImage(img, this.rotation);
         }
 
-        commitImages(images, animationMode, transitionDirection = 0, preloadStart = this.currentIndex + images.length) {
+        commitImages(images, animationMode, transitionDirection = 0) {
             if (this.transformTransitionTimer) clearTimeout(this.transformTransitionTimer);
             this.transformTransitionTimer = null;
             this.el.imgContainer.style.transition = 'none';
-            this.resetPageInteractionState();
-            this.setupImagesForRenderMode(images);
-            this.updateFitScale(images);
+            this.scale = 1;
+            this.translateX = this.translateY = 0;
+            this.lastTapTime = 0;
+            this.clearPendingTap();
+            this.layoutCurrentImages(images);
             this.el.imgContainer.replaceChildren(...images);
             this.updatePageInfo(images.length);
             animations.finishRender(
@@ -4191,65 +3832,49 @@
             );
             this.displayedIndex = this.currentIndex;
             this.syncThumbnailSelection();
-            this.preloadImages(preloadStart);
+            this.preloadImages();
             this.swipe?.schedule(animationMode === 'immediate' ? 120 : 550);
-            if (this.isOpen) this.pruneImageCache();
         }
 
         // 辅助：设置图片样式
-        setupImg(img, isFull, displaySize = null) {
+        setupImg(img, { width, height }) {
             const rotated = this.rotation === 90 || this.rotation === 270;
-            img.className = isFull ? 'comic-img-full' : 'comic-img-half';
-            img.dataset.rotated = rotated ? 'true' : 'false';
             img.style.objectFit = 'contain';
             img.style.transformOrigin = 'center center';
             img.style.imageRendering = 'auto';
 
-            const effectiveSize = displaySize || this.getEffectiveImageSize(img);
-            const effectiveWidth = Math.max(1, effectiveSize.width || 1);
-            const effectiveHeight = Math.max(1, effectiveSize.height || 1);
-            img.dataset.displayWidth = String(effectiveWidth);
-            img.dataset.displayHeight = String(effectiveHeight);
-            img.style.width = `${rotated ? effectiveHeight : effectiveWidth}px`;
-            img.style.height = `${rotated ? effectiveWidth : effectiveHeight}px`;
+            img.style.width = `${rotated ? height : width}px`;
+            img.style.height = `${rotated ? width : height}px`;
             img.style.maxWidth = 'none';
             img.style.maxHeight = 'none';
 
             // A rotated flex item still occupies its unrotated layout box.
             // Compensate so two sideways pages neither overlap nor escape the fit.
-            const rotationMargin = rotated ? (effectiveWidth - effectiveHeight) / 2 : 0;
+            const rotationMargin = rotated ? (width - height) / 2 : 0;
             img.style.margin = `${-rotationMargin}px ${rotationMargin}px`;
 
             img.style.transform = this.rotation ? `rotate(${this.rotation}deg)` : '';
         }
 
-        // 辅助：完成渲染并触发
+        turnFromSide(e, side) {
+            return this.turnPage(e, this.isRightToLeft ? -side : side);
+        }
 
-        // 翻页相关方法
-
-        async turnPage(e, step) {
+        async turnPage(e, direction) {
             e?.stopPropagation?.();
-            const direction = Math.sign(step);
             if (!this.canTurnPage(direction)) return;
             const requestIndex = this.currentIndex;
             const token = this.pageFlipToken;
             const nextIndex = direction < 0
                 ? await this.getPreviousPageGroupIndex()
-                : this.getNextPageGroupIndex(step);
+                : this.getNextPageGroupIndex();
             if (!this.isOpen || token !== this.pageFlipToken || requestIndex !== this.currentIndex) return;
-            if (nextIndex < 0 || nextIndex >= this.imgList.length || nextIndex === this.currentIndex) return;
-            const actualStep = nextIndex - this.currentIndex;
-            this.currentIndex = nextIndex;
-            this.render(true, actualStep);
+            if (nextIndex !== requestIndex) this.jumpToImage(nextIndex);
         }
 
         offsetPage(e, step) {
             e?.stopPropagation?.();
-            const idx = this.currentIndex + step;
-            if (idx >= 0 && idx < this.imgList.length) {
-                this.currentIndex = idx;
-                this.render(true, step);
-            }
+            this.jumpToImage(this.currentIndex + step);
         }
 
         showPageInput() {
@@ -4296,31 +3921,22 @@
             return this.render(true, step);
         }
 
-        getNextPageGroupIndex(step) {
+        getNextPageGroupIndex() {
             return readerPageGroups.getNextIndex({
                 currentIndex: this.currentIndex,
                 total: this.imgList.length,
-                step
+                step: this.activePageCount
             });
         }
 
-        async getPreviousPageGroupIndex() {
-            const index = this.currentIndex;
+        getPreviousPageGroupIndex() {
             const sources = this.imgList;
-            // Auto mode probes the predecessor before changing currentIndex.
-            // Keep it through width classification even if a preload/settings
-            // change prunes the cache while its request or decode is pending.
-            const release = this.imageLoader.protectImages(sources.slice(Math.max(0, index - 2), index));
-            try {
-                return await readerPageGroups.getPreviousIndex({
-                    currentIndex: index,
-                    viewMode: this.viewMode,
-                    loadImage: (imageIndex) => this.loadImage(sources[imageIndex]),
-                    isWideImage: (img) => this.isWideImage(img)
-                });
-            } finally {
-                release();
-            }
+            return readerPageGroups.getPreviousIndex({
+                currentIndex: this.currentIndex,
+                viewMode: this.viewMode,
+                loadImage: (imageIndex) => this.loadImage(sources[imageIndex]),
+                isWideImage: (img) => this.isWideImage(img)
+            });
         }
 
         canTurnPage(direction) {
@@ -4331,7 +3947,6 @@
 
         updatePageInfo(step) {
             this.activePageCount = step;
-            this.lastStep = step;
             const total = this.imgList.length;
             this.el.pageDisplay.textContent = step === 1
                 ? `${this.currentIndex + 1} / ${total}`
@@ -4356,15 +3971,9 @@
         }
 
         handleKeyDown(e) {
-            if (this.isThumbnailsVisible()) {
-                if (e.key === 'Escape') {
-                    e.preventDefault();
-                    this.hideThumbnails(true);
-                }
-                return;
-            }
+            if (this.isThumbnailsVisible()) return;
             if (this.isSelectingScreenshot) {
-                if (e.key === 'Escape') this.cancelScreenshotSelection(true);
+                if (e.key === 'Escape') this.cancelScreenshotSelection();
                 if (e.key === 'Enter') {
                     e.preventDefault();
                     void this.saveSelectionScreenshot('download');
@@ -4394,13 +4003,12 @@
             this.hideTimer = this.messageTimer = this.focusTimer = null;
             this.clearPendingTap();
             this.pageFlipToken += 1;
-            this.cancelPreload();
             animations.cancel(this.el.imgContainer);
             this.screenshotTask?.cancel();
             this.screenshotTask = null;
             if (this.transformTransitionTimer) clearTimeout(this.transformTransitionTimer);
             this.transformTransitionTimer = null;
-            this.cancelScreenshotSelection(false, false);
+            this.cancelScreenshotSelection(false);
             this.hideSettingsPanel();
             this.hideThumbnails();
 
@@ -4415,12 +4023,9 @@
                 this.el.reader.remove();
                 this.el = {};
             }
-            if (forceRelease) this.imageLoader.clear();
-            else this.imageLoader.pause();
+            this.imageLoader.release(forceRelease);
             this.imgList = [];
-            this.selectionHandles = {};
             this.selectionStart = this.selectionCurrent = null;
-            this.selectionMoveStart = this.selectionMoveRect = null;
             this.panGeometry = this.viewportRect = null;
             this.isDragging = false;
 
@@ -4579,68 +4184,53 @@
 
     const Toolbox = window.BilibiliToolbox;
     const URL_CHANGE_EVENT = 'bilibili-toolbox:urlchange';
-    let initialized = false;
-    let originalHistoryMethods = null;
-    let patchedHistoryMethods = null;
+    let events = null;
     let lastUrl = null;
 
     function notifyUrlChange() {
         const url = window.location.href;
-        if (!initialized || url === lastUrl) return;
+        if (!events || url === lastUrl) return;
         lastUrl = url;
         window.dispatchEvent(new Event(URL_CHANGE_EVENT));
     }
 
     function initUrlBridge() {
-        if (initialized) return;
-        window.__bilibiliToolboxUrlChangePatched = true;
-        initialized = true;
+        if (events) return;
+        events = Toolbox.createEventBag();
         lastUrl = window.location.href;
-        originalHistoryMethods = {};
-        patchedHistoryMethods = {};
 
-        ['pushState', 'replaceState'].forEach((methodName) => {
+        for (const methodName of ['pushState', 'replaceState']) {
             const original = history[methodName];
-            if (typeof original !== 'function') return;
+            if (typeof original !== 'function') continue;
 
-            originalHistoryMethods[methodName] = original;
-            patchedHistoryMethods[methodName] = function(...args) {
+            const patched = function(...args) {
                 const result = original.apply(this, args);
                 notifyUrlChange();
                 return result;
             };
-            history[methodName] = patchedHistoryMethods[methodName];
-        });
+            history[methodName] = patched;
+            events.add(() => {
+                if (history[methodName] === patched) history[methodName] = original;
+            });
+        }
 
-        window.addEventListener('popstate', notifyUrlChange);
-        window.addEventListener('hashchange', notifyUrlChange);
+        events.on(window, 'popstate', notifyUrlChange);
+        events.on(window, 'hashchange', notifyUrlChange);
         // Native navigation events cross extension isolated worlds; patching
         // this world's history alone cannot observe the site's own SPA calls.
-        window.navigation?.addEventListener('currententrychange', notifyUrlChange);
+        if (window.navigation) events.on(window.navigation, 'currententrychange', notifyUrlChange);
     }
 
     function destroyUrlBridge() {
-        if (!initialized) return;
-        window.removeEventListener('popstate', notifyUrlChange);
-        window.removeEventListener('hashchange', notifyUrlChange);
-        window.navigation?.removeEventListener('currententrychange', notifyUrlChange);
-        Object.entries(originalHistoryMethods || {}).forEach(([methodName, original]) => {
-            if (history[methodName] === patchedHistoryMethods?.[methodName]) {
-                history[methodName] = original;
-            }
-        });
-        initialized = false;
+        events?.cleanup();
+        events = null;
         lastUrl = null;
-        originalHistoryMethods = null;
-        patchedHistoryMethods = null;
-        window.__bilibiliToolboxUrlChangePatched = false;
     }
 
     Toolbox.url = {
         URL_CHANGE_EVENT,
         init: initUrlBridge,
-        destroy: destroyUrlBridge,
-        notifyUrlChange
+        destroy: destroyUrlBridge
     };
 })();
 
@@ -4653,290 +4243,149 @@
 
     const Toolbox = window.BilibiliToolbox;
     const bilibiliDom = Toolbox.bilibiliDom;
-    const ALL_OPUS_TAB_TEXT = '\u5168\u90e8\u56fe\u6587';
-    const OPUS_TAB_TEXT = '\u4e13\u680f';
-    const DYNAMIC_TAB_TEXT = '\u52a8\u6001';
-    const REQUIRED_TAB_TEXTS = [ALL_OPUS_TAB_TEXT, OPUS_TAB_TEXT, DYNAMIC_TAB_TEXT];
-    const BURST_DELAYS = [600, 1200, 2200, 3500, 5500, 8000, 12000];
+    const OPUS_TAB_TEXT = '专栏';
+    const REQUIRED_TAB_TEXTS = ['全部图文', OPUS_TAB_TEXT, '动态'];
     const DOM_STABLE_DELAY = 500;
-    const OBSERVER_RETRY_DELAY = 500;
-    const ACTIVE_STABLE_DELAY = 1200;
-    const CLICK_VERIFY_DELAY = 800;
     const CLICK_RETRY_DELAY = 800;
+    const ACTIVE_STABLE_DELAY = 1200;
     const MAX_INTENT_DURATION = 15000;
 
+    let intent = null;
     let tabObserver = null;
-    let tabTimers = [];
-    let clickVerifyTimer = null;
-    let intentUid = '';
-    let intentStartedAt = 0;
-    let lastMutationAt = 0;
-    let activeSince = 0;
-    let selectedForIntent = false;
-    let clickPending = false;
-
-    function now() {
-        return Date.now();
-    }
-
-    function isSpaceOpusUploadPage(url = window.location.href) {
-        return bilibiliDom.isSpaceOpusUploadPage(url);
-    }
-
-    function getSpaceOpusUid(url = window.location.href) {
-        return bilibiliDom.getSpaceOpusUid(url);
-    }
+    let checkTimer = null;
+    let checkDueAt = 0;
 
     function normalizeTabText(tab) {
-        return String(tab?.textContent || '').replace(/\s+/g, '').trim();
+        return String(tab.textContent || '').replace(/\s+/g, '');
     }
 
     function isActiveTab(tab) {
-        return Boolean(tab?.classList?.contains?.('active') || /\bactive\b/.test(tab?.className || ''));
+        return tab.classList?.contains('active') || /\bactive\b/.test(tab.className || '');
     }
 
-    function getContentTabs() {
-        return bilibiliDom.getContentTabs();
+    function isVisible(tab) {
+        const rect = tab.getBoundingClientRect?.();
+        return !rect || rect.width > 0 || rect.height > 0;
     }
 
-    function getContentFilter() {
-        return bilibiliDom.getContentFilter?.() || null;
+    function isTabNode(node) {
+        return node?.classList?.contains('content-filter') || node?.classList?.contains('content-tab')
+            || node?.querySelector?.('.content-filter, .content-tab');
     }
 
-    function getSpaceOpusBody() {
-        return bilibiliDom.getSpaceOpusBody?.() || null;
+    function isTabMutation(mutation) {
+        const filter = bilibiliDom.getContentFilter();
+        return !filter || mutation.target === filter || filter.contains?.(mutation.target) || isTabNode(mutation.target)
+            || [...(mutation.addedNodes || []), ...(mutation.removedNodes || [])].some(isTabNode);
     }
 
-    function findOpusTab() {
-        return getContentTabs().find(tab => normalizeTabText(tab) === OPUS_TAB_TEXT) || null;
+    function clearCheck() {
+        if (checkTimer !== null) clearTimeout(checkTimer);
+        checkTimer = null;
     }
 
-    function hasCompleteTabGroup() {
-        const tabTexts = new Set(getContentTabs().map(normalizeTabText));
-        return REQUIRED_TAB_TEXTS.every(text => tabTexts.has(text));
-    }
-
-    function isVisibleElement(element) {
-        if (!element || typeof element.getBoundingClientRect !== 'function') return Boolean(element);
-        const rect = element.getBoundingClientRect();
-        return Boolean(rect && (Number(rect.width) > 0 || Number(rect.height) > 0));
-    }
-
-    function isDomStable() {
-        return now() - lastMutationAt >= DOM_STABLE_DELAY;
-    }
-
-    function isIntentExpired() {
-        return intentStartedAt > 0 && now() - intentStartedAt > MAX_INTENT_DURATION;
-    }
-
-    function isContentFilterNode(node) {
-        return Boolean(
-            node?.classList?.contains?.('content-filter')
-            || node?.classList?.contains?.('content-tab')
-            || node?.querySelector?.('.content-filter, .content-tab')
-        );
-    }
-
-    function isContentFilterMutation(mutation) {
-        const filter = getContentFilter();
-        if (!filter) return true;
-
-        const target = mutation?.target || null;
-        if (target === filter || filter.contains?.(target) || isContentFilterNode(target)) return true;
-
-        return [...(mutation?.addedNodes || []), ...(mutation?.removedNodes || [])].some(isContentFilterNode);
-    }
-
-    function hasContentFilterMutation(mutations) {
-        if (!Array.isArray(mutations) || mutations.length === 0) return true;
-        return mutations.some(isContentFilterMutation);
-    }
-
-    function isTabReady(tab) {
-        if (!tab || typeof tab.click !== 'function' || !hasCompleteTabGroup()) return false;
-        if (!getSpaceOpusBody()) return false;
-        if (!isDomStable()) return false;
-        if (typeof tab.getBoundingClientRect !== 'function') return true;
-
-        return isVisibleElement(tab);
-    }
-
-    function clearTabTimers() {
-        tabTimers.forEach(timer => clearTimeout(timer));
-        tabTimers = [];
-    }
-
-    function clearClickVerifyTimer() {
-        if (clickVerifyTimer) clearTimeout(clickVerifyTimer);
-        clickVerifyTimer = null;
-        clickPending = false;
-    }
-
-    function stopTabObserver() {
-        if (tabObserver) tabObserver.disconnect();
+    function stopWatching() {
+        clearCheck();
+        tabObserver?.disconnect();
         tabObserver = null;
     }
 
-    function clearIntent() {
-        clearTabTimers();
-        clearClickVerifyTimer();
-        stopTabObserver();
-        intentUid = '';
-        intentStartedAt = 0;
-        lastMutationAt = 0;
-        activeSince = 0;
-        selectedForIntent = false;
+    function scheduleCheck(delay) {
+        const now = Date.now();
+        const due = Math.min(now + delay, intent.expiresAt);
+        if (checkTimer !== null && checkDueAt <= due) return;
+        clearCheck();
+        checkDueAt = due;
+        checkTimer = setTimeout(() => {
+            checkTimer = null;
+            selectOpusTabNow();
+        }, Math.max(0, due - now));
     }
 
-    function markSelectionComplete() {
-        selectedForIntent = true;
-        clearTabTimers();
-        clearClickVerifyTimer();
-        stopTabObserver();
-    }
-
-    function ensureTabObserver() {
-        if (tabObserver || !document.body || typeof MutationObserver !== 'function') return;
-        tabObserver = new MutationObserver((mutations) => {
-            if (hasContentFilterMutation(mutations)) {
-                lastMutationAt = now();
-                activeSince = 0;
-            }
-            if (intentUid && !selectedForIntent) scheduleSelect(OBSERVER_RETRY_DELAY);
-        });
-        tabObserver.observe(document.body, {
-            childList: true,
-            subtree: true,
-            attributes: true,
-            attributeFilter: ['class']
-        });
-    }
-
-    function stopExpiredIntent() {
-        clearTabTimers();
-        clearClickVerifyTimer();
-        stopTabObserver();
-        selectedForIntent = true;
-    }
-
-    function confirmStableActive(tab) {
-        if (!isActiveTab(tab)) {
-            activeSince = 0;
-            scheduleSelect(CLICK_RETRY_DELAY);
-            return false;
-        }
-
-        if (!activeSince) activeSince = now();
-        if (now() - activeSince >= ACTIVE_STABLE_DELAY) {
-            markSelectionComplete();
-            return true;
-        }
-
-        scheduleClickVerify();
-        return false;
-    }
-
-    function verifyClickedTab() {
-        clickVerifyTimer = null;
-        clickPending = false;
-
-        if (!intentUid || selectedForIntent || !isSpaceOpusUploadPage()) return false;
-        if (isIntentExpired()) {
-            stopExpiredIntent();
-            return false;
-        }
-
-        const tab = findOpusTab();
-        if (tab) return confirmStableActive(tab);
-
-        scheduleSelect(CLICK_RETRY_DELAY);
-        return false;
-    }
-
-    function scheduleClickVerify() {
-        if (clickVerifyTimer) clearTimeout(clickVerifyTimer);
-        clickVerifyTimer = window.setTimeout(verifyClickedTab, CLICK_VERIFY_DELAY);
+    function finishSelection() {
+        intent.complete = true;
+        stopWatching();
     }
 
     function selectOpusTabNow() {
-        if (!intentUid || selectedForIntent || clickPending || !isSpaceOpusUploadPage()) return false;
-        if (isIntentExpired()) {
-            stopExpiredIntent();
+        if (!intent || intent.complete) return false;
+        if (bilibiliDom.getSpaceOpusUid() !== intent.uid) {
+            destroySpaceOpusTabs();
+            return false;
+        }
+        const now = Date.now();
+        if (now >= intent.expiresAt) {
+            finishSelection();
             return false;
         }
 
-        const tab = findOpusTab();
-        if (!isTabReady(tab)) return false;
+        const tabs = bilibiliDom.getContentTabs();
+        const labels = tabs.map(normalizeTabText);
+        const tab = tabs[labels.indexOf(OPUS_TAB_TEXT)];
+        const stableIn = DOM_STABLE_DELAY - (now - intent.lastMutationAt);
+        if (!tab?.click || !REQUIRED_TAB_TEXTS.every(text => labels.includes(text)) ||
+            !bilibiliDom.getSpaceOpusBody() || stableIn > 0 || !isVisible(tab)) {
+            intent.activeSince = null;
+            scheduleCheck(stableIn > 0 ? stableIn : CLICK_RETRY_DELAY);
+            return false;
+        }
 
-        if (isActiveTab(tab)) return confirmStableActive(tab);
+        if (!isActiveTab(tab)) {
+            intent.activeSince = null;
+            if (now < intent.retryClickAt) {
+                scheduleCheck(intent.retryClickAt - now);
+                return false;
+            }
+            intent.retryClickAt = now + CLICK_RETRY_DELAY;
+            tab.click();
+            scheduleCheck(CLICK_RETRY_DELAY);
+            return true;
+        }
 
-        clickPending = true;
-        activeSince = 0;
-        tab.click();
-        scheduleClickVerify();
+        intent.activeSince ??= now;
+        const verifyIn = ACTIVE_STABLE_DELAY - (now - intent.activeSince);
+        if (verifyIn > 0) {
+            scheduleCheck(verifyIn);
+            return false;
+        }
+        finishSelection();
         return true;
     }
 
-    function scheduleSelect(delay = 80) {
-        if (!intentUid || selectedForIntent) return;
-        const timer = window.setTimeout(() => {
-            tabTimers = tabTimers.filter(item => item !== timer);
-            selectOpusTabNow();
-        }, delay);
-        tabTimers.push(timer);
-    }
-
-    function scheduleSelectBurst() {
-        clearTabTimers();
-        BURST_DELAYS.forEach(scheduleSelect);
-    }
-
     function syncSpaceOpusTabs() {
-        if (!isSpaceOpusUploadPage()) {
-            clearIntent();
-            return;
+        const uid = bilibiliDom.getSpaceOpusUid();
+        if (uid === intent?.uid) return;
+        destroySpaceOpusTabs();
+        if (!uid) return;
+
+        const now = Date.now();
+        const selection = { uid, expiresAt: now + MAX_INTENT_DURATION, lastMutationAt: now,
+            activeSince: null, retryClickAt: 0, complete: false };
+        intent = selection;
+        if (document.body && typeof MutationObserver === 'function') {
+            tabObserver = new MutationObserver(mutations => {
+                if (selection !== intent || selection.complete || (mutations?.length && !mutations.some(isTabMutation))) return;
+                selection.lastMutationAt = Date.now();
+                selection.activeSince = null;
+                scheduleCheck(DOM_STABLE_DELAY);
+            });
+            tabObserver.observe(document.body, {
+                childList: true, subtree: true, attributes: true, attributeFilter: ['class']
+            });
         }
-
-        const uid = getSpaceOpusUid();
-        if (!uid) {
-            clearIntent();
-            return;
-        }
-
-        if (intentUid === uid && selectedForIntent) return;
-        if (intentUid !== uid) {
-            clearTabTimers();
-            clearClickVerifyTimer();
-            stopTabObserver();
-            selectedForIntent = false;
-            activeSince = 0;
-        } else {
-            clearTabTimers();
-            clearClickVerifyTimer();
-        }
-
-        intentUid = uid;
-        intentStartedAt = now();
-        lastMutationAt = now();
-        ensureTabObserver();
-        scheduleSelectBurst();
-    }
-
-    function initSpaceOpusTabs() {
-        syncSpaceOpusTabs();
+        scheduleCheck(600);
     }
 
     function destroySpaceOpusTabs() {
-        clearIntent();
+        stopWatching();
+        intent = null;
     }
 
     Toolbox.spaceOpusTabs = {
-        init: initSpaceOpusTabs,
-        destroy: destroySpaceOpusTabs,
+        init: syncSpaceOpusTabs,
         sync: syncSpaceOpusTabs,
-        selectNow: selectOpusTabNow,
-        isSpaceOpusUploadPage
+        destroy: destroySpaceOpusTabs,
+        selectNow: selectOpusTabNow
     };
 })();
 
@@ -4971,35 +4420,12 @@
     const FILTER_READY_CLASS = 'bilibili-toolbox-dynamic-filter-ready';
     const HIDDEN_FORWARD_CLASS = 'bilibili-toolbox-hide-forward-dynamic';
     const FORWARD_TYPE_PATTERN = /(^|[\s:_-])(forward|repost)([\s:_-]|$)/i;
-    const FORWARD_TEXT_MARKERS = [
-        '\u8f6c\u53d1\u4e86\u52a8\u6001',
-        '\u8f6c\u53d1\u4e86\u89c6\u9891',
-        '\u8f6c\u53d1\u4e86\u4e13\u680f',
-        '\u8f6c\u53d1\u4e86'
-    ];
-
-    let dataProvider = () => Shared.createDefaultData();
-    let onRenderSettings = () => {};
-    let onSyncFloatButton = () => {};
-    let dynamicFilterObserver = null;
-    let debounceFilterTimer = 0;
-    let active = false;
-    let fullScanPending = false;
+    let bindings = {};
+    let observer = null;
+    let pendingTimer = null;
+    let activeFilter = null;
     const pendingCards = new Set();
-    let keywordFilterEnabled = false;
     let keywordFilterText = '';
-
-    function setDataProvider(provider) {
-        if (typeof provider === 'function') dataProvider = provider;
-    }
-
-    function getSettingValue(key, fallback = false) {
-        return Shared.getSettingValue(dataProvider(), key, fallback);
-    }
-
-    function isSpaceDynamicPage(url = window.location.href) {
-        return bilibiliDom.isSpaceDynamicPage(url);
-    }
 
     function getDynamicCardElements() {
         const candidates = bilibiliDom.getDynamicCards();
@@ -5015,16 +4441,14 @@
     function hasForwardActionText(card) {
         return FORWARD_ACTION_SELECTORS.some(selector => {
             const text = card.querySelector(selector)?.textContent?.replace(/\s+/g, '') || '';
-            return FORWARD_TEXT_MARKERS.some(marker => text.includes(marker));
+            return text.includes('转发了');
         });
     }
 
     function isForwardDynamic(card) {
         const attrText = [
-            card.dataset.type,
-            card.dataset.dynType,
-            card.getAttribute('data-type'),
-            card.getAttribute('data-dyn-type')
+            card.dataset.type || card.getAttribute('data-type'),
+            card.dataset.dynType || card.getAttribute('data-dyn-type')
         ].filter(Boolean).join(' ');
 
         return FORWARD_TYPE_PATTERN.test(attrText)
@@ -5036,36 +4460,10 @@
         return String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
     }
 
-    function getDynamicCardText(card) {
-        // textContent also works for previously hidden cards without forcing layout.
-        return normalizeDynamicText(card.textContent || '');
-    }
-
-    function getKeywordFilterState() {
-        const displayText = String(keywordFilterText || '').replace(/\s+/g, ' ').trim();
-        const normalizedText = normalizeDynamicText(keywordFilterText);
-        return {
-            enabled: keywordFilterEnabled,
-            text: keywordFilterText,
-            displayText,
-            normalizedText,
-            hasKeyword: Boolean(normalizedText),
-            isActive: keywordFilterEnabled && Boolean(normalizedText)
-        };
-    }
-
-    function setKeywordFilterState(state = {}) {
-        if (Object.prototype.hasOwnProperty.call(state, 'enabled')) {
-            keywordFilterEnabled = Boolean(state.enabled);
-        }
-        if (typeof state.text === 'string') {
-            keywordFilterText = state.text;
-        }
+    function setKeywordFilterText(text) {
+        if (typeof text !== 'string' || text === keywordFilterText) return;
+        keywordFilterText = text;
         syncDynamicFilter();
-    }
-
-    function setDynamicFilterActive(active) {
-        document.documentElement?.classList.toggle(FILTER_ACTIVE_CLASS, Boolean(active));
     }
 
     function clearDynamicFilterCardClasses() {
@@ -5079,51 +4477,22 @@
         card.querySelectorAll(bilibiliDom.DYNAMIC_CARD_SELECTOR).forEach(child => child.classList.add(FILTER_READY_CLASS));
     }
 
-    function applyDynamicFilter(cards = getDynamicCardElements()) {
-        const dynamicPage = isSpaceDynamicPage();
-        const shouldHideForward = dynamicPage
-            && Boolean(getSettingValue(TOOLBOX_SETTINGS.hideForwardDynamics, false));
-        const keywordState = getKeywordFilterState();
-        const shouldFilterKeyword = dynamicPage && keywordState.isActive;
-
-        if (!shouldHideForward && !shouldFilterKeyword) {
-            setDynamicFilterActive(false);
-            clearDynamicFilterCardClasses();
-            return;
-        }
-
-        setDynamicFilterActive(true);
-        cards.filter(card => card.isConnected !== false).forEach(card => {
+    function applyDynamicFilter(cards) {
+        const { hideForward: shouldHideForward, keyword } = activeFilter;
+        for (const card of cards) {
+            if (card.isConnected === false) continue;
             const hideForward = shouldHideForward && isForwardDynamic(card);
-            const hideKeyword = shouldFilterKeyword && !getDynamicCardText(card).includes(keywordState.normalizedText);
+            // textContent includes hidden cards without asking for their layout.
+            const hideKeyword = keyword !== '' && !normalizeDynamicText(card.textContent).includes(keyword);
             card.classList.toggle(HIDDEN_FORWARD_CLASS, hideForward || hideKeyword);
             markDynamicCardReady(card);
-        });
-    }
-
-    function runDynamicFilterNow() {
-        if (debounceFilterTimer) clearTimeout(debounceFilterTimer);
-        debounceFilterTimer = 0;
-        if (!active) return;
-        const cards = fullScanPending ? getDynamicCardElements() : [...pendingCards];
-        fullScanPending = false;
-        pendingCards.clear();
-        applyDynamicFilter(cards);
-    }
-
-    function schedulePending(delay = 80) {
-        if (!active) return;
-        if (delay <= 0) {
-            runDynamicFilterNow();
-            return;
         }
-
-        if (!debounceFilterTimer) debounceFilterTimer = window.setTimeout(runDynamicFilterNow, delay);
     }
 
-    function scheduleDynamicFilterApply(delay = 80) {
-        fullScanPending = true;
-        schedulePending(delay);
+    function clearPendingCards() {
+        clearTimeout(pendingTimer);
+        pendingTimer = null;
+        pendingCards.clear();
     }
 
     function queueCard(node) {
@@ -5136,6 +4505,7 @@
     }
 
     function handleMutations(mutations) {
+        if (!activeFilter) return;
         for (const mutation of mutations) {
             if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
                 const relevantClasses = value => String(value || '').split(/\s+/)
@@ -5148,72 +4518,72 @@
                 node.querySelectorAll?.(bilibiliDom.DYNAMIC_CARD_SELECTOR).forEach(queueCard);
             }
         }
-        if (pendingCards.size) schedulePending();
+        if (pendingCards.size && pendingTimer === null) {
+            pendingTimer = setTimeout(() => {
+                pendingTimer = null;
+                if (!bilibiliDom.isSpaceDynamicPage()) {
+                    stopFiltering();
+                    return;
+                }
+                const cards = [...pendingCards];
+                pendingCards.clear();
+                if (activeFilter) applyDynamicFilter(cards);
+            }, 80);
+        }
     }
 
-    function stopObserving() {
-        dynamicFilterObserver?.disconnect();
-        dynamicFilterObserver = null;
-        if (debounceFilterTimer) clearTimeout(debounceFilterTimer);
-        debounceFilterTimer = 0;
-        fullScanPending = false;
-        pendingCards.clear();
+    function stopFiltering() {
+        if (!activeFilter) return;
+        activeFilter = null;
+        observer?.disconnect();
+        observer = null;
+        clearPendingCards();
+        document.documentElement?.classList.remove(FILTER_ACTIVE_CLASS);
+        clearDynamicFilterCardClasses();
     }
 
     function syncDynamicFilter() {
-        onRenderSettings();
-        onSyncFloatButton();
-        const enabled = isSpaceDynamicPage() &&
-            (Boolean(getSettingValue(TOOLBOX_SETTINGS.hideForwardDynamics, false)) || getKeywordFilterState().isActive);
-        if (!enabled) {
-            stopObserving();
-            if (active) { setDynamicFilterActive(false); clearDynamicFilterCardClasses(); }
-            active = false;
+        bindings.renderSettings?.();
+        bindings.syncFloatButton?.();
+        const hideForward = Shared.getSettingValue(bindings.getData?.(), TOOLBOX_SETTINGS.hideForwardDynamics);
+        const keyword = normalizeDynamicText(keywordFilterText);
+        if (!bilibiliDom.isSpaceDynamicPage() || (!hideForward && !keyword)) {
+            stopFiltering();
             return;
         }
-        active = true;
-        if (!dynamicFilterObserver && document.body) {
-            dynamicFilterObserver = new MutationObserver(handleMutations);
-            dynamicFilterObserver.observe(document.body, {
+        activeFilter = { hideForward, keyword };
+        document.documentElement?.classList.add(FILTER_ACTIVE_CLASS);
+        if (!observer && document.body) {
+            observer = new MutationObserver(handleMutations);
+            observer.observe(document.body, {
                 childList: true, subtree: true, characterData: true,
                 attributes: true, attributeOldValue: true, attributeFilter: ['class', 'data-type', 'data-dyn-type']
             });
         }
-        scheduleDynamicFilterApply(0);
+        clearPendingCards();
+        applyDynamicFilter(getDynamicCardElements());
     }
 
     function initDynamicFilter(options = {}) {
-        setDataProvider(options.getData);
-        onRenderSettings = options.renderSettings || onRenderSettings;
-        onSyncFloatButton = options.syncFloatButton || onSyncFloatButton;
-
+        bindings = options;
         syncDynamicFilter();
     }
 
     function destroyDynamicFilter() {
-        stopObserving();
-        if (active) { setDynamicFilterActive(false); clearDynamicFilterCardClasses(); }
-        active = false;
-        keywordFilterEnabled = false;
+        stopFiltering();
         keywordFilterText = '';
-        onRenderSettings = () => {};
-        onSyncFloatButton = () => {};
-        dataProvider = () => Shared.createDefaultData();
+        bindings = {};
     }
 
     Toolbox.dynamicFilter = {
         init: initDynamicFilter,
         destroy: destroyDynamicFilter,
         sync: syncDynamicFilter,
-        apply: applyDynamicFilter,
-        scheduleApply: scheduleDynamicFilterApply,
-        isSpaceDynamicPage,
-        getSettingValue,
-        setKeywordFilterState,
-        getKeywordFilterState,
+        isSpaceDynamicPage: bilibiliDom.isSpaceDynamicPage,
+        setKeywordFilterText,
+        getKeywordFilterText: () => keywordFilterText,
         normalizeDynamicText,
         isForwardDynamic,
-        FILTER_ACTIVE_CLASS,
         FILTER_READY_CLASS,
         HIDDEN_FORWARD_CLASS
     };
@@ -5429,17 +4799,8 @@
                             <span class="bilibili-toolbox-switch-slider"></span>
                         </span>
                     </label>
-                    <label class="bilibili-toolbox-control-row">
-                        <span class="bilibili-toolbox-control-copy">
-                            <span class="bilibili-toolbox-control-title">\u5173\u952e\u8bcd\u7b5b\u9009\u52a8\u6001</span>
-                            <span class="bilibili-toolbox-control-desc">\u4ec5\u663e\u793a\u5305\u542b\u8f93\u5165\u5185\u5bb9\u7684\u52a8\u6001</span>
-                        </span>
-                        <span class="bilibili-toolbox-switch">
-                            <input type="checkbox" class="bilibili-toolbox-keyword-toggle">
-                            <span class="bilibili-toolbox-switch-slider"></span>
-                        </span>
-                    </label>
-                    <input type="text" class="bilibili-toolbox-keyword-input" placeholder="\u8f93\u5165\u8981\u5305\u542b\u7684\u5185\u5bb9" autocomplete="off" spellcheck="false">
+                    <input type="search" class="bilibili-toolbox-keyword-input" aria-label="关键词筛选动态"
+                        placeholder="输入关键词筛选，清空恢复" autocomplete="off" spellcheck="false">
                 </section>
             </div>
             <div class="bilibili-toolbox-control-actions">
@@ -5452,16 +4813,8 @@
         eventBag.on(panel.querySelector('.bilibili-toolbox-forward-toggle'), 'change', async (event) => {
             await storage.setSetting(TOOLBOX_SETTINGS.hideForwardDynamics, Boolean(event.target.checked));
         });
-        eventBag.on(panel.querySelector('.bilibili-toolbox-keyword-toggle'), 'change', (event) => {
-            const enabled = Boolean(event.target.checked);
-            dynamicFilter.setKeywordFilterState({ enabled });
-            renderSettingsPopoverPanel();
-            if (enabled) {
-                window.setTimeout(() => panel.querySelector('.bilibili-toolbox-keyword-input')?.focus(), 0);
-            }
-        });
         eventBag.on(panel.querySelector('.bilibili-toolbox-keyword-input'), 'input', (event) => {
-            dynamicFilter.setKeywordFilterState({ text: event.target.value });
+            dynamicFilter.setKeywordFilterText(event.target.value);
         });
         eventBag.on(panel.querySelector('.bilibili-toolbox-favorite-columns'), 'click', async (event) => {
             const button = event.target.closest('button[data-columns]');
@@ -5492,16 +4845,15 @@
             TOOLBOX_SETTINGS.favoriteColumns,
             Shared.DEFAULT_FAVORITE_COLUMNS
         );
-        const keywordState = dynamicFilter.getKeywordFilterState();
+        const keyword = dynamicFilter.getKeywordFilterText();
         const keywordInput = panel.querySelector('.bilibili-toolbox-keyword-input');
         panel.querySelector('.bilibili-toolbox-forward-toggle').checked = forwardEnabled;
-        panel.querySelector('.bilibili-toolbox-keyword-toggle').checked = keywordState.enabled;
         panel.querySelectorAll('.bilibili-toolbox-favorite-columns button').forEach(button => {
             const active = Number(button.dataset.columns) === favoriteColumns;
             button.classList.toggle('active', active);
             button.setAttribute('aria-pressed', String(active));
         });
-        if (keywordInput.value !== keywordState.text) keywordInput.value = keywordState.text;
+        if (keywordInput.value !== keyword) keywordInput.value = keyword;
     }
 
     function showSettingsPopoverPanel() {
@@ -5623,17 +4975,13 @@
         hoverState = { button: false, panel: false };
     }
 
-    function sortFavorites(favorites) {
-        return [...favorites];
-    }
-
     function syncFloatBtnHideState() {
         const btn = document.getElementById('bilibili-fav-float-btn');
         if (!btn) return;
-        const keywordEnabled = Boolean(dynamicFilter?.getKeywordFilterState?.().enabled);
+        const hasKeyword = Boolean(dynamicFilter?.getKeywordFilterText().trim());
         btn.classList.toggle(
             'dynamic-filter-active',
-            Boolean(getSettingValue(TOOLBOX_SETTINGS.hideForwardDynamics)) || keywordEnabled
+            Boolean(getSettingValue(TOOLBOX_SETTINGS.hideForwardDynamics)) || hasKeyword
         );
     }
 
@@ -5833,8 +5181,11 @@
         const wasCreated = !document.getElementById('bilibili-fav-panel');
         const panel = createFavoritesPanel();
         hideSettingsPanel();
-        renderFavoriteList();
-        if (wasCreated) panel.getBoundingClientRect?.();
+        if (wasCreated) {
+            syncFavoriteColumns();
+            renderFavoriteList();
+            panel.getBoundingClientRect?.();
+        }
         panel.classList.add('show');
     }
 
@@ -5853,28 +5204,26 @@
         };
     }
 
-    const listSignatures = new WeakMap();
-
-    function renderFavoriteList() {
-        const listEl = document.querySelector('.bilibili-fav-list');
-        if (!listEl) return;
-
+    function syncFavoriteColumns() {
+        const panel = document.getElementById('bilibili-fav-panel');
+        if (!panel) return;
         const columns = getSettingValue(
             TOOLBOX_SETTINGS.favoriteColumns,
             Shared.DEFAULT_FAVORITE_COLUMNS
         );
-        document.getElementById('bilibili-fav-panel')?.style.setProperty('--bilibili-fav-columns', String(columns));
+        panel.style.setProperty('--bilibili-fav-columns', String(columns));
+    }
 
+    function renderFavoriteList() {
+        const listEl = document.querySelector('.bilibili-fav-list');
+        if (!listEl) return;
         const favorites = dataProvider().favorites || [];
-        const signature = JSON.stringify(favorites);
-        if (listSignatures.get(listEl) === signature) return;
-        listSignatures.set(listEl, signature);
         if (favorites.length === 0) {
             listEl.innerHTML = '<div class="bilibili-fav-empty">\u6682\u65e0\u6536\u85cf<br>\u70b9\u51fb\u4e0b\u65b9\u6309\u94ae\u6dfb\u52a0</div>';
             return;
         }
 
-        listEl.innerHTML = sortFavorites(favorites).map(item => {
+        listEl.innerHTML = favorites.map(item => {
             const { isReadlist, key, link, img, imgClass, name } = getFavoriteDisplayData(item);
             return `<a href="${link}" target="_blank" rel="noopener noreferrer" class="bilibili-fav-item-link">
                 <div class="bilibili-fav-item"${isReadlist ? ' data-readlist="true"' : ''}>
@@ -5922,8 +5271,9 @@
         scheduleHideVideoFavoriteButton();
     }
 
-    function syncFavoritesUi() {
-        renderFavoriteList();
+    function syncFavoritesUi({ favoritesChanged = true, columnsChanged = true } = {}) {
+        if (columnsChanged) syncFavoriteColumns();
+        if (favoritesChanged) renderFavoriteList();
         syncFloatBtnHideState();
     }
 
@@ -5963,7 +5313,6 @@
         init: initFavoritesUi,
         destroy: destroyFavoritesUi,
         sync: syncFavoritesUi,
-        renderFavoriteList,
         showMessage,
         syncFloatButton: syncFloatBtnHideState,
         syncPageMode: updateVideoFavoriteButtonMode
@@ -5982,52 +5331,39 @@
         if (!Toolbox?.[service]) throw new Error(`BilibiliToolbox: ${service} service not loaded`);
     }
     const storage = Toolbox.storage;
+    const settingKeys = window.Shared.TOOLBOX_SETTINGS;
     let toolboxData = window.Shared.createDefaultData();
-    let unsubscribeStorage = null;
-    let settingsEventBag = null;
-    let initialized = false;
-    let messageHandler = null;
+    let events = null;
     let readerInstance = null;
     let readerPage = null;
-    let lifecycleToken = 0;
+    const getData = () => toolboxData;
 
-    function syncAll(data) {
-        const previous = toolboxData;
-        toolboxData = window.Shared.normalizeToolboxData(data);
-        const columnsChanged = previous.settings.favoriteColumns !== toolboxData.settings.favoriteColumns;
-        if (columnsChanged || JSON.stringify(previous.favorites) !== JSON.stringify(toolboxData.favorites)) {
-            Toolbox.favoritesUi.sync();
+    function syncAll(data, { favoritesChanged, changedSettings }) {
+        toolboxData = data;
+        const columnsChanged = changedSettings.has(settingKeys.favoriteColumns);
+        if (columnsChanged || favoritesChanged) {
+            Toolbox.favoritesUi.sync({ favoritesChanged, columnsChanged });
         }
-        if (previous.settings.hideForwardDynamics !== toolboxData.settings.hideForwardDynamics) {
+        if (changedSettings.has(settingKeys.hideForwardDynamics)) {
             Toolbox.dynamicFilter.sync();
         } else if (columnsChanged) {
             Toolbox.settingsPopoverUi.render();
         }
     }
 
-    function setupMessageBridge() {
-        if (messageHandler) return;
-        messageHandler = (request, sender, sendResponse) => {
-            if (request.type === 'GET_PAGE_FAVORITE_DATA') {
-                sendResponse(Toolbox.pageInfo.getCurrentFavoriteData());
-            }
-        };
-        chrome.runtime.onMessage.addListener(messageHandler);
-    }
-
     async function init() {
-        if (initialized) return;
-        initialized = true;
-        const token = ++lifecycleToken;
-        toolboxData = await storage.init();
-        if (!initialized || token !== lifecycleToken) return;
-        unsubscribeStorage = storage.onChanged(syncAll);
+        if (events) return;
+        const lifetime = Toolbox.createEventBag();
+        events = lifetime;
+        const data = await storage.init();
+        if (events !== lifetime) return;
+        toolboxData = data;
+        lifetime.add(storage.onChanged(syncAll));
 
         Toolbox.url.init();
         Toolbox.spaceOpusTabs.init();
-        settingsEventBag = Toolbox.createEventBag();
         Toolbox.dynamicFilter.init({
-            getData: () => toolboxData,
+            getData,
             renderSettings: () => Toolbox.settingsPopoverUi.render(),
             syncFloatButton: () => Toolbox.favoritesUi.syncFloatButton()
         });
@@ -6035,21 +5371,20 @@
             storage,
             favoritesService: Toolbox.favorites,
             dynamicFilter: Toolbox.dynamicFilter,
-            getData: () => toolboxData,
+            getData,
             showMessage: (...args) => Toolbox.favoritesUi.showMessage(...args),
-            eventBag: settingsEventBag
+            eventBag: lifetime
         });
         Toolbox.favoritesUi.init({
             favoritesService: Toolbox.favorites,
-            getData: () => toolboxData,
+            getData,
             pageInfo: Toolbox.pageInfo,
             dynamicFilter: Toolbox.dynamicFilter,
             settingsUi: Toolbox.settingsPopoverUi
         });
-        window.addEventListener(Toolbox.url.URL_CHANGE_EVENT, handleUrlChange);
-        window.addEventListener('pagehide', handlePageHide);
-        window.addEventListener('pageshow', handlePageShow);
-        setupMessageBridge();
+        lifetime.on(window, Toolbox.url.URL_CHANGE_EVENT, handleUrlChange);
+        lifetime.on(window, 'pagehide', handlePageHide);
+        lifetime.on(window, 'pageshow', handlePageShow);
 
         syncReaderPage();
     }
@@ -6083,32 +5418,23 @@
     }
 
     function destroy() {
-        lifecycleToken += 1;
-        if (unsubscribeStorage) unsubscribeStorage();
-        unsubscribeStorage = null;
-        if (messageHandler) chrome.runtime.onMessage.removeListener(messageHandler);
-        messageHandler = null;
-        window.removeEventListener(Toolbox.url.URL_CHANGE_EVENT, handleUrlChange);
-        window.removeEventListener('pagehide', handlePageHide);
-        window.removeEventListener('pageshow', handlePageShow);
+        events?.cleanup();
+        events = null;
         readerInstance?.destroy();
         readerInstance = null;
         readerPage = null;
         Toolbox.spaceOpusTabs.destroy();
         Toolbox.settingsPopoverUi.destroy();
-        if (settingsEventBag) settingsEventBag.cleanup();
-        settingsEventBag = null;
         Toolbox.favoritesUi.destroy();
         Toolbox.dynamicFilter.destroy();
         Toolbox.url.destroy();
         storage.destroy();
-        initialized = false;
     }
 
     Toolbox.contentApp = {
         init,
         destroy,
-        getData: () => toolboxData
+        getData
     };
 
     if (document.readyState === 'loading') {

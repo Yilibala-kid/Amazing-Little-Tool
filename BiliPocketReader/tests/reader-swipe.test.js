@@ -126,11 +126,10 @@ test('boundary resistance, vertical axis lock and zoom edge handoff stay distinc
 test('disabled previews prepare images without DOM and hand the cached group to normal animated rendering', async () => {
     const h = fixture();
     const image = { parentElement: {}, cloneNode() { throw new Error('unneeded clone'); } };
-    let protectedGroup = false, committed;
+    let committed;
     Object.assign(h.reader, { transitionEnabled: false, isOpen: true, activePageCount: 1,
         imgList: ['a', 'b', 'c', 'd'], getNextPageGroupIndex: () => 3,
         getImageDisplayLayout() { throw new Error('unneeded preview layout'); },
-        imageLoader: { protectImages() { protectedGroup = true; return () => { protectedGroup = false; }; } },
         render(animate, step, result) {
             assert.equal(animate, true);
             assert.equal(step, 1);
@@ -138,7 +137,7 @@ test('disabled previews prepare images without DOM and hand the cached group to 
             h.swipe.reset();
         } });
     h.context.BilibiliToolbox.readerPageGroups = { async loadVisibleImages() {
-        return { images: [image], preloadStart: 4 };
+        return { images: [image] };
     } };
     delete h.swipe.prepare;
     delete h.reader.el.pageStage;
@@ -148,11 +147,9 @@ test('disabled previews prepare images without DOM and hand the cached group to 
     assert.equal(slot.stage, null);
     assert.equal(slot.result.images[0], image);
     assert.equal(h.reader.el.pageStage, undefined, 'no outer stage is created either');
-    assert.equal(protectedGroup, true);
     await h.swipe.commit(slot);
     assert.equal(committed[0], image);
     assert.equal(h.reader.currentIndex, 3);
-    assert.equal(protectedGroup, false);
     assert.equal(h.swipe.slots.size, 0);
 });
 
@@ -186,19 +183,13 @@ test('a new touch cancels a direct duplicate-page commit while its clone is deco
     assert.ok(h.swipe.gesture);
 });
 
-test('neighbor preparation is shared across touches and stale completion cannot release new protection', async () => {
+test('neighbor preparation is shared across touches and stale completion cannot end a newer task', async () => {
     const h = fixture();
-    const active = new Set(), pending = [];
-    let protections = 0;
-    Object.assign(h.reader, { isTouchDevice: true, isOpen: true, activePageCount: 1,
-        imgList: ['a', 'b', 'c', 'd', 'e'], pruneImageCache() {},
-        imageLoader: { protectImages() {
-            const id = ++protections; active.add(id);
-            return () => active.delete(id);
-        } } });
+    const pending = [];
+    Object.assign(h.reader, { isTouchDevice: true, isOpen: true });
     delete h.swipe.schedule;
     h.swipe.prepare = direction => {
-        h.swipe.slots.set(direction, { stage: { querySelectorAll: () => [], remove() {} }, release() {} });
+        h.swipe.slots.set(direction, { stage: { querySelectorAll: () => [], remove() {} } });
         return new Promise(resolve => pending.push({ direction, resolve }));
     };
     const startTimer = () => {
@@ -207,7 +198,6 @@ test('neighbor preparation is shared across touches and stale completion cannot 
     };
     const tick = () => new Promise(resolve => setImmediate(resolve));
     h.swipe.schedule(); h.swipe.schedule(0);
-    assert.equal(protections, 1, 'rescheduling reuses the warm cache protection');
     startTimer();
     h.swipe.schedule(0); h.swipe.schedule(0);
     assert.equal(h.timers.size, 0, 'repeated touches join the running preparation');
@@ -216,16 +206,15 @@ test('neighbor preparation is shared across touches and stale completion cannot 
     assert.deepEqual(pending.map(task => task.direction), [-1], 'neighbors still decode in sequence');
     const stale = pending.shift();
     h.swipe.reset();
-    assert.equal(active.size, 0);
+    assert.equal(h.swipe.preparing, false);
     h.swipe.schedule(0); startTimer();
     stale.resolve(); await tick();
-    assert.equal(active.size, 1, 'old task cannot release the next page group protection');
+    assert.equal(h.swipe.preparing, true, 'old task cannot mark the new preparation complete');
     pending.shift().resolve(); await tick();
     pending.shift().resolve(); await tick();
-    assert.equal(active.size, 0);
+    assert.equal(h.swipe.preparing, false);
     h.swipe.schedule(0);
     assert.equal(h.timers.size, 0, 'ready neighbors need no new preparation task');
-    assert.equal(protections, 2);
 });
 
 test('fade and smooth pass through the background without overlapping the page images', () => {

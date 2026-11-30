@@ -7,7 +7,7 @@
     const FADE_SHIFT_DISTANCE = 60;
     const SMOOTH_SCALE_START = 0.95;
     const DEFAULT_ANIMATION_MODE = 'smooth';
-    const ANIMATION_MODES = ['smooth', 'fade', 'parallel'];
+    const ANIMATION_MODES = Object.freeze(['smooth', 'fade', 'parallel']);
     const activeTransitions = new WeakMap();
     const IMMEDIATE_RENDER_MODE = 'immediate';
 
@@ -37,11 +37,6 @@
         return animate && hasExistingImage ? normalizeMode(animationMode) : IMMEDIATE_RENDER_MODE;
     }
 
-    function resolveTransitionDirection(step, isRightToLeft, lastStep) {
-        const normalizedStep = step || (isRightToLeft ? lastStep : -lastStep) || 1;
-        return isRightToLeft ? (normalizedStep > 0 ? 1 : -1) : (normalizedStep > 0 ? -1 : 1);
-    }
-
     function getBaseTransform(getTransform) {
         return typeof getTransform === 'function' ? getTransform() : 'scale(1) translate(0px,0px)';
     }
@@ -56,7 +51,7 @@
         return `${transform} scale(${scale})`;
     }
 
-    function playTransition(mode, imgContainer, renderIndex, getCurrentIndex, transitionToken, getTransitionToken, loadImages, direction, getTransform, getShiftedTransformFn) {
+    function playTransition(mode, imgContainer, direction, getTransform, getShiftedTransformFn, commit) {
         const smooth = mode === 'smooth';
         Object.assign(imgContainer.style, {
             transition: `${smooth ? `transform ${FADE_ANIMATION_DURATION}ms, ` : ''}opacity ${FADE_ANIMATION_DURATION}ms`,
@@ -64,29 +59,22 @@
             filter: 'none'
         });
         if (smooth) imgContainer.style.transform = withSubtleScale(getShiftedTransform(getShiftedTransformFn, getTransform, direction * FADE_SHIFT_DISTANCE));
-        scheduleCommit(imgContainer, () => {
-            if (renderIndex !== getCurrentIndex()) return;
-            if (transitionToken !== getTransitionToken()) return;
-            loadImages(renderIndex, mode, direction);
-        });
+        scheduleCommit(imgContainer, () => commit(mode));
     }
 
     function runTransitionFlow(options) {
         const {
-            animate, imgContainer, animationMode, step, isRightToLeft, lastStep,
-            renderIndex, getCurrentIndex, transitionToken, getTransitionToken, loadImages,
-            getTransform, getShiftedTransform
+            animate, imgContainer, animationMode, direction, getTransform, getShiftedTransform, commit
         } = options;
         cancelTransition(imgContainer);
         const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
         const renderMode = resolveRenderMode(animate && !reduceMotion, Boolean(imgContainer.firstChild), animationMode);
-        const direction = resolveTransitionDirection(step, isRightToLeft, lastStep);
 
         if (renderMode === 'smooth' || renderMode === 'fade') {
-            playTransition(renderMode, imgContainer, renderIndex, getCurrentIndex, transitionToken, getTransitionToken, loadImages, direction, getTransform, getShiftedTransform);
+            playTransition(renderMode, imgContainer, direction, getTransform, getShiftedTransform, commit);
             return;
         }
-        loadImages(renderIndex, IMMEDIATE_RENDER_MODE, direction);
+        commit(IMMEDIATE_RENDER_MODE);
     }
 
     function finishAnimatedRender(imgContainer, animationMode, transitionDirection, applyTransform, getTransform, getShiftedTransformFn) {

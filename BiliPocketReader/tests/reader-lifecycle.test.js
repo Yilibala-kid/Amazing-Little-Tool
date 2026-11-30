@@ -25,41 +25,44 @@ test('native navigation notifies the reader when site history calls bypass the i
 });
 
 test('storage updates refresh only affected UI services', async () => {
-    let changed;
-    const counts = { favorites: 0, filter: 0, settings: 0 };
+    let saved = {};
+    const counts = { lists: 0, columns: 0, filter: 0, settings: 0 };
     const noop = () => {};
     const service = () => new Proxy({}, { get: () => noop });
     const context = vm.createContext({ console, URL, location: { href: 'https://www.bilibili.com/' },
         document: { readyState: 'loading', addEventListener() {} },
-        chrome: { runtime: { onMessage: { addListener() {}, removeListener() {} } } },
+        chrome: { storage: {
+            local: { async get() { return structuredClone(saved); }, async set(value) { saved = structuredClone(value); } },
+            onChanged: { addListener() {}, removeListener() {} }
+        } },
         addEventListener() {}, removeEventListener() {} });
     context.window = context;
     run(context, 'shared.js');
+    run(context, 'storage-service.js');
     Object.assign(context.BilibiliToolbox, {
-        storage: { async init() { return context.Shared.createDefaultData(); },
-            onChanged(fn) { changed = fn; return noop; }, destroy() {} },
-        favorites: {}, comicImages: {}, animations: {}, pageInfo: {},
+        comicImages: {}, animations: {}, pageInfo: {},
         url: { init() {}, destroy() {}, URL_CHANGE_EVENT: 'urlchange' },
         spaceOpusTabs: service(),
         dynamicFilter: { init() {}, sync() { counts.filter++; }, destroy() {} },
         settingsPopoverUi: { init() {}, render() { counts.settings++; }, destroy() {} },
-        favoritesUi: { init() {}, sync() { counts.favorites++; }, destroy() {} },
+        favoritesUi: { init() {}, sync({ favoritesChanged, columnsChanged }) {
+            if (favoritesChanged) counts.lists++;
+            if (columnsChanged) counts.columns++;
+        }, destroy() {} },
         reader: { shouldInitComicReader: () => false }
     });
     run(context, 'content.js');
     const app = context.BilibiliToolbox.contentApp;
     await app.init();
-    const update = (settings, favorites = app.getData().favorites) => changed({
-        favorites, settings: { ...app.getData().settings, ...settings }
-    });
-    update({ readerPreferences: { viewMode: 'single' } });
-    assert.deepEqual(counts, { favorites: 0, filter: 0, settings: 0 });
-    update({ favoriteColumns: 5 });
-    assert.deepEqual(counts, { favorites: 1, filter: 0, settings: 1 });
-    update({ hideForwardDynamics: true });
-    assert.deepEqual(counts, { favorites: 1, filter: 1, settings: 1 });
-    update({}, [{ type: 'user', uid: '1', uname: 'One', face: 'https://example.com/a.jpg' }]);
-    assert.deepEqual(counts, { favorites: 2, filter: 1, settings: 1 });
+    const { storage, favorites } = context.BilibiliToolbox;
+    await storage.setSetting('readerPreferences', { viewMode: 'single' });
+    assert.deepEqual(counts, { lists: 0, columns: 0, filter: 0, settings: 0 });
+    await storage.setSetting('favoriteColumns', 5);
+    assert.deepEqual(counts, { lists: 0, columns: 1, filter: 0, settings: 1 });
+    await storage.setSetting('hideForwardDynamics', true);
+    assert.deepEqual(counts, { lists: 0, columns: 1, filter: 1, settings: 1 });
+    await favorites.addFavorite({ type: 'user', uid: '1', uname: 'One', face: 'https://example.com/a.jpg' });
+    assert.deepEqual(counts, { lists: 1, columns: 1, filter: 1, settings: 1 });
     app.destroy();
 });
 
@@ -70,7 +73,6 @@ test('reader follows article navigation, closes on pagehide, and destroys entry 
     const service = () => new Proxy({}, { get: () => noop });
     const context = vm.createContext({ console, URL, location: { href: 'https://www.bilibili.com/video/BV123' },
         document: { readyState: 'loading', addEventListener() {} },
-        chrome: { runtime: { onMessage: { addListener() {}, removeListener() {} } } },
         addEventListener: (name, fn) => listeners.set(name, fn), removeEventListener: name => listeners.delete(name) });
     context.window = context;
     run(context, 'shared.js');
@@ -226,10 +228,10 @@ function screenshotOutputFixture({ mobile = false, copyFailure = false, clipboar
     const descriptors = [{ src: 'original', ...rect }];
     const reader = {
         isOpen: true, isSelectingScreenshot: true, isTouchDevice: mobile,
-        rotation: 0, currentIndex: 0, activePageCount: 1, selectionHandles: {},
+        rotation: 0, currentIndex: 0, activePageCount: 1,
         selectionStart: { x: rect.x, y: rect.y }, selectionCurrent: { x: rect.x + rect.width, y: rect.y + rect.height },
         el: { selectionCopyBtn: actionButton(), selectionDownloadBtn: actionButton(), selectionFullBtn: actionButton(),
-            selectionBox: { style: {} }, selectionOverlay: { style: {} }, selectionHint: { textContent: '' } },
+            selectionBox: { style: {}, classList: { toggle() {} } }, selectionOverlay: { style: {} }, selectionHint: { textContent: '' } },
         getVisibleImageDescriptors: () => descriptors,
         showReaderMessage(text, isError) { messages.push({ text, isError }); },
         showControls() {}, hideControls() {},

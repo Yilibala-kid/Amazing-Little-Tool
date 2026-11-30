@@ -37,16 +37,13 @@
 
     const methods = {
         isThumbnailsVisible() {
-            return Boolean(this.el.thumbnailPanel && !this.el.thumbnailPanel.hidden);
+            return Boolean(this.el.thumbnailPanel?.open);
         },
 
         createThumbnailPanel() {
-            const panel = document.createElement('div');
+            const panel = document.createElement('dialog');
             panel.className = 'comic-thumbnails-panel';
             panel.id = 'comic-thumbnails-panel';
-            panel.hidden = true;
-            panel.setAttribute('role', 'dialog');
-            panel.setAttribute('aria-modal', 'true');
             panel.setAttribute('aria-label', '缩略图导航');
             const dialog = document.createElement('div');
             dialog.className = 'comic-thumbnails-dialog';
@@ -61,16 +58,19 @@
             close.setAttribute('aria-label', '关闭缩略图导航');
             const hint = document.createElement('p');
             hint.className = 'comic-thumbnails-hint';
-            hint.textContent = `共 ${this.imgList.length} 页 · 点击跳转，粉色标记当前页`;
             const grid = document.createElement('div');
             grid.className = 'comic-thumbnails-grid';
             header.append(title, close);
             dialog.append(header, hint, grid);
             panel.appendChild(dialog);
             this.el.reader.appendChild(panel);
-            Object.assign(this.el, { thumbnailPanel: panel, thumbnailGrid: grid, thumbnailCloseBtn: close, thumbnailHint: hint });
+            Object.assign(this.el, { thumbnailPanel: panel, thumbnailGrid: grid, thumbnailHint: hint });
             const on = (...args) => this.eventBag.on(...args);
             on(close, 'click', () => this.hideThumbnails(true));
+            on(panel, 'cancel', event => {
+                event.preventDefault();
+                this.hideThumbnails(true);
+            });
             on(panel, 'click', event => {
                 event.stopPropagation();
                 if (event.target === panel) this.hideThumbnails(true);
@@ -88,11 +88,6 @@
             });
             on(panel, 'keydown', event => {
                 event.stopPropagation();
-                if (event.key === 'Escape') {
-                    event.preventDefault();
-                    this.hideThumbnails(true);
-                    return;
-                }
                 const cards = Array.from(grid.children);
                 const index = cards.indexOf(document.activeElement);
                 let next = null;
@@ -105,14 +100,6 @@
                 if (next !== null) {
                     event.preventDefault();
                     cards[next].focus();
-                }
-                if (event.key === 'Tab') {
-                    const last = cards.at(-1) || close;
-                    if (event.shiftKey && document.activeElement === close) {
-                        event.preventDefault(); last.focus();
-                    } else if (!event.shiftKey && document.activeElement === last) {
-                        event.preventDefault(); close.focus();
-                    }
                 }
             });
         },
@@ -142,8 +129,8 @@
                 fragment.appendChild(card);
             });
             grid.replaceChildren(fragment);
-            panel.hidden = false;
             this.el.reader.classList.add('thumbnails-open');
+            panel.showModal();
             this.el.thumbnailsBtn.setAttribute('aria-expanded', 'true');
             this.syncThumbnailSelection();
             const current = grid.children[this.displayedIndex] || grid.firstElementChild;
@@ -183,7 +170,7 @@
             this.thumbnailObserver?.disconnect();
             this.thumbnailObserver = null;
             if (!this.el.thumbnailPanel) return;
-            this.el.thumbnailPanel.hidden = true;
+            if (this.el.thumbnailPanel.open) this.el.thumbnailPanel.close();
             this.el.reader.classList.remove('thumbnails-open');
             this.el.thumbnailsBtn.setAttribute('aria-expanded', 'false');
             for (const card of this.el.thumbnailGrid.children) releaseThumbnail(card);

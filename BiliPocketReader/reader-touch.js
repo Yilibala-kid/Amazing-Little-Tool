@@ -55,11 +55,11 @@
             const rect = this.el.reader.getBoundingClientRect();
             const x = clientX - rect.left;
             if (this.tapPageNavigation && x < rect.width * TAP_ZONE_RATIO) {
-                this.turnPage(null, this.isRightToLeft ? this.lastStep : -this.lastStep);
+                this.turnFromSide(null, -1);
                 return;
             }
             if (this.tapPageNavigation && x > rect.width * (1 - TAP_ZONE_RATIO)) {
-                this.turnPage(null, this.isRightToLeft ? -this.lastStep : this.lastStep);
+                this.turnFromSide(null, 1);
                 return;
             }
 
@@ -83,12 +83,7 @@
                 this.lastTapTime = 0;
                 this.lastTapX = 0;
                 this.lastTapY = 0;
-                this.animateTransform(220);
-                if (Math.abs(this.scale - 1) < 0.05) {
-                    this.zoomAt(clientX, clientY, this.getDoubleClickScale());
-                    return;
-                }
-                this.resetScaleAndPan();
+                this.toggleZoomAt(clientX, clientY);
                 return;
             }
 
@@ -282,8 +277,7 @@
             // A pending foreground render can temporarily prevent the swipe
             // engine from starting. Preserve navigation in that case only.
             if (Math.abs(deltaX) >= SWIPE_THRESHOLD && Math.abs(deltaX) > Math.abs(deltaY)) {
-                const dir = (deltaX > 0) !== this.isRightToLeft ? -this.lastStep : this.lastStep;
-                this.turnPage(null, dir);
+                this.turnFromSide(null, deltaX > 0 ? -1 : 1);
             }
         }
     };

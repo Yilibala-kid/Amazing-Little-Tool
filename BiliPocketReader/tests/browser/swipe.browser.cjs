@@ -43,7 +43,7 @@ const artifacts = createArtifacts('swipe');
             await page.evaluate(async () => {
                 await BilibiliToolbox.storage.init();
                 window.reader = new BilibiliToolbox.reader.BiliComicReader();
-                Object.assign(reader, { animationMode: 'parallel', viewMode: 'single', isRightToLeft: false, preloadPages: '2', imageMemoryPolicy: 'previous' });
+                Object.assign(reader, { animationMode: 'parallel', viewMode: 'single', isRightToLeft: false });
                 reader.start(); reader.hideControls();
             });
             const cdp = await context.newCDPSession(page);
@@ -97,7 +97,7 @@ const artifacts = createArtifacts('swipe');
             await drag(300, 120); await rest();
             assert.equal(await page.evaluate(() => reader.currentIndex), 1);
             await ready(1); await ready(-1);
-            assert.equal(await page.evaluate(() => reader.imageLoader.imageProtections.size), 2, 'only neighboring groups stay protected');
+            assert.equal(await page.evaluate(() => reader.swipe.slots.size), 2, 'only the two neighboring previews are staged');
             await down(300); await move(220); await up(); await rest();
             assert.equal(await page.evaluate(() => reader.currentIndex), 2, 'short fast flick turns');
 
@@ -114,7 +114,7 @@ const artifacts = createArtifacts('swipe');
             await down(300); await move(120);
             await page.evaluate(() => reader.startScreenshotSelection());
             await up();
-            await page.evaluate(() => reader.cancelScreenshotSelection(false));
+            await page.evaluate(() => reader.cancelScreenshotSelection());
             assert.equal(await page.evaluate(() => reader.currentIndex), 2);
             assert.equal(await page.evaluate(() => reader.suppressRemainingTouch), false);
 
@@ -446,8 +446,8 @@ const artifacts = createArtifacts('swipe');
             await drag(300, 120);
             await page.evaluate(() => reader.close(true));
             await page.waitForTimeout(300);
-            assert.deepEqual(await page.evaluate(() => [reader.swipe.slots.size, reader.imageLoader.imageProtections.size,
-                reader.imageCache.size, document.querySelectorAll('.comic-page-stage').length]), [0, 0, 0, 0]);
+            assert.deepEqual(await page.evaluate(() => [reader.swipe.slots.size, reader.imageCache.size,
+                document.querySelectorAll('.comic-page-stage').length]), [0, 0, 0]);
             await page.evaluate(() => reader.start());
             await page.waitForFunction(() => reader.el.imgContainer.children.length > 0);
             assert.equal(await page.evaluate(() => reader.suppressRemainingTouch), false);

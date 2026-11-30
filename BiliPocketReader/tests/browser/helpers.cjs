@@ -20,7 +20,7 @@ async function mockStorage(page, variant = 'extension') {
             Object.assign(values, structuredClone(items));
             listeners.forEach(fn => fn(changes, 'local'));
         };
-        window.chrome = { runtime: { onMessage: { addListener() {}, removeListener() {} } } };
+        window.chrome = {};
         if (variant === 'userscript') {
             // Leave chrome.storage absent so the generated script uses its GM adapter.
             window.GM = {

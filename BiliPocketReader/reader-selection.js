@@ -6,6 +6,7 @@
 
     const Toolbox = window.BilibiliToolbox;
     const readerScreenshot = Toolbox.readerScreenshot;
+    const MIN_SELECTION_SIZE = 8;
 
     const methods = {
         setSelectionHint(text) {
@@ -26,7 +27,7 @@
         },
 
         hasValidSelection(rect = this.normalizeSelectionRect()) {
-            return Boolean(rect && rect.width >= 8 && rect.height >= 8);
+            return Boolean(rect && rect.width >= MIN_SELECTION_SIZE && rect.height >= MIN_SELECTION_SIZE);
         },
 
         updateSelectionActions() {
@@ -34,50 +35,37 @@
             for (const button of [this.el.selectionCopyBtn, this.el.selectionDownloadBtn]) {
                 if (!button) continue;
                 button.disabled = !enabled;
-                button.classList.toggle('is-disabled', !enabled);
             }
         },
 
         updateSelectionBox() {
             const rect = this.normalizeSelectionRect();
+            const box = this.el.selectionBox;
+            box.classList.toggle('has-valid-selection', this.hasValidSelection(rect));
             if (!rect) {
-                this.el.selectionBox.style.display = 'none';
-                this._hideHandles();
+                box.style.display = 'none';
                 return;
             }
-            Object.assign(this.el.selectionBox.style, {
+            Object.assign(box.style, {
                 display: 'block', left: `${rect.x}px`, top: `${rect.y}px`,
                 width: `${rect.width}px`, height: `${rect.height}px`
             });
-            const valid = this.hasValidSelection(rect);
-            const w = rect.width, h = rect.height;
-            const pos = { nw: [0,0], n: [w/2,0], ne: [w,0], e: [w,h/2], se: [w,h], s: [w/2,h], sw: [0,h], w: [0,h/2] };
-            for (const [dir, [x, y]] of Object.entries(pos)) {
-                const el = this.selectionHandles[dir];
-                if (!el) continue;
-                el.style.display = valid ? 'block' : 'none';
-                el.style.left = `${x}px`;
-                el.style.top = `${y}px`;
-            }
         },
 
         clearSelectionBox() {
-            this.isDraggingSelection = false;
-            this.selectionPointerId = null;
-            this.resizeDirection = null;
-            this.selectionDragMode = null;
-            this.selectionMoveStart = null;
-            this.selectionMoveRect = null;
+            this.endSelectionDrag();
             this.selectionStart = null;
             this.selectionCurrent = null;
-            this.el.selectionBox.style.display = 'none';
-            this._hideHandles();
+            this.updateSelectionBox();
             this.updateSelectionActions();
         },
 
-        _hideHandles() {
-            for (const h of Object.values(this.selectionHandles)) {
-                h.style.display = 'none';
+        endSelectionDrag() {
+            if (!this.selectionDrag) return;
+            const { pointerId } = this.selectionDrag;
+            this.selectionDrag = null;
+            if (this.el.selectionOverlay.hasPointerCapture?.(pointerId)) {
+                this.el.selectionOverlay.releasePointerCapture(pointerId);
             }
         },
 
@@ -98,7 +86,7 @@
             if (this.hideTimer) clearTimeout(this.hideTimer);
         },
 
-        cancelScreenshotSelection(showMessage = false, restoreControls = true) {
+        cancelScreenshotSelection(restoreControls = true) {
             this.screenshotTask?.cancel();
             if (!this.isSelectingScreenshot) return;
             this.isSelectingScreenshot = false;
@@ -109,74 +97,60 @@
         },
 
         handleSelectionPointerDown(e) {
-            if (!this.isSelectingScreenshot || e.button === 2 || e.target.closest?.('button')) return;
-            e.preventDefault();
-            this.selectionPointerId = e.pointerId;
-
+            if (!this.isSelectingScreenshot || this.selectionDrag || e.button === 2 || e.target.closest?.('button')) return;
             const handle = e.target.closest?.('.comic-sel-handle');
-            if (handle && this.hasValidSelection()) {
-                const rect = this.normalizeSelectionRect();
+            const rect = this.normalizeSelectionRect();
+            const valid = this.hasValidSelection(rect);
+            if (handle && !valid) return;
+            e.preventDefault();
+
+            const drag = { pointerId: e.pointerId, mode: 'create' };
+            if (handle || (valid && e.target === this.el.selectionBox)) {
                 this.selectionStart = { x: rect.x, y: rect.y };
                 this.selectionCurrent = { x: rect.x + rect.width, y: rect.y + rect.height };
-                this.resizeDirection = handle.dataset.dir;
-                this.isDraggingSelection = true;
-                this.setSelectionHint('\u62d6\u52a8\u8fb9\u89d2\u8c03\u6574\u9009\u533a\u8303\u56f4');
-                this.el.selectionOverlay.setPointerCapture?.(e.pointerId);
-                return;
+                if (handle) {
+                    drag.mode = 'resize';
+                    drag.direction = handle.dataset.dir;
+                    this.setSelectionHint('拖动边角调整选区范围');
+                } else {
+                    drag.mode = 'move';
+                    drag.start = this.getReaderPoint(e.clientX, e.clientY);
+                    drag.rect = rect;
+                    this.setSelectionHint('拖动选区移动截图范围');
+                }
+            } else {
+                this.selectionStart = this.getReaderPoint(e.clientX, e.clientY);
+                this.selectionCurrent = this.selectionStart;
+                this.updateSelectionBox();
+                this.updateSelectionActions();
+                this.setSelectionHint('拖动选择截图范围，完成后拖动边角微调');
             }
 
-            if (e.target === this.el.selectionBox && this.hasValidSelection()) {
-                const rect = this.normalizeSelectionRect();
-                this.selectionStart = { x: rect.x, y: rect.y };
-                this.selectionCurrent = { x: rect.x + rect.width, y: rect.y + rect.height };
-                this.resizeDirection = null;
-                this.selectionDragMode = 'move';
-                this.selectionMoveStart = this.getReaderPoint(e.clientX, e.clientY);
-                this.selectionMoveRect = rect;
-                this.isDraggingSelection = true;
-                this.setSelectionHint('\u62d6\u52a8\u9009\u533a\u79fb\u52a8\u622a\u56fe\u8303\u56f4');
-                this.el.selectionOverlay.setPointerCapture?.(e.pointerId);
-                return;
-            }
-
-            if (e.target.closest?.('.comic-sel-handle')) return;
-
-            this.isDraggingSelection = true;
-            this.resizeDirection = null;
-            this.selectionDragMode = 'create';
-            this.selectionMoveStart = null;
-            this.selectionMoveRect = null;
-            this.selectionStart = this.getReaderPoint(e.clientX, e.clientY);
-            this.selectionCurrent = this.selectionStart;
-            this.updateSelectionBox();
-            this.updateSelectionActions();
-            this.setSelectionHint('\u62d6\u52a8\u9009\u62e9\u622a\u56fe\u8303\u56f4\uff0c\u5b8c\u6210\u540e\u62d6\u52a8\u8fb9\u89d2\u5fae\u8c03');
+            this.selectionDrag = drag;
             this.el.selectionOverlay.setPointerCapture?.(e.pointerId);
         },
 
         handleSelectionPointerMove(e) {
-            if (!this.isSelectingScreenshot || !this.isDraggingSelection) return;
-            if (this.selectionPointerId !== null && e.pointerId !== this.selectionPointerId) return;
+            const drag = this.selectionDrag;
+            if (!this.isSelectingScreenshot || !drag || e.pointerId !== drag.pointerId) return;
             e.preventDefault();
 
             const pt = this.getReaderPoint(e.clientX, e.clientY);
-            const MIN = 8;
-
-            if (this.selectionDragMode === 'move' && this.selectionMoveStart && this.selectionMoveRect) {
+            if (drag.mode === 'move') {
                 const readerRect = this.el.reader.getBoundingClientRect();
-                const dx = pt.x - this.selectionMoveStart.x;
-                const dy = pt.y - this.selectionMoveStart.y;
-                const rect = this.selectionMoveRect;
+                const dx = pt.x - drag.start.x;
+                const dy = pt.y - drag.start.y;
+                const rect = drag.rect;
                 const x = Math.max(0, Math.min(readerRect.width - rect.width, rect.x + dx));
                 const y = Math.max(0, Math.min(readerRect.height - rect.height, rect.y + dy));
                 this.selectionStart = { x, y };
                 this.selectionCurrent = { x: x + rect.width, y: y + rect.height };
-            } else if (this.resizeDirection) {
-                const d = this.resizeDirection;
-                if (d.includes('w')) this.selectionStart.x = Math.min(pt.x, this.selectionCurrent.x - MIN);
-                if (d.includes('e')) this.selectionCurrent.x = Math.max(pt.x, this.selectionStart.x + MIN);
-                if (d.includes('n')) this.selectionStart.y = Math.min(pt.y, this.selectionCurrent.y - MIN);
-                if (d.includes('s')) this.selectionCurrent.y = Math.max(pt.y, this.selectionStart.y + MIN);
+            } else if (drag.mode === 'resize') {
+                const direction = drag.direction;
+                if (direction.includes('w')) this.selectionStart.x = Math.min(pt.x, this.selectionCurrent.x - MIN_SELECTION_SIZE);
+                if (direction.includes('e')) this.selectionCurrent.x = Math.max(pt.x, this.selectionStart.x + MIN_SELECTION_SIZE);
+                if (direction.includes('n')) this.selectionStart.y = Math.min(pt.y, this.selectionCurrent.y - MIN_SELECTION_SIZE);
+                if (direction.includes('s')) this.selectionCurrent.y = Math.max(pt.y, this.selectionStart.y + MIN_SELECTION_SIZE);
             } else {
                 this.selectionCurrent = pt;
             }
@@ -186,23 +160,13 @@
         },
 
         handleSelectionPointerUp(e) {
-            if (!this.isSelectingScreenshot || !this.isDraggingSelection) return;
-            if (this.selectionPointerId !== null && e.pointerId !== this.selectionPointerId) return;
+            if (!this.isSelectingScreenshot || !this.selectionDrag || e.pointerId !== this.selectionDrag.pointerId) return;
             e.preventDefault();
-            this.isDraggingSelection = false;
-            this.selectionPointerId = null;
-            this.resizeDirection = null;
-            this.selectionDragMode = null;
-            this.selectionMoveStart = null;
-            this.selectionMoveRect = null;
-
-            if (!this.selectionStart && !this.selectionCurrent) return;
-
-            this.el.selectionOverlay.releasePointerCapture?.(e.pointerId);
-            this.updateSelectionBox();
-            this.updateSelectionActions();
+            this.endSelectionDrag();
 
             if (this.hasValidSelection()) {
+                this.updateSelectionBox();
+                this.updateSelectionActions();
                 this.setSelectionHint('\u9009\u533a\u5df2\u5c31\u7eea\uff0c\u62d6\u52a8\u8fb9\u89d2\u5fae\u8c03\uff0c\u6216\u70b9\u51fb\u590d\u5236\u6216\u4e0b\u8f7d');
             } else {
                 this.clearSelectionBox();

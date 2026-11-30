@@ -94,17 +94,8 @@
                             <span class="bilibili-toolbox-switch-slider"></span>
                         </span>
                     </label>
-                    <label class="bilibili-toolbox-control-row">
-                        <span class="bilibili-toolbox-control-copy">
-                            <span class="bilibili-toolbox-control-title">\u5173\u952e\u8bcd\u7b5b\u9009\u52a8\u6001</span>
-                            <span class="bilibili-toolbox-control-desc">\u4ec5\u663e\u793a\u5305\u542b\u8f93\u5165\u5185\u5bb9\u7684\u52a8\u6001</span>
-                        </span>
-                        <span class="bilibili-toolbox-switch">
-                            <input type="checkbox" class="bilibili-toolbox-keyword-toggle">
-                            <span class="bilibili-toolbox-switch-slider"></span>
-                        </span>
-                    </label>
-                    <input type="text" class="bilibili-toolbox-keyword-input" placeholder="\u8f93\u5165\u8981\u5305\u542b\u7684\u5185\u5bb9" autocomplete="off" spellcheck="false">
+                    <input type="search" class="bilibili-toolbox-keyword-input" aria-label="关键词筛选动态"
+                        placeholder="输入关键词筛选，清空恢复" autocomplete="off" spellcheck="false">
                 </section>
             </div>
             <div class="bilibili-toolbox-control-actions">
@@ -117,16 +108,8 @@
         eventBag.on(panel.querySelector('.bilibili-toolbox-forward-toggle'), 'change', async (event) => {
             await storage.setSetting(TOOLBOX_SETTINGS.hideForwardDynamics, Boolean(event.target.checked));
         });
-        eventBag.on(panel.querySelector('.bilibili-toolbox-keyword-toggle'), 'change', (event) => {
-            const enabled = Boolean(event.target.checked);
-            dynamicFilter.setKeywordFilterState({ enabled });
-            renderSettingsPopoverPanel();
-            if (enabled) {
-                window.setTimeout(() => panel.querySelector('.bilibili-toolbox-keyword-input')?.focus(), 0);
-            }
-        });
         eventBag.on(panel.querySelector('.bilibili-toolbox-keyword-input'), 'input', (event) => {
-            dynamicFilter.setKeywordFilterState({ text: event.target.value });
+            dynamicFilter.setKeywordFilterText(event.target.value);
         });
         eventBag.on(panel.querySelector('.bilibili-toolbox-favorite-columns'), 'click', async (event) => {
             const button = event.target.closest('button[data-columns]');
@@ -157,16 +140,15 @@
             TOOLBOX_SETTINGS.favoriteColumns,
             Shared.DEFAULT_FAVORITE_COLUMNS
         );
-        const keywordState = dynamicFilter.getKeywordFilterState();
+        const keyword = dynamicFilter.getKeywordFilterText();
         const keywordInput = panel.querySelector('.bilibili-toolbox-keyword-input');
         panel.querySelector('.bilibili-toolbox-forward-toggle').checked = forwardEnabled;
-        panel.querySelector('.bilibili-toolbox-keyword-toggle').checked = keywordState.enabled;
         panel.querySelectorAll('.bilibili-toolbox-favorite-columns button').forEach(button => {
             const active = Number(button.dataset.columns) === favoriteColumns;
             button.classList.toggle('active', active);
             button.setAttribute('aria-pressed', String(active));
         });
-        if (keywordInput.value !== keywordState.text) keywordInput.value = keywordState.text;
+        if (keywordInput.value !== keyword) keywordInput.value = keyword;
     }
 
     function showSettingsPopoverPanel() {

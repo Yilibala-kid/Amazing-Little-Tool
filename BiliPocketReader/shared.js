@@ -101,7 +101,7 @@
     }
 
     function getSettingValue(data, key, fallback = false) {
-        const settings = normalizeToolboxData(data).settings;
+        const settings = normalizeSettings(normalizeObject(data).settings);
         return Object.prototype.hasOwnProperty.call(settings, key)
             ? settings[key]
             : fallback;

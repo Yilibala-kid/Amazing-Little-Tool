@@ -1,22 +1,21 @@
-// Bilibili Toolbox - reader image cache and configurable preload scheduling
+// Bilibili Toolbox - article image cache and ordered preloading
 (function() {
     'use strict';
     const Toolbox = window.BilibiliToolbox;
-    const PRELOAD_COUNTS = Object.freeze({ '2': 2, '4': 4, '6': 6 });
 
     class ReaderImageLoader {
-        constructor(getState) {
-            this.getState = getState;
+        constructor(reader) {
+            this.reader = reader;
             this.imageCache = new Map();
             this.preloadToken = 0;
             this.preloadTimer = null;
             this.preloadActive = null;
-            this.imageProtections = new Set();
+            this.preloadList = [];
+            this.preloadIndex = 0;
         }
 
         loadImage(src, preload = false) {
-            const state = this.getState();
-            if (!(state.isOpen || state.isPreparing) || !src) return Promise.resolve(null);
+            if (!(this.reader.isOpen || this.reader.isPreparing) || !src) return Promise.resolve(null);
             const cached = this.imageCache.get(src);
             if (cached) {
                 if (!preload) cached.image.fetchPriority = 'high';
@@ -27,7 +26,7 @@
             }
 
             const img = new Image();
-            const entry = { image: img, pixels: 0, promise: null, settled: false, released: false };
+            const entry = { image: img, promise: null, settled: false, released: false };
             img.decoding = 'async';
             img.fetchPriority = preload ? 'low' : 'high';
             entry.promise = new Promise((resolve) => {
@@ -41,7 +40,6 @@
                     resolve(null); // Also unblock a network/decode wait on close.
                 };
                 img.onload = async () => {
-                    entry.pixels = img.naturalWidth * img.naturalHeight;
                     // onload can precede the first decoded frame of a large original.
                     try { await img.decode?.(); } catch (_) { /* onload already succeeded. */ }
                     if (entry.released) return;
@@ -79,59 +77,48 @@
             entry?.release();
         }
 
-        protectImages(sources) {
-            const protection = new Set(sources);
-            this.imageProtections.add(protection);
-            return () => this.imageProtections.delete(protection);
-        }
-
         cancelPreload() {
             this.preloadToken += 1;
             clearTimeout(this.preloadTimer);
             this.preloadTimer = null;
         }
 
-        getPreloadCount() {
-            const state = this.getState();
-            return PRELOAD_COUNTS[state.preloadPages] || state.imgList.length;
-        }
-
-        preloadImages(startIndex = 0, delay = 800) {
+        preloadImages(delay = 800) {
             this.cancelPreload();
-            const state = this.getState();
-            if (!(state.isOpen || state.isPreparing) || !Array.isArray(state.imgList) || state.imgList.length === 0) return;
-            const loadAll = !PRELOAD_COUNTS[state.preloadPages];
-            // Every full-article queue resumes at the earliest missing page,
-            // including when opened or restarted while reading a later page.
-            const start = loadAll ? 0 : Math.max(0, Math.min(startIndex, state.imgList.length));
-            const end = Math.min(state.imgList.length, start + this.getPreloadCount());
+            const { isOpen, isPreparing, imgList } = this.reader;
+            if (!(isOpen || isPreparing) || !imgList.length) return;
+            if (this.preloadList !== imgList) {
+                if (imgList.length !== this.preloadList.length ||
+                    !imgList.every((src, i) => src === this.preloadList[i])) {
+                    this.preloadIndex = 0;
+                }
+                this.preloadList = imgList;
+            }
+            if (this.preloadIndex >= imgList.length) return;
             const token = this.preloadToken;
-            let index = start;
+            let index = this.preloadIndex;
             const next = async () => {
                 this.preloadTimer = null;
                 // A previous navigation may still be decoding one background
                 // image. Never start a second speculative decode alongside it.
                 if (this.preloadActive) await this.preloadActive;
                 if (token !== this.preloadToken) return;
-                const currentState = this.getState();
-                while (index < end) {
-                    const cached = this.imageCache.get(state.imgList[index]);
-                    // Respect explicit disposal of already-read pages. Full
-                    // preloading must not reload them after every page turn.
-                    const releasedPage = loadAll && currentState.imageMemoryPolicy === 'previous' &&
-                        index < (currentState.displayedIndex ?? currentState.currentIndex);
-                    if (!releasedPage && !(cached && (!loadAll || cached.settled))) break;
-                    index += 1;
-                }
-                if (index >= end) return;
-                this.pruneImageCache();
+                index = Math.max(index, this.preloadIndex);
+                const start = index;
+                while (index < imgList.length && this.imageCache.get(imgList[index])?.settled) index++;
+                if (start === this.preloadIndex) this.preloadIndex = index;
+                if (index >= imgList.length) return;
                 // An unfinished foreground request also belongs to this ordered
                 // queue: wait for its decode before advancing to the next page.
-                const pending = this.loadImage(state.imgList[index++], true);
+                const pending = this.loadImage(imgList[index], true);
                 this.preloadActive = pending;
-                await pending;
+                const loaded = await pending;
                 if (this.preloadActive === pending) this.preloadActive = null;
-                if (token === this.preloadToken && index < end) {
+                // Retry an unsuccessful page on the next schedule. This pass can
+                // still prepare every page after it.
+                if (loaded && this.preloadList === imgList && this.preloadIndex === index) this.preloadIndex++;
+                index++;
+                if (token === this.preloadToken && index < imgList.length) {
                     this.preloadTimer = setTimeout(next, 120);
                 }
             };
@@ -140,38 +127,16 @@
             this.preloadTimer = setTimeout(next, delay);
         }
 
-        pruneImageCache() {
-            const state = this.getState();
-            if (state.imageMemoryPolicy !== 'previous') return;
-            if (!this.imageCache.size || !Array.isArray(state.imgList) || !state.imgList.length) return;
-            const visibleSources = new Set(state.visibleSources || []);
-            for (const protection of this.imageProtections) {
-                for (const src of protection) visibleSources.add(src);
-            }
-            // Backward navigation can prepare predecessors while a later page
-            // remains visible. Keep the incoming single/double group until commit.
-            for (const src of state.imgList.slice(state.currentIndex, state.currentIndex + 2)) visibleSources.add(src);
-            const index = Math.max(0, state.displayedIndex ?? state.currentIndex);
-            const retainedSources = new Set(state.imgList.slice(index));
-            for (const src of this.imageCache.keys()) {
-                if (!visibleSources.has(src) && !retainedSources.has(src)) this.releaseCachedImage(src);
-            }
-        }
-
-        pause() {
+        release(all) {
             this.cancelPreload();
             for (const [src, entry] of this.imageCache) {
-                if (!entry.settled) this.releaseCachedImage(src);
+                if (all || !entry.settled) this.releaseCachedImage(src);
             }
             this.preloadActive = null;
-            this.imageProtections.clear();
-        }
-
-        clear() {
-            this.cancelPreload();
-            for (const src of this.imageCache.keys()) this.releaseCachedImage(src);
-            this.preloadActive = null;
-            this.imageProtections.clear();
+            if (all) {
+                this.preloadList = [];
+                this.preloadIndex = 0;
+            }
         }
     }
     Toolbox.ReaderImageLoader = ReaderImageLoader;

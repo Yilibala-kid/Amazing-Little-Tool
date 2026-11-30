@@ -43,12 +43,9 @@
             this.imgList = [];
             this.currentIndex = 0;
             this.displayedIndex = 0;
-            this.lastStep = 2;
             this.scale = 1;
             this.fitScale = 1;
             this.sharpDisplayFitRatio = 1;
-            this.contentNaturalWidth = 0;
-            this.contentNaturalHeight = 0;
             this.translateX = 0;
             this.translateY = 0;
             this.hideTimer = null;
@@ -57,18 +54,11 @@
             this.activePageCount = 1;
             this.controlsVisible = true;
             this.isTouchDevice = Shared.isTouchLikeDevice();
-            this.isCompactLayout = false;
             this.isSelectingScreenshot = false;
-            this.isDraggingSelection = false;
+            this.selectionDrag = null;
             this.selectionStart = null;
             this.selectionCurrent = null;
             this.selectionWasControlsVisible = true;
-            this.selectionPointerId = null;
-            this.resizeDirection = null;
-            this.selectionDragMode = null;
-            this.selectionMoveStart = null;
-            this.selectionMoveRect = null;
-            this.selectionHandles = {};
             this.pageFlipToken = 0;
             this.transformTransitionTimer = null;
             this.isOpen = false;
@@ -90,13 +80,7 @@
 
             // DOM 元素引用
             this.el = {};
-            this.imageLoader = new Toolbox.ReaderImageLoader(() => ({
-                isOpen: this.isOpen, isPreparing: this.isPreparing, imgList: this.imgList,
-                currentIndex: this.currentIndex, activePageCount: this.activePageCount,
-                displayedIndex: this.displayedIndex, preloadPages: this.preloadPages,
-                imageMemoryPolicy: this.imageMemoryPolicy,
-                visibleSources: Array.from(this.el.imgContainer?.querySelectorAll?.('img') || [], img => img.src)
-            }));
+            this.imageLoader = new Toolbox.ReaderImageLoader(this);
             this.eventBag = null;
 
             readerTransform.attach(this);
@@ -126,7 +110,7 @@
             this.prepareImages();
         }
 
-        // Warm the selected number of images as soon as a readable page is entered.
+        // Some articles add more image URLs after the entry button appears.
         prepareImages() {
             if (this.isOpen || this.isPreparing) return;
             this.isPreparing = true;
@@ -136,19 +120,9 @@
                 this.entryImageTimer = null;
                 if (!this.isPreparing) return;
                 const images = this.collectReaderImages();
-                const loadAll = this.preloadPages === 'all';
-                const count = loadAll ? images.length : this.imageLoader.getPreloadCount();
-                const changed = loadAll ? images.join('\n') !== this.imgList.join('\n') :
-                    images.slice(0, count).join('\n') !== this.imgList.slice(0, count).join('\n');
+                if (images.length === this.imgList.length && images.every((src, i) => src === this.imgList[i])) return;
                 this.imgList = images;
-                if (changed) {
-                    this.pruneImageCache();
-                    this.preloadImages(0, 0);
-                }
-                if (this.preloadPages !== 'all' && images.length >= count) {
-                    this.entryImageObserver?.disconnect();
-                    this.entryImageObserver = null;
-                }
+                this.preloadImages(0);
             };
             this.entryImageObserver = new MutationObserver(() => {
                 if (this.entryImageTimer !== null) return;
@@ -156,8 +130,7 @@
             });
             this.entryImageObserver.observe(document.body, {
                 childList: true, subtree: true, attributes: true,
-                attributeFilter: ['src', 'data-origin-src', 'data-original', 'data-original-src',
-                    'data-large-src', 'data-url', 'data-image', 'data-src']
+                attributeFilter: comicImages.IMAGE_ATTRS
             });
             refresh();
         }
@@ -168,19 +141,6 @@
             this.entryImageObserver = null;
             clearTimeout(this.entryImageTimer);
             this.entryImageTimer = null;
-        }
-
-        syncImageLoadingSettings() {
-            this.cancelPreload();
-            this.pruneImageCache();
-            if (this.isOpen) {
-                this.preloadImages(this.currentIndex + this.activePageCount, 0);
-            } else if (this.isPreparing) {
-                this.stopPreparingImages();
-                // The URLs can be unchanged while the selected count increases.
-                this.imgList = [];
-                this.prepareImages();
-            }
         }
 
         // 2. 启动阅读器
@@ -196,9 +156,8 @@
             this.stopPreparingImages();
             this.currentIndex = 0;
             this.displayedIndex = 0;
-            this.lastStep = 2;
+            this.activePageCount = 1;
             this.isDragging = false;
-            this.animationMode = readerPreferences.normalizeAnimationMode(this.animationMode);
 
             // 隐藏收藏夹悬浮按钮
             const favBtn = document.getElementById('bilibili-fav-float-btn');
@@ -210,12 +169,8 @@
             this.render();
         }
 
-        getImageCollectionOptions() {
-            return { preserveBiliSuffix: this.imageRenderMode === 'smooth' };
-        }
-
         collectReaderImages() {
-            return comicImages.collectImages(this.getImageCollectionOptions());
+            return comicImages.collectImages({ preserveBiliSuffix: this.imageRenderMode === 'smooth' });
         }
 
         refreshImagesForRenderMode() {
@@ -223,9 +178,6 @@
             const images = this.collectReaderImages();
             if (images.length === 0) return;
             this.imgList = images;
-            this.cancelPreload();
-            // Keep the visible originals until their replacements are decoded.
-            this.pruneImageCache();
             this.currentIndex = Math.min(this.currentIndex, this.imgList.length - 1);
             this.render(false);
         }
@@ -251,24 +203,17 @@
             }
         }
 
-        isCompactViewport() {
-            return window.innerWidth < MOBILE_BREAKPOINT || this.isTouchDevice;
-        }
-
         applyResponsiveLayout() {
-            this.isCompactLayout = this.isCompactViewport();
-            this.el.reader.classList.toggle('reader-compact', this.isCompactLayout);
-            const images = Array.from(this.el.imgContainer?.querySelectorAll('img') || []);
-            if (images.length) this.setupImagesForRenderMode(images);
-            this.updateFitScale();
+            this.el.reader.classList.toggle('reader-compact', window.innerWidth < MOBILE_BREAKPOINT || this.isTouchDevice);
+            this.layoutCurrentImages();
             this.applyTransform();
         }
 
-        setControlsOpacity(opacity) {
-            const hidden = opacity === '0';
-            this.el.controls.classList.toggle('is-hidden', hidden);
-            this.el.settingsControls.classList.toggle('is-hidden', hidden);
-            if (hidden) {
+        setControlsVisible(visible) {
+            this.controlsVisible = visible;
+            this.el.controls.classList.toggle('is-hidden', !visible);
+            this.el.settingsControls.classList.toggle('is-hidden', !visible);
+            if (!visible) {
                 this.hideSettingsPanel();
                 this.hideThumbnails();
             }
@@ -276,13 +221,11 @@
 
         showControls() {
             if (this.hideTimer) { clearTimeout(this.hideTimer); this.hideTimer = null; }
-            if (!this.controlsVisible) this.setControlsOpacity('1');
-            this.controlsVisible = true;
+            if (!this.controlsVisible) this.setControlsVisible(true);
         }
 
         hideControls() {
-            this.controlsVisible = false;
-            this.setControlsOpacity('0');
+            this.setControlsVisible(false);
         }
 
         scheduleHideControls() {
@@ -333,15 +276,17 @@
             if (!container) return;
             const renderIndex = this.currentIndex;
             const transitionToken = ++this.pageFlipToken;
+            const isCurrent = () => transitionToken === this.pageFlipToken &&
+                container === this.el.imgContainer && renderIndex === this.currentIndex;
             this.cancelPreload();
             animations.cancel(container);
-            this.pruneImageCache();
             this.applyTransform();
-            const result = prepared || await this.loadImages(renderIndex, transitionToken);
-            if (transitionToken !== this.pageFlipToken || container !== this.el.imgContainer) return;
+            const result = prepared || await this.loadImages(renderIndex, isCurrent);
+            if (!isCurrent()) return;
             if (!result) {
                 if (container.firstChild) this.currentIndex = this.displayedIndex;
                 this.showReaderMessage('图片加载失败，请重试', true);
+                this.preloadImages();
                 return;
             }
             if (animate && this.animationMode === 'parallel' && container.firstChild &&
@@ -349,70 +294,49 @@
                 await this.swipe.play(result, renderIndex, step, transitionToken);
                 return;
             }
+            const direction = step ? Math.sign(step) * (this.isRightToLeft ? 1 : -1) : 1;
             animations.runTransition({
                 animate,
-                imgContainer: this.el.imgContainer,
+                imgContainer: container,
                 animationMode: this.animationMode,
-                step,
-                isRightToLeft: this.isRightToLeft,
-                lastStep: this.lastStep,
-                renderIndex,
-                getCurrentIndex: () => this.currentIndex,
-                transitionToken,
-                getTransitionToken: () => this.pageFlipToken,
+                direction,
                 getTransform: () => this.getTransformStyle(),
                 getShiftedTransform: (screenTranslateX) => this.getTransformStyle(screenTranslateX),
-                loadImages: (_index, mode, direction) => {
-                    if (transitionToken !== this.pageFlipToken || container !== this.el.imgContainer) return;
-                    this.commitImages(result.images, mode, direction, result.preloadStart);
+                commit: mode => {
+                    if (isCurrent()) this.commitImages(result.images, mode, direction);
                 }
             });
         }
 
         // 6. 智能图片加载逻辑（决定单双页）
-        async loadImages(renderIndex, transitionToken = this.pageFlipToken) {
-            if (renderIndex !== this.currentIndex) return;
-            const result = await readerPageGroups.loadVisibleImages({
+        loadImages(renderIndex, isCurrent) {
+            return readerPageGroups.loadVisibleImages({
                 currentIndex: renderIndex,
                 imgList: this.imgList,
                 viewMode: this.viewMode,
-                loadImage: (src) => transitionToken === this.pageFlipToken ? this.loadImage(src) : Promise.resolve(null),
+                loadImage: (src) => isCurrent() ? this.loadImage(src) : Promise.resolve(null),
                 isWideImage: (img) => this.isWideImage(img)
             });
-            if (renderIndex !== this.currentIndex || transitionToken !== this.pageFlipToken) return;
-            return result;
-        }
-
-        resetPageInteractionState() {
-            this.scale = 1;
-            this.fitScale = 1;
-            this.sharpDisplayFitRatio = 1;
-            this.contentNaturalWidth = 0;
-            this.contentNaturalHeight = 0;
-            this.translateX = 0;
-            this.translateY = 0;
-            this.lastTapTime = 0;
-            this.clearPendingTap();
         }
 
         get imageCache() { return this.imageLoader.imageCache; }
-        get preloadActive() { return this.imageLoader.preloadActive; }
         loadImage(src, preload = false) { return this.imageLoader.loadImage(src, preload); }
         cancelPreload() { this.imageLoader.cancelPreload(); }
-        preloadImages(start = 0, delay = 800) { this.imageLoader.preloadImages(start, delay); }
-        pruneImageCache() { this.imageLoader.pruneImageCache(); }
+        preloadImages(delay) { this.imageLoader.preloadImages(delay); }
 
         isWideImage(img) {
             return readerPageGroups.isWideImage(img, this.rotation);
         }
 
-        commitImages(images, animationMode, transitionDirection = 0, preloadStart = this.currentIndex + images.length) {
+        commitImages(images, animationMode, transitionDirection = 0) {
             if (this.transformTransitionTimer) clearTimeout(this.transformTransitionTimer);
             this.transformTransitionTimer = null;
             this.el.imgContainer.style.transition = 'none';
-            this.resetPageInteractionState();
-            this.setupImagesForRenderMode(images);
-            this.updateFitScale(images);
+            this.scale = 1;
+            this.translateX = this.translateY = 0;
+            this.lastTapTime = 0;
+            this.clearPendingTap();
+            this.layoutCurrentImages(images);
             this.el.imgContainer.replaceChildren(...images);
             this.updatePageInfo(images.length);
             animations.finishRender(
@@ -425,65 +349,49 @@
             );
             this.displayedIndex = this.currentIndex;
             this.syncThumbnailSelection();
-            this.preloadImages(preloadStart);
+            this.preloadImages();
             this.swipe?.schedule(animationMode === 'immediate' ? 120 : 550);
-            if (this.isOpen) this.pruneImageCache();
         }
 
         // 辅助：设置图片样式
-        setupImg(img, isFull, displaySize = null) {
+        setupImg(img, { width, height }) {
             const rotated = this.rotation === 90 || this.rotation === 270;
-            img.className = isFull ? 'comic-img-full' : 'comic-img-half';
-            img.dataset.rotated = rotated ? 'true' : 'false';
             img.style.objectFit = 'contain';
             img.style.transformOrigin = 'center center';
             img.style.imageRendering = 'auto';
 
-            const effectiveSize = displaySize || this.getEffectiveImageSize(img);
-            const effectiveWidth = Math.max(1, effectiveSize.width || 1);
-            const effectiveHeight = Math.max(1, effectiveSize.height || 1);
-            img.dataset.displayWidth = String(effectiveWidth);
-            img.dataset.displayHeight = String(effectiveHeight);
-            img.style.width = `${rotated ? effectiveHeight : effectiveWidth}px`;
-            img.style.height = `${rotated ? effectiveWidth : effectiveHeight}px`;
+            img.style.width = `${rotated ? height : width}px`;
+            img.style.height = `${rotated ? width : height}px`;
             img.style.maxWidth = 'none';
             img.style.maxHeight = 'none';
 
             // A rotated flex item still occupies its unrotated layout box.
             // Compensate so two sideways pages neither overlap nor escape the fit.
-            const rotationMargin = rotated ? (effectiveWidth - effectiveHeight) / 2 : 0;
+            const rotationMargin = rotated ? (width - height) / 2 : 0;
             img.style.margin = `${-rotationMargin}px ${rotationMargin}px`;
 
             img.style.transform = this.rotation ? `rotate(${this.rotation}deg)` : '';
         }
 
-        // 辅助：完成渲染并触发
+        turnFromSide(e, side) {
+            return this.turnPage(e, this.isRightToLeft ? -side : side);
+        }
 
-        // 翻页相关方法
-
-        async turnPage(e, step) {
+        async turnPage(e, direction) {
             e?.stopPropagation?.();
-            const direction = Math.sign(step);
             if (!this.canTurnPage(direction)) return;
             const requestIndex = this.currentIndex;
             const token = this.pageFlipToken;
             const nextIndex = direction < 0
                 ? await this.getPreviousPageGroupIndex()
-                : this.getNextPageGroupIndex(step);
+                : this.getNextPageGroupIndex();
             if (!this.isOpen || token !== this.pageFlipToken || requestIndex !== this.currentIndex) return;
-            if (nextIndex < 0 || nextIndex >= this.imgList.length || nextIndex === this.currentIndex) return;
-            const actualStep = nextIndex - this.currentIndex;
-            this.currentIndex = nextIndex;
-            this.render(true, actualStep);
+            if (nextIndex !== requestIndex) this.jumpToImage(nextIndex);
         }
 
         offsetPage(e, step) {
             e?.stopPropagation?.();
-            const idx = this.currentIndex + step;
-            if (idx >= 0 && idx < this.imgList.length) {
-                this.currentIndex = idx;
-                this.render(true, step);
-            }
+            this.jumpToImage(this.currentIndex + step);
         }
 
         showPageInput() {
@@ -530,31 +438,22 @@
             return this.render(true, step);
         }
 
-        getNextPageGroupIndex(step) {
+        getNextPageGroupIndex() {
             return readerPageGroups.getNextIndex({
                 currentIndex: this.currentIndex,
                 total: this.imgList.length,
-                step
+                step: this.activePageCount
             });
         }
 
-        async getPreviousPageGroupIndex() {
-            const index = this.currentIndex;
+        getPreviousPageGroupIndex() {
             const sources = this.imgList;
-            // Auto mode probes the predecessor before changing currentIndex.
-            // Keep it through width classification even if a preload/settings
-            // change prunes the cache while its request or decode is pending.
-            const release = this.imageLoader.protectImages(sources.slice(Math.max(0, index - 2), index));
-            try {
-                return await readerPageGroups.getPreviousIndex({
-                    currentIndex: index,
-                    viewMode: this.viewMode,
-                    loadImage: (imageIndex) => this.loadImage(sources[imageIndex]),
-                    isWideImage: (img) => this.isWideImage(img)
-                });
-            } finally {
-                release();
-            }
+            return readerPageGroups.getPreviousIndex({
+                currentIndex: this.currentIndex,
+                viewMode: this.viewMode,
+                loadImage: (imageIndex) => this.loadImage(sources[imageIndex]),
+                isWideImage: (img) => this.isWideImage(img)
+            });
         }
 
         canTurnPage(direction) {
@@ -565,7 +464,6 @@
 
         updatePageInfo(step) {
             this.activePageCount = step;
-            this.lastStep = step;
             const total = this.imgList.length;
             this.el.pageDisplay.textContent = step === 1
                 ? `${this.currentIndex + 1} / ${total}`
@@ -590,15 +488,9 @@
         }
 
         handleKeyDown(e) {
-            if (this.isThumbnailsVisible()) {
-                if (e.key === 'Escape') {
-                    e.preventDefault();
-                    this.hideThumbnails(true);
-                }
-                return;
-            }
+            if (this.isThumbnailsVisible()) return;
             if (this.isSelectingScreenshot) {
-                if (e.key === 'Escape') this.cancelScreenshotSelection(true);
+                if (e.key === 'Escape') this.cancelScreenshotSelection();
                 if (e.key === 'Enter') {
                     e.preventDefault();
                     void this.saveSelectionScreenshot('download');
@@ -628,13 +520,12 @@
             this.hideTimer = this.messageTimer = this.focusTimer = null;
             this.clearPendingTap();
             this.pageFlipToken += 1;
-            this.cancelPreload();
             animations.cancel(this.el.imgContainer);
             this.screenshotTask?.cancel();
             this.screenshotTask = null;
             if (this.transformTransitionTimer) clearTimeout(this.transformTransitionTimer);
             this.transformTransitionTimer = null;
-            this.cancelScreenshotSelection(false, false);
+            this.cancelScreenshotSelection(false);
             this.hideSettingsPanel();
             this.hideThumbnails();
 
@@ -649,12 +540,9 @@
                 this.el.reader.remove();
                 this.el = {};
             }
-            if (forceRelease) this.imageLoader.clear();
-            else this.imageLoader.pause();
+            this.imageLoader.release(forceRelease);
             this.imgList = [];
-            this.selectionHandles = {};
             this.selectionStart = this.selectionCurrent = null;
-            this.selectionMoveStart = this.selectionMoveRect = null;
             this.panGeometry = this.viewportRect = null;
             this.isDragging = false;
 

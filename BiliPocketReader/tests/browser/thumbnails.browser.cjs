@@ -36,7 +36,6 @@ const html = '<!doctype html><meta name="viewport" content="width=device-width,i
             await loadReader(page);
             await page.evaluate(async () => {
                 window.reader = new BilibiliToolbox.reader.BiliComicReader();
-                reader.preloadPages = '2';
                 reader.animationMode = 'smooth';
                 reader.start();
                 await reader.render(false);
@@ -52,6 +51,7 @@ const html = '<!doctype html><meta name="viewport" content="width=device-width,i
             assert.deepEqual(controls, { beforeReset: true, onLeft: true, sameRow: true }, 'thumbnails sit immediately left of Reset');
             const open = () => page.evaluate(() => { reader.showControls(); reader.el.thumbnailsBtn.click(); });
             await open();
+            assert.equal(await page.locator('.comic-thumbnails-panel').evaluate(panel => panel.matches(':modal')), true);
             await page.waitForFunction(() => document.querySelectorAll('.comic-thumbnail img').length > 0);
             assert.equal(await page.locator('.comic-thumbnail').count(), 80);
             assert.equal(await page.locator('.comic-thumbnail.is-current').count(), 2, 'both spread pages are marked');
@@ -76,10 +76,14 @@ const html = '<!doctype html><meta name="viewport" content="width=device-width,i
                 assert.equal(await page.evaluate(() => reader.displayedIndex), 40, 'navigation arrows do not turn reader pages');
                 await page.keyboard.press('End');
                 assert.equal(await page.evaluate(() => document.activeElement.dataset.index), '79');
+                assert.equal(await page.evaluate(() => {
+                    reader.el.resetViewBtn.focus();
+                    return document.activeElement.dataset.index;
+                }), '79', 'reader controls outside the modal cannot receive page focus');
                 await page.keyboard.press('Tab');
-                assert.equal(await page.evaluate(() => document.activeElement === reader.el.thumbnailCloseBtn), true);
-                await page.keyboard.press('Shift+Tab');
-                assert.equal(await page.evaluate(() => document.activeElement.dataset.index), '79', 'focus stays in the dialog');
+                assert.ok(await page.evaluate(() => document.activeElement === document.body ||
+                    reader.el.thumbnailPanel.contains(document.activeElement)), 'tabbing cannot focus a reader control outside the modal');
+                await page.locator('.comic-thumbnail[data-index="79"]').focus();
             } else {
                 const grid = await page.locator('.comic-thumbnails-grid').boundingBox();
                 const before = await page.locator('.comic-thumbnails-grid').evaluate(el => el.scrollTop);

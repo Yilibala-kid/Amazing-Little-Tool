@@ -470,7 +470,7 @@ function createFakeCard({ dataset = {}, attrs = {}, actionText = '', hasForwardC
     context.BilibiliToolbox.dynamicFilter.init();
 
     assert.equal(getObservedOptions(), null, 'disabled filters do not observe the page');
-    context.BilibiliToolbox.dynamicFilter.setKeywordFilterState({ enabled: true, text: 'comic' });
+    context.BilibiliToolbox.dynamicFilter.setKeywordFilterText('comic');
     assert.deepEqual(plain(getObservedOptions()), {
         childList: true, subtree: true, characterData: true, attributes: true,
         attributeOldValue: true, attributeFilter: ['class', 'data-type', 'data-dyn-type']
@@ -568,6 +568,67 @@ function createFakeCard({ dataset = {}, attrs = {}, actionText = '', hasForwardC
         'https://i0.hdslb.com/bfs/new_dyn/page-one.png@400w_400h.webp',
         'https://i0.hdslb.com/bfs/new_dyn/page-two.png@2000w_2000h.webp'
     ]);
+}
+
+{
+    const { BilibiliToolbox } = loadComicImagesContext();
+    let positionReads = 0;
+    const imageAt = (path, top) => {
+        const node = createFakeImageNode({ attrs: { 'data-original-src': 'https://i0.hdslb.com/' + path } });
+        node.getBoundingClientRect = () => { positionReads++; return { top }; };
+        return node;
+    };
+    BilibiliToolbox.bilibiliDom.getPrimaryImages = () => [
+        imageAt('page-two.png', 200), imageAt('page-one.png', 100), imageAt('duplicate/page-two.png', 0)
+    ];
+    assert.deepEqual(plain(BilibiliToolbox.comicImages.collectImages()), [
+        'https://i0.hdslb.com/page-one.png', 'https://i0.hdslb.com/page-two.png'
+    ]);
+    assert.equal(positionReads, 2, 'the original lazy image nodes provide one position per unique page');
+}
+
+// Opus 1269802777517752341 includes these credit avatars inside the article,
+// without the avatar containers used by the existing DOM exclusions.
+{
+    const avatars = [
+        'https://i0.hdslb.com/bfs/face/7e0680e4e28ef3c1266e75cb1df27bc1e4b6d4d2.jpg@40w_40h_1c.avif',
+        '//i0.hdslb.com/bfs/face/9b408ecd85043418c52b9571abf126c5e1a66a62.jpg@40w_40h_1c.avif',
+        'https://i1.hdslb.com/bfs/face/another-avatar.png'
+    ];
+    const pages = [
+        'https://i0.hdslb.com/bfs/article/small-panel.png@40w_40h_1c.avif',
+        'https://i0.hdslb.com/bfs/new_dyn/comic-page.jpg@1200w.webp'
+    ];
+    const nodes = [...avatars, ...pages].map((src, top) => {
+        const node = createFakeImageNode({ attrs: { src } });
+        node.getBoundingClientRect = () => ({ top });
+        return node;
+    });
+    for (const preserveBiliSuffix of [false, true]) {
+        const options = { preserveBiliSuffix };
+        const expected = pages.map(src => preserveBiliSuffix ? src : src.split('@')[0]);
+        const { BilibiliToolbox: toolbox } = loadComicImagesContext();
+        toolbox.bilibiliDom.getPrimaryImages = () => nodes;
+        assert.deepEqual(plain(toolbox.comicImages.collectImages(options)), expected,
+            'inline credit avatars are excluded while even small comic panels remain');
+        toolbox.bilibiliDom.getPrimaryImages = () => nodes.slice(0, avatars.length);
+        toolbox.bilibiliDom.getFallbackImages = () => nodes;
+        assert.deepEqual(plain(toolbox.comicImages.collectImages(options)), expected,
+            'avatar-only primary content still permits fallback comic pages');
+
+        const { BilibiliToolbox: stateToolbox } = loadComicImagesContext({ detail: { modules: [{
+            module_top: { display: { album: { pics: [...avatars, ...pages].map(url => ({ url })) } } }
+        }] } });
+        assert.deepEqual(plain(stateToolbox.comicImages.collectDynamicImagesFromState(options)), expected);
+        assert.deepEqual(plain(stateToolbox.comicImages.collectImages(options)), expected,
+            'state-based image collection applies the same exclusions');
+    }
+    const { BilibiliToolbox: toolbox } = loadComicImagesContext({ detail: { modules: [{
+        module_top: { display: { album: { pics: avatars.map(url => ({ url })) } } }
+    }] } });
+    toolbox.bilibiliDom.getPrimaryImages = () => nodes;
+    assert.deepEqual(plain(toolbox.comicImages.collectImages()), pages.map(src => src.split('@')[0]),
+        'avatar-only state must fall back to the article DOM');
 }
 
 {
@@ -689,11 +750,14 @@ function createFakeCard({ dataset = {}, attrs = {}, actionText = '', hasForwardC
         createFakeSpaceTab('\u4e13\u680f'),
         createFakeSpaceTab('\u52a8\u6001')
     ];
-    const { context, timers, clearedTimers, getObserver } =
+    const { context, timers, clearedTimers, getObserver, triggerMutation } =
         loadSpaceOpusTabsContext('https://space.bilibili.com/16290759/upload/opus', tabs);
 
     context.BilibiliToolbox.spaceOpusTabs.init();
-    assert.ok(timers.length > 0, 'selection retries are scheduled');
+    assert.equal(timers.length, 1, 'the first selection check uses only one timer');
+    for (let i = 0; i < 20; i++) triggerMutation();
+    assert.equal(timers.filter(timer => !clearedTimers.includes(timer.id)).length, 1,
+        'a burst of mutations shares the pending selection check');
 
     context.BilibiliToolbox.spaceOpusTabs.destroy();
 
@@ -747,10 +811,8 @@ function loadSettingsPopoverDomContext(data) {
         },
         dynamicFilter: {
             isSpaceDynamicPage() { return true; },
-            getKeywordFilterState() {
-                return { enabled: false, text: '', hasKeyword: false, isActive: false, displayText: '' };
-            },
-            setKeywordFilterState() {}
+            getKeywordFilterText: () => '',
+            setKeywordFilterText() {}
         },
         getData: () => data,
         showMessage() {},
@@ -759,7 +821,7 @@ function loadSettingsPopoverDomContext(data) {
     return { context, document };
 }
 
-function loadFavoritesUiContext(data, keywordState = { enabled: false, isActive: false }) {
+function loadFavoritesUiContext(data, keyword = '') {
     const document = createFakeDocument();
     const context = createBaseContext({
         document,
@@ -787,7 +849,7 @@ function loadFavoritesUiContext(data, keywordState = { enabled: false, isActive:
         dynamicFilter: {
             init() {},
             sync() {},
-            getKeywordFilterState() { return keywordState; }
+            getKeywordFilterText() { return keyword; }
         },
         getData: () => data
     });
@@ -822,7 +884,7 @@ function loadFavoritesUiContext(data, keywordState = { enabled: false, isActive:
     assert.equal(panel.style['--bilibili-fav-columns'], '3');
 
     data.settings.favoriteColumns = 5;
-    context.BilibiliToolbox.favoritesUi.sync();
+    context.BilibiliToolbox.favoritesUi.sync({ favoritesChanged: false, columnsChanged: true });
     assert.equal(panel.style['--bilibili-fav-columns'], '5');
 }
 
@@ -867,7 +929,7 @@ function loadFavoritesUiContext(data, keywordState = { enabled: false, isActive:
     const keywordEnabled = loadFavoritesUiContext({
         ...baseData,
         settings: { ...baseData.settings, hideForwardDynamics: false }
-    }, { enabled: true, isActive: false });
+    }, 'comic');
     assert.equal(
         keywordEnabled.document.getElementById('bilibili-fav-float-btn').classList.contains('dynamic-filter-active'),
         true
@@ -927,6 +989,7 @@ function loadReaderSelectionContext(readerRect = { width: 1000, height: 800 }) {
 
     const selectionBox = {
         style: {},
+        classList: new FakeClassList(),
         closest(selector) {
             return selector === '.comic-sel-handle' ? null : null;
         }
@@ -941,15 +1004,9 @@ function loadReaderSelectionContext(readerRect = { width: 1000, height: 800 }) {
     };
     const reader = {
         isSelectingScreenshot: true,
-        isDraggingSelection: false,
-        selectionPointerId: null,
-        resizeDirection: null,
-        selectionDragMode: null,
-        selectionMoveStart: null,
-        selectionMoveRect: null,
+        selectionDrag: null,
         selectionStart: { x: 100, y: 120 },
         selectionCurrent: { x: 300, y: 420 },
-        selectionHandles: {},
         el: {
             reader: {
                 getBoundingClientRect() {
@@ -1041,14 +1098,8 @@ function loadReaderTransformContext(readerRect = { width: 1200, height: 900 }, g
             },
             imgContainer: {}
         },
-        setupImg(img, isFull, displaySize) {
-            img.appliedIsFull = isFull;
+        setupImg(img, displaySize) {
             img.appliedDisplaySize = displaySize;
-            img.dataset = img.dataset || {};
-            if (displaySize) {
-                img.dataset.displayWidth = String(displaySize.width);
-                img.dataset.displayHeight = String(displaySize.height);
-            }
         },
         clearPendingTap() {},
         syncRotateButton() {}
@@ -1060,30 +1111,28 @@ function loadReaderTransformContext(readerRect = { width: 1200, height: 900 }, g
 {
     const { reader } = loadReaderTransformContext();
     reader.sharpDisplayFitRatio = 0.75;
-    const preview = reader.getImageDisplayLayout([{ naturalWidth: 400, naturalHeight: 300 }], true);
+    const image = { naturalWidth: 400, naturalHeight: 300 };
+    const preview = reader.getImageDisplayLayout([image]);
     assert.deepEqual(plain(preview.sizes), [{ width: 1200, height: 900 }]);
     assert.equal(preview.fitRatio, 3);
     assert.equal(reader.sharpDisplayFitRatio, 0.75, 'neighbor layout must not change the current zoom basis');
-    const [small] = reader.getSharpDisplaySizes([{ naturalWidth: 400, naturalHeight: 300 }], true);
-    assert.deepEqual(plain(small), { width: 1200, height: 900 });
+    reader.layoutCurrentImages([image]);
+    assert.deepEqual(plain(image.appliedDisplaySize), { width: 1200, height: 900 });
     assert.equal(reader.sharpDisplayFitRatio, 3);
-    reader.updateFitScale([{ naturalWidth: 400, naturalHeight: 300, dataset: {} }]);
-    assert.equal(reader.getRenderScale(), 3);
+    assert.equal(reader.getRenderScale(), 1);
     assert.equal(reader.getMaxScale(), 3);
 }
 
 {
     const { reader } = loadReaderTransformContext();
-    const largeImage = { naturalWidth: 2400, naturalHeight: 1800, dataset: {} };
-    const [large] = reader.getSharpDisplaySizes([largeImage], true);
-    assert.deepEqual(plain(large), { width: 1200, height: 900 });
+    const largeImage = { naturalWidth: 2400, naturalHeight: 1800 };
+    reader.layoutCurrentImages([largeImage]);
+    assert.deepEqual(plain(largeImage.appliedDisplaySize), { width: 1200, height: 900 });
     assert.equal(reader.sharpDisplayFitRatio, 0.5);
-    reader.updateFitScale([largeImage]);
-    assert.equal(reader.getRenderScale(), 0.5);
-    assert.equal(reader.getTransformStyle(), 'scale(0.5) translate(0px,0px)');
+    assert.equal(reader.getTransformStyle(), 'scale(1) translate(0px,0px)');
     assert.equal(reader.getMaxScale(), 4);
     assert.equal(reader.getDoubleClickScale(), 2);
-    assert.equal(reader.getRenderScale(reader.getDoubleClickScale()), 1);
+    assert.equal(largeImage.appliedDisplaySize.width * reader.getRenderScale(reader.getDoubleClickScale()), largeImage.naturalWidth);
 }
 
 {
@@ -1092,12 +1141,7 @@ function loadReaderTransformContext(readerRect = { width: 1200, height: 900 }, g
         { naturalWidth: 1000, naturalHeight: 1000 },
         { naturalWidth: 500, naturalHeight: 500 }
     ];
-    const sizes = reader.getSharpDisplaySizes(images, false);
-    assert.deepEqual(plain(sizes), [
-        { width: 600, height: 600 },
-        { width: 600, height: 600 }
-    ]);
-    reader.setupImagesForRenderMode(images);
+    reader.layoutCurrentImages(images);
     assert.deepEqual(plain(images.map(img => img.appliedDisplaySize)), [
         { width: 600, height: 600 },
         { width: 600, height: 600 }
@@ -1111,12 +1155,11 @@ function loadReaderTransformContext(readerRect = { width: 1200, height: 900 }, g
         { naturalWidth: 1000, naturalHeight: 1000 },
         { naturalWidth: 500, naturalHeight: 500 }
     ];
-    reader.setupImagesForRenderMode(images);
+    reader.layoutCurrentImages(images);
     assert.deepEqual(plain(images.map(img => img.appliedDisplaySize)), [
         { width: 600, height: 600 },
         { width: 600, height: 600 }
     ]);
-    reader.updateFitScale(images);
     assert.equal(reader.getRenderScale(), 1);
 }
 
@@ -1126,15 +1169,13 @@ function loadReaderTransformContext(readerRect = { width: 1200, height: 900 }, g
         { naturalWidth: 2400, naturalHeight: 16000 },
         { naturalWidth: 1800, naturalHeight: 12000 }
     ];
-    reader.setupImagesForRenderMode(images);
-    reader.updateFitScale(images);
+    reader.layoutCurrentImages(images);
     assert.equal(reader.getRenderScale(), 1, 'large originals use viewport-sized layout at rest');
     assert.ok(images.every(img => img.appliedDisplaySize.height <= 900));
     assert.equal(reader.getBaseFitRatio(), 900 / 16000);
     assert.equal(reader.getDoubleClickScale(), 16000 / 900, 'native-resolution zoom is retained');
     reader.rotation = 90;
-    reader.setupImagesForRenderMode(images);
-    reader.updateFitScale(images);
+    reader.layoutCurrentImages(images);
     const sizes = images.map(img => img.appliedDisplaySize);
     assert.ok(Math.abs(sizes.reduce((sum, size) => sum + size.width, 4) - 1200) < 0.001,
         'rotated spread reserves an unscaled screen-space gap');
@@ -1221,13 +1262,8 @@ function loadComicReaderCoreContext(ImageClass, overrides = {}) {
                     imageRenderMode: 'sharp',
                     backgroundMode: 'black',
                     filterMode: 'original',
-                    tapPageNavigation: true,
-                    preloadPages: 'all',
-                    imageMemoryPolicy: 'page'
+                    tapPageNavigation: true
                 };
-            },
-            normalizeFilterMode(mode) {
-                return ['original', 'soft', 'warm', 'grayscale'].includes(mode) ? mode : 'original';
             }
         },
         readerScreenshot: {},
@@ -1290,7 +1326,7 @@ function loadComicReaderCoreContext(ImageClass, overrides = {}) {
                 loadImage,
                 isWideImage: pageGroups.isWideImage
             })),
-            { images: [tall], preloadStart: 1 }
+            { images: [tall] }
         );
         assert.deepEqual(
             plain(await pageGroups.loadVisibleImages({
@@ -1300,7 +1336,7 @@ function loadComicReaderCoreContext(ImageClass, overrides = {}) {
                 loadImage,
                 isWideImage: pageGroups.isWideImage
             })),
-            { images: [tall, images['tall-b']], preloadStart: 2 }
+            { images: [tall, images['tall-b']] }
         );
         assert.deepEqual(
             plain(await pageGroups.loadVisibleImages({
@@ -1310,7 +1346,7 @@ function loadComicReaderCoreContext(ImageClass, overrides = {}) {
                 loadImage,
                 isWideImage: pageGroups.isWideImage
             })),
-            { images: [wide], preloadStart: 3 }
+            { images: [wide] }
         );
         assert.deepEqual(
             plain(await pageGroups.loadVisibleImages({
@@ -1320,7 +1356,7 @@ function loadComicReaderCoreContext(ImageClass, overrides = {}) {
                 loadImage,
                 isWideImage: pageGroups.isWideImage
             })),
-            { images: [images['tall-b']], preloadStart: 2 }
+            { images: [images['tall-b']] }
         );
 
         assert.equal(await pageGroups.getPreviousIndex({
@@ -1381,7 +1417,7 @@ function loadComicReaderCoreContext(ImageClass, overrides = {}) {
         assert.equal(reader.imgList.length, 5);
         assert.ok(reader.entryButton);
         reader.stopPreparingImages();
-        reader.imageLoader.clear();
+        reader.imageLoader.release(true);
     }
     {
         let receivedOptions = null;
@@ -1406,7 +1442,7 @@ function loadComicReaderCoreContext(ImageClass, overrides = {}) {
 
         reader.imageRenderMode = 'smooth';
         reader.rotation = 0;
-        reader.setupImg(img, true, { width: 900, height: 1200 });
+        reader.setupImg(img, { width: 900, height: 1200 });
 
         assert.equal(img.style.width, '900px');
         assert.equal(img.style.height, '1200px');
@@ -1427,9 +1463,7 @@ function loadComicReaderCoreContext(ImageClass, overrides = {}) {
         imageRenderMode: 'sharp',
         backgroundMode: 'white',
         filterMode: 'warm',
-        tapPageNavigation: true,
-        preloadPages: '6',
-        imageMemoryPolicy: 'previous'
+        tapPageNavigation: true
     };
     await preferences.save(custom);
     assert.deepEqual(plain(preferences.load()), { ...custom, clarityStrength: 0, transitionEnabled: true });
@@ -1442,9 +1476,7 @@ function loadComicReaderCoreContext(ImageClass, overrides = {}) {
             imageRenderMode: 'raw',
             backgroundMode: 'purple',
             filterMode: 'unknown',
-            tapPageNavigation: 'yes',
-            preloadPages: '8',
-            imageMemoryPolicy: 'unknown'
+            tapPageNavigation: 'yes'
         })),
         plain(preferences.DEFAULT_READER_PREFERENCES)
     );

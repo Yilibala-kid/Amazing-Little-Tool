@@ -28,35 +28,12 @@
     const FILTER_READY_CLASS = 'bilibili-toolbox-dynamic-filter-ready';
     const HIDDEN_FORWARD_CLASS = 'bilibili-toolbox-hide-forward-dynamic';
     const FORWARD_TYPE_PATTERN = /(^|[\s:_-])(forward|repost)([\s:_-]|$)/i;
-    const FORWARD_TEXT_MARKERS = [
-        '\u8f6c\u53d1\u4e86\u52a8\u6001',
-        '\u8f6c\u53d1\u4e86\u89c6\u9891',
-        '\u8f6c\u53d1\u4e86\u4e13\u680f',
-        '\u8f6c\u53d1\u4e86'
-    ];
-
-    let dataProvider = () => Shared.createDefaultData();
-    let onRenderSettings = () => {};
-    let onSyncFloatButton = () => {};
-    let dynamicFilterObserver = null;
-    let debounceFilterTimer = 0;
-    let active = false;
-    let fullScanPending = false;
+    let bindings = {};
+    let observer = null;
+    let pendingTimer = null;
+    let activeFilter = null;
     const pendingCards = new Set();
-    let keywordFilterEnabled = false;
     let keywordFilterText = '';
-
-    function setDataProvider(provider) {
-        if (typeof provider === 'function') dataProvider = provider;
-    }
-
-    function getSettingValue(key, fallback = false) {
-        return Shared.getSettingValue(dataProvider(), key, fallback);
-    }
-
-    function isSpaceDynamicPage(url = window.location.href) {
-        return bilibiliDom.isSpaceDynamicPage(url);
-    }
 
     function getDynamicCardElements() {
         const candidates = bilibiliDom.getDynamicCards();
@@ -72,16 +49,14 @@
     function hasForwardActionText(card) {
         return FORWARD_ACTION_SELECTORS.some(selector => {
             const text = card.querySelector(selector)?.textContent?.replace(/\s+/g, '') || '';
-            return FORWARD_TEXT_MARKERS.some(marker => text.includes(marker));
+            return text.includes('转发了');
         });
     }
 
     function isForwardDynamic(card) {
         const attrText = [
-            card.dataset.type,
-            card.dataset.dynType,
-            card.getAttribute('data-type'),
-            card.getAttribute('data-dyn-type')
+            card.dataset.type || card.getAttribute('data-type'),
+            card.dataset.dynType || card.getAttribute('data-dyn-type')
         ].filter(Boolean).join(' ');
 
         return FORWARD_TYPE_PATTERN.test(attrText)
@@ -93,36 +68,10 @@
         return String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
     }
 
-    function getDynamicCardText(card) {
-        // textContent also works for previously hidden cards without forcing layout.
-        return normalizeDynamicText(card.textContent || '');
-    }
-
-    function getKeywordFilterState() {
-        const displayText = String(keywordFilterText || '').replace(/\s+/g, ' ').trim();
-        const normalizedText = normalizeDynamicText(keywordFilterText);
-        return {
-            enabled: keywordFilterEnabled,
-            text: keywordFilterText,
-            displayText,
-            normalizedText,
-            hasKeyword: Boolean(normalizedText),
-            isActive: keywordFilterEnabled && Boolean(normalizedText)
-        };
-    }
-
-    function setKeywordFilterState(state = {}) {
-        if (Object.prototype.hasOwnProperty.call(state, 'enabled')) {
-            keywordFilterEnabled = Boolean(state.enabled);
-        }
-        if (typeof state.text === 'string') {
-            keywordFilterText = state.text;
-        }
+    function setKeywordFilterText(text) {
+        if (typeof text !== 'string' || text === keywordFilterText) return;
+        keywordFilterText = text;
         syncDynamicFilter();
-    }
-
-    function setDynamicFilterActive(active) {
-        document.documentElement?.classList.toggle(FILTER_ACTIVE_CLASS, Boolean(active));
     }
 
     function clearDynamicFilterCardClasses() {
@@ -136,51 +85,22 @@
         card.querySelectorAll(bilibiliDom.DYNAMIC_CARD_SELECTOR).forEach(child => child.classList.add(FILTER_READY_CLASS));
     }
 
-    function applyDynamicFilter(cards = getDynamicCardElements()) {
-        const dynamicPage = isSpaceDynamicPage();
-        const shouldHideForward = dynamicPage
-            && Boolean(getSettingValue(TOOLBOX_SETTINGS.hideForwardDynamics, false));
-        const keywordState = getKeywordFilterState();
-        const shouldFilterKeyword = dynamicPage && keywordState.isActive;
-
-        if (!shouldHideForward && !shouldFilterKeyword) {
-            setDynamicFilterActive(false);
-            clearDynamicFilterCardClasses();
-            return;
-        }
-
-        setDynamicFilterActive(true);
-        cards.filter(card => card.isConnected !== false).forEach(card => {
+    function applyDynamicFilter(cards) {
+        const { hideForward: shouldHideForward, keyword } = activeFilter;
+        for (const card of cards) {
+            if (card.isConnected === false) continue;
             const hideForward = shouldHideForward && isForwardDynamic(card);
-            const hideKeyword = shouldFilterKeyword && !getDynamicCardText(card).includes(keywordState.normalizedText);
+            // textContent includes hidden cards without asking for their layout.
+            const hideKeyword = keyword !== '' && !normalizeDynamicText(card.textContent).includes(keyword);
             card.classList.toggle(HIDDEN_FORWARD_CLASS, hideForward || hideKeyword);
             markDynamicCardReady(card);
-        });
-    }
-
-    function runDynamicFilterNow() {
-        if (debounceFilterTimer) clearTimeout(debounceFilterTimer);
-        debounceFilterTimer = 0;
-        if (!active) return;
-        const cards = fullScanPending ? getDynamicCardElements() : [...pendingCards];
-        fullScanPending = false;
-        pendingCards.clear();
-        applyDynamicFilter(cards);
-    }
-
-    function schedulePending(delay = 80) {
-        if (!active) return;
-        if (delay <= 0) {
-            runDynamicFilterNow();
-            return;
         }
-
-        if (!debounceFilterTimer) debounceFilterTimer = window.setTimeout(runDynamicFilterNow, delay);
     }
 
-    function scheduleDynamicFilterApply(delay = 80) {
-        fullScanPending = true;
-        schedulePending(delay);
+    function clearPendingCards() {
+        clearTimeout(pendingTimer);
+        pendingTimer = null;
+        pendingCards.clear();
     }
 
     function queueCard(node) {
@@ -193,6 +113,7 @@
     }
 
     function handleMutations(mutations) {
+        if (!activeFilter) return;
         for (const mutation of mutations) {
             if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
                 const relevantClasses = value => String(value || '').split(/\s+/)
@@ -205,72 +126,72 @@
                 node.querySelectorAll?.(bilibiliDom.DYNAMIC_CARD_SELECTOR).forEach(queueCard);
             }
         }
-        if (pendingCards.size) schedulePending();
+        if (pendingCards.size && pendingTimer === null) {
+            pendingTimer = setTimeout(() => {
+                pendingTimer = null;
+                if (!bilibiliDom.isSpaceDynamicPage()) {
+                    stopFiltering();
+                    return;
+                }
+                const cards = [...pendingCards];
+                pendingCards.clear();
+                if (activeFilter) applyDynamicFilter(cards);
+            }, 80);
+        }
     }
 
-    function stopObserving() {
-        dynamicFilterObserver?.disconnect();
-        dynamicFilterObserver = null;
-        if (debounceFilterTimer) clearTimeout(debounceFilterTimer);
-        debounceFilterTimer = 0;
-        fullScanPending = false;
-        pendingCards.clear();
+    function stopFiltering() {
+        if (!activeFilter) return;
+        activeFilter = null;
+        observer?.disconnect();
+        observer = null;
+        clearPendingCards();
+        document.documentElement?.classList.remove(FILTER_ACTIVE_CLASS);
+        clearDynamicFilterCardClasses();
     }
 
     function syncDynamicFilter() {
-        onRenderSettings();
-        onSyncFloatButton();
-        const enabled = isSpaceDynamicPage() &&
-            (Boolean(getSettingValue(TOOLBOX_SETTINGS.hideForwardDynamics, false)) || getKeywordFilterState().isActive);
-        if (!enabled) {
-            stopObserving();
-            if (active) { setDynamicFilterActive(false); clearDynamicFilterCardClasses(); }
-            active = false;
+        bindings.renderSettings?.();
+        bindings.syncFloatButton?.();
+        const hideForward = Shared.getSettingValue(bindings.getData?.(), TOOLBOX_SETTINGS.hideForwardDynamics);
+        const keyword = normalizeDynamicText(keywordFilterText);
+        if (!bilibiliDom.isSpaceDynamicPage() || (!hideForward && !keyword)) {
+            stopFiltering();
             return;
         }
-        active = true;
-        if (!dynamicFilterObserver && document.body) {
-            dynamicFilterObserver = new MutationObserver(handleMutations);
-            dynamicFilterObserver.observe(document.body, {
+        activeFilter = { hideForward, keyword };
+        document.documentElement?.classList.add(FILTER_ACTIVE_CLASS);
+        if (!observer && document.body) {
+            observer = new MutationObserver(handleMutations);
+            observer.observe(document.body, {
                 childList: true, subtree: true, characterData: true,
                 attributes: true, attributeOldValue: true, attributeFilter: ['class', 'data-type', 'data-dyn-type']
             });
         }
-        scheduleDynamicFilterApply(0);
+        clearPendingCards();
+        applyDynamicFilter(getDynamicCardElements());
     }
 
     function initDynamicFilter(options = {}) {
-        setDataProvider(options.getData);
-        onRenderSettings = options.renderSettings || onRenderSettings;
-        onSyncFloatButton = options.syncFloatButton || onSyncFloatButton;
-
+        bindings = options;
         syncDynamicFilter();
     }
 
     function destroyDynamicFilter() {
-        stopObserving();
-        if (active) { setDynamicFilterActive(false); clearDynamicFilterCardClasses(); }
-        active = false;
-        keywordFilterEnabled = false;
+        stopFiltering();
         keywordFilterText = '';
-        onRenderSettings = () => {};
-        onSyncFloatButton = () => {};
-        dataProvider = () => Shared.createDefaultData();
+        bindings = {};
     }
 
     Toolbox.dynamicFilter = {
         init: initDynamicFilter,
         destroy: destroyDynamicFilter,
         sync: syncDynamicFilter,
-        apply: applyDynamicFilter,
-        scheduleApply: scheduleDynamicFilterApply,
-        isSpaceDynamicPage,
-        getSettingValue,
-        setKeywordFilterState,
-        getKeywordFilterState,
+        isSpaceDynamicPage: bilibiliDom.isSpaceDynamicPage,
+        setKeywordFilterText,
+        getKeywordFilterText: () => keywordFilterText,
         normalizeDynamicText,
         isForwardDynamic,
-        FILTER_ACTIVE_CLASS,
         FILTER_READY_CLASS,
         HIDDEN_FORWARD_CLASS
     };

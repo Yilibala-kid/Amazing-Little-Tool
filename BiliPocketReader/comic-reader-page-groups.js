@@ -41,14 +41,14 @@
 
         const canUseDoubleMode = viewMode === 'double' || (viewMode === 'auto' && !isWideImageForReader(img1));
         if (!canUseDoubleMode || currentIndex + 1 >= imgList.length) {
-            return { images: [img1], preloadStart: currentIndex + 1 };
+            return { images: [img1] };
         }
 
         const img2 = await (second || loadImage(imgList[currentIndex + 1]));
-        if (!img2) return { images: [img1], preloadStart: currentIndex + 1 };
+        if (!img2) return { images: [img1] };
 
         const images = viewMode === 'auto' && isWideImageForReader(img2) ? [img1] : [img1, img2];
-        return { images, preloadStart: currentIndex + images.length };
+        return { images };
     }
 
     Toolbox.readerPageGroups = {

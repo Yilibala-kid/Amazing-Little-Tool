@@ -49,8 +49,7 @@ function fixture() {
     reader.animationMode = 'smooth';
     reader.applyTransform = () => {};
     reader.getTransformStyle = () => 'scale(0.2)';
-    reader.setupImagesForRenderMode = () => {};
-    reader.updateFitScale = () => {};
+    reader.layoutCurrentImages = () => {};
     reader.updatePageInfo = () => {};
     reader.preloadImages = () => {};
     reader.cancelScreenshotSelection = () => {};
@@ -107,7 +106,7 @@ test('disabling drag transitions preserves normal page-turn animations for prepa
         reader.imgList = ['old', 'new'];
         reader.currentIndex = 1;
         const image = { src: 'new', style: {}, dataset: {} };
-        await reader.render(true, 1, { images: [image], preloadStart: 2 });
+        await reader.render(true, 1, { images: [image] });
         assert.equal(container.firstChild, oldImage, 'old page stays until its outgoing animation finishes');
         assert.equal(container.style.opacity, '0');
         assert.match(container.style.transition, /opacity 200ms/);
@@ -172,7 +171,7 @@ test('closing during image loading prevents later rendering into a removed reade
     await pending;
     assert.match(images[0].src, /^data:image\/gif/);
     assert.equal(images[0].onload, null);
-    assert.equal(reader.preloadActive, null);
+    assert.equal(reader.imageLoader.preloadActive, null);
     assert.equal(reader.imgList.length, 0);
     assert.equal(await reader.loadImage('after-close'), null);
     assert.equal(container.children.length, 0, 'closing detaches displayed images');
@@ -203,18 +202,18 @@ test('background originals decode serially, foreground requests reuse them, and 
         return fn();
     };
     reader.preloadImages = Object.getPrototypeOf(reader).preloadImages.bind(reader);
-    reader.preloadPages = '4';
+
     reader.imgList = Array.from({ length: 10 }, (_, i) => `p${i}`);
-    reader.preloadImages(2);
+    reader.preloadImages();
     assert.equal(images.length, 0, 'preloading yields before starting');
     const firstRun = runNext();
     assert.equal(images.length, 1);
     assert.equal(images[0].fetchPriority, 'low');
-    const foreground = reader.loadImage('p2');
+    const foreground = reader.loadImage('p0');
     assert.equal(images[0].fetchPriority, 'high');
     assert.equal(images.length, 1, 'visible requests reuse in-flight originals');
     reader.currentIndex = 4;
-    reader.preloadImages(6);
+    reader.preloadImages();
     const secondRun = runNext();
     assert.equal(images.length, 1, 'navigation does not start another background decode');
     images[0].onload(); images[0].finishDecode();
@@ -222,15 +221,15 @@ test('background originals decode serially, foreground requests reuse them, and 
     await foreground;
     await tick();
     assert.equal(images.length, 2);
-    assert.equal(images[1].src, 'p6', 'the stale queue must not load p3');
+    assert.equal(images[1].src, 'p1', 'navigation resumes at the earliest missing image');
     reader.close();
     await secondRun;
     assert.match(images[1].src, /^data:image\/gif/);
     assert.equal(timers.size, 0);
-    assert.deepEqual([...reader.imageCache.keys()], ['p2'], 'closing preserves decoded pages and cancels the pending background image');
+    assert.deepEqual([...reader.imageCache.keys()], ['p0'], 'closing preserves decoded pages and cancels the pending background image');
 });
 
-test('page memory policy retains loaded originals without distance or pixel budget eviction', async () => {
+test('the article retains all decoded originals when navigating to a later page', async () => {
     const { reader, images } = fixture();
     reader.imgList = Array.from({ length: 10 }, (_, i) => `p${i}`);
     for (let i = 0; i < 10; i++) {
@@ -238,57 +237,56 @@ test('page memory policy retains loaded originals without distance or pixel budg
         images[i].onload(); images[i].finishDecode();
         await pending;
     }
-    reader.currentIndex = reader.displayedIndex = 8;
-    reader.pruneImageCache();
+    reader.currentIndex = 8;
+    await reader.render(false);
     assert.equal(reader.imageCache.size, 10, 'more than 64 million decoded pixels stay cached until the page closes');
     assert.ok(images.every(img => /^p\d+$/.test(img.src)));
     reader.close(true);
 });
 
-test('previous memory policy releases pages only after a successful swap and reloads a backward page', async () => {
+test('turning forwards and back reuses decoded pages until the article closes', async () => {
     const { reader, container, images } = fixture();
-    reader.imageMemoryPolicy = 'previous';
-    reader.imgList = ['p0', 'p1', 'p2', 'p3'];
-    for (const src of ['p0', 'p1']) {
+    reader.imgList = ['p0', 'p1', 'p2'];
+    for (const src of reader.imgList) {
         const pending = reader.loadImage(src);
         const image = images.at(-1);
         image.onload(); image.finishDecode();
         await pending;
     }
-    container.children = [images[0]];
-    reader.currentIndex = 2;
-    reader.pruneImageCache();
-    assert.deepEqual([...reader.imageCache.keys()], ['p0', 'p1'], 'requested navigation cannot free pages before the displayed index');
-    const forward = reader.render(false);
-    assert.equal(container.firstChild.src, 'p0');
-    assert.equal(images[0].src, 'p0', 'the visible page remains decoded while the replacement loads');
-    images[2].onload(); images[2].finishDecode();
-    await forward;
-    assert.equal(reader.displayedIndex, 2);
-    assert.equal(container.firstChild.src, 'p2');
-    assert.deepEqual([...reader.imageCache.keys()], ['p2']);
-    assert.match(images[0].src, /^data:image\/gif/);
-    assert.match(images[1].src, /^data:image\/gif/);
-
-    reader.currentIndex = 1;
-    const backward = reader.render(false);
-    assert.equal(images.length, 4, 'a released backward page issues a fresh request');
-    assert.equal(images[3].src, 'p1');
-    assert.equal(container.firstChild.src, 'p2');
-    images[3].onload(); images[3].finishDecode();
-    await backward;
-    assert.equal(reader.displayedIndex, 1);
-    assert.equal(container.firstChild.src, 'p1');
-    assert.deepEqual([...reader.imageCache.keys()], ['p2', 'p1'], 'the current page and pages ahead remain cached');
+    for (const index of [0, 2, 1]) {
+        reader.currentIndex = index;
+        await reader.render(false);
+        assert.equal(container.firstChild, images[index]);
+        assert.equal(images.length, 3);
+        assert.equal(reader.imageCache.size, 3);
+    }
     reader.close();
-    assert.deepEqual([...reader.imageCache.keys()], ['p2', 'p1'], 'overlay closure keeps the current and future pages reusable');
+    assert.equal(reader.imageCache.size, 3);
     reader.close(true);
-    assert.equal(reader.imageCache.size, 0, 'closing the article page clears the remaining decoded images');
+    assert.equal(reader.imageCache.size, 0);
 });
 
-test('previous memory policy keeps earlier pages when a forward request fails', async () => {
+test('a side turn uses the reading direction and the displayed page count', async () => {
+    const { reader } = fixture();
+    reader.imgList = ['p0', 'p1', 'p2', 'p3'];
+    reader.viewMode = 'double';
+    reader.activePageCount = 2;
+    const steps = [];
+    reader.render = (_animate, step) => steps.push(step);
+    for (const rtl of [true, false]) {
+        reader.isRightToLeft = rtl;
+        const forwardSide = rtl ? -1 : 1;
+        await reader.turnFromSide(null, forwardSide);
+        assert.equal(reader.currentIndex, 2);
+        await reader.turnFromSide(null, -forwardSide);
+        assert.equal(reader.currentIndex, 0);
+    }
+    assert.deepEqual(steps, [2, -2, 2, -2]);
+});
+
+test('failed forward navigation retains the earlier decoded pages', async () => {
     const { reader, container, images } = fixture();
-    reader.imageMemoryPolicy = 'previous';
+
     reader.imgList = ['p0', 'p1', 'broken'];
     for (const src of ['p0', 'p1']) {
         const pending = reader.loadImage(src);
@@ -308,10 +306,10 @@ test('previous memory policy keeps earlier pages when a forward request fails', 
     reader.close(true);
 });
 
-test('auto-mode backward probing preserves reloaded image dimensions until page grouping completes', async () => {
+test('auto-mode backward navigation reuses the image decoded for width classification', async () => {
     for (const wide of [true, false]) {
         const { reader, container, images } = fixture();
-        reader.imageMemoryPolicy = 'previous';
+
         reader.imgList = ['p0', 'p1', 'p2', 'p3', 'p4'];
         reader.currentIndex = reader.displayedIndex = 4;
         const visible = reader.render(false);
@@ -320,12 +318,8 @@ test('auto-mode backward probing preserves reloaded image dimensions until page 
         reader.viewMode = 'auto';
         const probing = reader.getPreviousPageGroupIndex();
         const probe = images[1];
-        // A released browser image reports the dimensions of its transparent
-        // replacement. Model that so an early release changes grouping itself.
-        Object.defineProperties(probe, {
-            naturalWidth: { get() { return this.src === 'p3' ? (wide ? 4800 : 2400) : 1; } },
-            naturalHeight: { get() { return this.src === 'p3' ? (wide ? 2000 : 3600) : 1; } }
-        });
+        probe.naturalWidth = wide ? 4800 : 2400;
+        probe.naturalHeight = wide ? 2000 : 3600;
         probe.onload(); probe.finishDecode();
         const previousIndex = await probing;
         assert.equal(previousIndex, wide ? 3 : 2);
@@ -344,7 +338,7 @@ test('auto-mode backward probing preserves reloaded image dimensions until page 
     }
 });
 
-test('page memory policy detaches the overlay, retains decoded pages for reopening, and clears on page close or destroy', async () => {
+test('closing the overlay retains decoded pages for reopening, and leaving the article clears them', async () => {
     for (const exit of ['pagehide', 'destroy']) {
         const { reader, container, images } = fixture();
         reader.imgList = ['p0', 'pending'];
@@ -399,12 +393,12 @@ function entryFixture() {
     return { ...h, timers, observers, runNext };
 }
 
-test('slow auto-mode backward probing survives background and settings cache pruning', async () => {
+test('slow auto-mode backward probing completes during background loading', async () => {
     const { reader, container, images, timers, runNext, context } = entryFixture();
     reader.isOpen = true;
     reader.viewMode = 'auto';
-    reader.preloadPages = '4';
-    reader.imageMemoryPolicy = 'previous';
+
+
     reader.imgList = Array.from({ length: 10 }, (_, i) => `p${i}`);
     reader.currentIndex = reader.displayedIndex = 4;
     context.matchMedia = () => ({ matches: true });
@@ -412,7 +406,7 @@ test('slow auto-mode backward probing survives background and settings cache pru
     images[0].onload(); images[0].finishDecode();
     await current;
     container.children = [images[0]];
-    reader.preloadImages(5);
+    reader.preloadImages();
     const turning = reader.turnPage(null, -1);
     const probe = images[1];
     Object.defineProperties(probe, {
@@ -421,11 +415,7 @@ test('slow auto-mode backward probing survives background and settings cache pru
     });
     probe.onload();
     const background = runNext();
-    assert.equal(images[2].src, 'p5');
-    assert.equal(probe.src, 'p3', 'the queued background preload cannot release an undecoded width probe');
-    reader.preloadPages = '6';
-    reader.syncImageLoadingSettings();
-    assert.equal(probe.src, 'p3', 'changing loading settings keeps the active backward probe protected');
+    assert.equal(images[2].src, 'p0', 'background loading starts at the article beginning');
     assert.equal(container.firstChild.src, 'p4');
     probe.finishDecode();
     await turning;
@@ -438,9 +428,9 @@ test('slow auto-mode backward probing survives background and settings cache pru
     assert.equal(timers.size, 0);
 });
 
-test('previous memory policy clears obsolete quality URLs while retaining the visible image until replacement commits', async () => {
+test('changing display quality keeps both versions reusable for the lifetime of the article', async () => {
     const { reader, container, images } = fixture();
-    reader.imageMemoryPolicy = 'previous';
+
     reader.imgList = ['old0', 'old1', 'old2', 'old3'];
     for (const src of reader.imgList) {
         const pending = reader.loadImage(src);
@@ -453,76 +443,47 @@ test('previous memory policy clears obsolete quality URLs while retaining the vi
     reader.collectReaderImages = () => ['new0', 'new1', 'new2', 'new3'];
     reader.imageRenderMode = 'sharp';
     reader.refreshImagesForRenderMode();
-    assert.deepEqual([...reader.imageCache.keys()], ['old1', 'new1'], 'obsolete non-visible URLs are removed even if their old index was ahead');
-    for (const index of [0, 2, 3]) assert.match(images[index].src, /^data:image\/gif/);
     assert.equal(container.firstChild.src, 'old1', 'the old quality stays visible while replacement decoding is pending');
     images[4].onload(); images[4].finishDecode();
     await tick();
     assert.equal(container.firstChild.src, 'new1');
-    assert.deepEqual([...reader.imageCache.keys()], ['new1'], 'the old visible URL is released after its replacement commits');
-    assert.match(images[1].src, /^data:image\/gif/);
+    reader.collectReaderImages = () => ['old0', 'old1', 'old2', 'old3'];
+    reader.refreshImagesForRenderMode();
+    await tick();
+    assert.equal(container.firstChild, images[1], 'switching back reuses the decoded original');
+    assert.equal(images.length, 5);
     reader.close(true);
 });
 
-for (const setting of ['2', '4', '6', 'all']) {
-    test(`readable page warms ${setting} configured pages and foreground loading reuses them`, async () => {
-        const { reader, images, timers, observers, runNext } = entryFixture();
-        const urls = Array.from({ length: 10 }, (_, i) => `p${i}`);
-        const count = setting === 'all' ? urls.length : Number(setting);
-        reader.preloadPages = setting;
-        reader.collectReaderImages = () => urls;
-        reader.prepareImages();
-        reader.prepareImages();
-        assert.equal(observers.length, 1, 'repeated preparation does not duplicate observers');
-        assert.equal(observers[0].connected, setting === 'all', 'all mode keeps watching for more article images');
-        for (let i = 0; i < count; i++) {
-            const loading = runNext();
-            assert.equal(images.length, i + 1, 'warmup stays serial');
-            assert.equal(images[i].src, `p${i}`);
-            images[i].onload(); images[i].finishDecode();
-            await loading;
-        }
-        assert.equal(timers.size, 0);
-        assert.equal(reader.isOpen, false, 'warmup does not open the reader');
-        assert.equal(reader.imageCache.size, count);
-        if (setting === 'all') {
-            assert.ok([...reader.imageCache.values()].reduce((sum, entry) => sum + entry.pixels, 0) > 64e6,
-                'all loads every page even when decoded pixels exceed the old budget');
-        }
-        reader.isOpen = true;
-        reader.stopPreparingImages();
-        assert.equal(await reader.loadImage('p0'), images[0]);
-        assert.equal(images.length, count, 'opening does not issue another request');
-        reader.close(true);
-    });
+test('entering an article prepares every page in order and opening the reader reuses them', async () => {
+    const { reader, images, timers, observers, runNext } = entryFixture();
+    const urls = Array.from({ length: 10 }, (_, i) => 'p' + i);
+    reader.collectReaderImages = () => urls;
+    reader.prepareImages();
+    reader.prepareImages();
+    assert.equal(observers.length, 1);
+    assert.equal(observers[0].connected, true);
+    for (const src of urls) {
+        const loading = runNext();
+        const image = images.at(-1);
+        assert.equal(image.src, src);
+        image.onload(); image.finishDecode();
+        await loading;
+    }
+    assert.equal(timers.size, 0);
+    assert.equal(reader.isOpen, false);
+    assert.equal(reader.imageCache.size, urls.length);
+    reader.isOpen = true;
+    reader.stopPreparingImages();
+    assert.equal(await reader.loadImage('p0'), images[0]);
+    assert.equal(images.length, urls.length);
+    reader.close(true);
+});
 
-    test(setting === 'all' ? 'reading preloads all pages from the article beginning' :
-        `reading preloads ${setting} pages following the visible group`, async () => {
-        const { reader, images, timers, runNext } = entryFixture();
-        reader.isOpen = true;
-        reader.preloadPages = setting;
-        reader.imgList = Array.from({ length: 12 }, (_, i) => `p${i}`);
-        reader.currentIndex = reader.displayedIndex = 1;
-        reader.activePageCount = 2;
-        reader.preloadImages(3);
-        const count = setting === 'all' ? 12 : Number(setting);
-        for (let i = 0; i < count; i++) {
-            const loading = runNext();
-            assert.equal(images.length, i + 1);
-            assert.equal(images[i].src, `p${i + (setting === 'all' ? 0 : 3)}`);
-            images[i].onload(); images[i].finishDecode();
-            await loading;
-        }
-        assert.equal(timers.size, 0, 'preloading stops at the configured boundary or the end of the article');
-        assert.equal(reader.imageCache.size, count);
-        reader.close(true);
-    });
-}
-
-test('enabling all in the middle of an article fills the first page and cached-page gaps in order', async () => {
+test('reading from the middle fills missing pages in article order', async () => {
     const { reader, images, timers, runNext } = entryFixture();
     reader.isOpen = true;
-    reader.preloadPages = '2';
+
     reader.imgList = Array.from({ length: 9 }, (_, i) => `p${i}`);
     reader.currentIndex = reader.displayedIndex = 6;
     for (const src of ['p1', 'p3', 'p6']) {
@@ -531,8 +492,8 @@ test('enabling all in the middle of an article fills the first page and cached-p
         image.onload(); image.finishDecode();
         await cached;
     }
-    reader.preloadPages = 'all';
-    reader.syncImageLoadingSettings();
+
+    reader.preloadImages();
     const missing = ['p0', 'p2', 'p4', 'p5', 'p7', 'p8'];
     for (let i = 0; i < missing.length; i++) {
         const loading = runNext();
@@ -551,20 +512,20 @@ test('enabling all in the middle of an article fills the first page and cached-p
 test('restarting all after navigation continues the earliest missing page instead of jumping past the current page', async () => {
     const { reader, images, timers, runNext } = entryFixture();
     reader.isOpen = true;
-    reader.preloadPages = 'all';
+
     reader.imgList = Array.from({ length: 9 }, (_, i) => `p${i}`);
     reader.currentIndex = reader.displayedIndex = 5;
-    reader.preloadImages(6);
+    reader.preloadImages();
     const first = runNext();
     assert.equal(images[0].src, 'p0');
     images[0].onload(); images[0].finishDecode();
     await first;
     reader.currentIndex = reader.displayedIndex = 7;
-    reader.preloadImages(8);
+    reader.preloadImages();
     const second = runNext();
     assert.equal(images[1].src, 'p1');
     reader.currentIndex = reader.displayedIndex = 8;
-    reader.preloadImages(9);
+    reader.preloadImages();
     const restarted = runNext();
     assert.equal(images.length, 2, 'queue restart waits for the existing background decode');
     images[1].onload(); images[1].finishDecode();
@@ -587,11 +548,11 @@ test('restarting all after navigation continues the earliest missing page instea
 test('all waits for a cached earlier page to finish decoding before starting the next background request', async () => {
     const { reader, images, timers, runNext } = entryFixture();
     reader.isOpen = true;
-    reader.preloadPages = 'all';
+
     reader.imgList = ['p0', 'p1', 'p2'];
     reader.currentIndex = reader.displayedIndex = 2;
     const foreground = reader.loadImage('p0');
-    reader.preloadImages(3);
+    reader.preloadImages();
     const first = runNext();
     assert.equal(images.length, 1, 'an in-flight cache entry is awaited rather than skipped');
     images[0].onload();
@@ -613,39 +574,41 @@ test('all waits for a cached earlier page to finish decoding before starting the
     reader.close(true);
 });
 
-test('all with previous-page release does not preload discarded pages before the displayed page again', async () => {
-    const { reader, container, images, timers, runNext } = entryFixture();
+test('preloading resumes at the first failed page and skips the finished prefix', async () => {
+    const { reader, images, timers, runNext } = entryFixture();
     reader.isOpen = true;
-    reader.preloadPages = 'all';
-    reader.imageMemoryPolicy = 'previous';
-    reader.imgList = Array.from({ length: 8 }, (_, i) => `p${i}`);
-    for (let i = 0; i <= 4; i++) {
-        const cached = reader.loadImage(`p${i}`);
-        images[i].onload(); images[i].finishDecode();
-        await cached;
-    }
-    reader.currentIndex = reader.displayedIndex = 4;
-    container.children = [images[4]];
-    reader.pruneImageCache();
-    assert.deepEqual([...reader.imageCache.keys()], ['p4']);
-    reader.preloadImages(5);
-    for (let i = 5; i < 8; i++) {
-        const loading = runNext();
-        assert.equal(images.length, i + 1);
-        assert.equal(images[i].src, `p${i}`, 'released predecessors are skipped during all preloading');
-        images[i].onload(); images[i].finishDecode();
-        await loading;
-    }
-    assert.deepEqual([...reader.imageCache.keys()], ['p4', 'p5', 'p6', 'p7']);
-    assert.ok(images.slice(0, 4).every(img => /^data:image\/gif/.test(img.src)));
-    assert.equal(timers.size, 0);
+    reader.imgList = ['p0', 'p1', 'p2'];
+    reader.preloadImages();
+    const first = runNext();
+    images[0].onload(); images[0].finishDecode();
+    await first;
+    const failed = runNext();
+    images[1].onerror();
+    await failed;
+    const last = runNext();
+    images[2].onload(); images[2].finishDecode();
+    await last;
+
+    const lookups = [];
+    const lookup = reader.imageCache.get.bind(reader.imageCache);
+    reader.imageCache.get = src => { lookups.push(src); return lookup(src); };
+    reader.preloadImages();
+    const retry = runNext();
+    assert.equal(images[3].src, 'p1');
+    images[3].onload(); images[3].finishDecode();
+    await retry;
+    await runNext();
+    reader.preloadImages();
+    assert.equal(timers.size, 0, 'a completed article needs no background timer');
+    assert.ok(!lookups.includes('p0'), 'the successful prefix is not rescanned');
+    assert.equal(images.length, 4);
     reader.close(true);
 });
 
 test('all preloading observes later article images without reloading already decoded pages', async () => {
     const { reader, images, timers, observers, runNext } = entryFixture();
     let urls = ['p0', 'p1'];
-    reader.preloadPages = 'all';
+
     reader.collectReaderImages = () => [...urls];
     reader.prepareImages();
     for (let i = 0; i < 2; i++) {
@@ -677,7 +640,7 @@ test('shrinking an all-preload article cancels removed pages even when the remai
     for (const remaining of [2, 0]) {
         const { reader, images, timers, observers, runNext } = entryFixture();
         let urls = ['p0', 'p1', 'p2', 'p3'];
-        reader.preloadPages = 'all';
+
         reader.collectReaderImages = () => [...urls];
         reader.prepareImages();
         const first = runNext();
@@ -699,39 +662,16 @@ test('shrinking an all-preload article cancels removed pages even when the remai
     }
 });
 
-test('increasing entry preload settings loads the additional pages and reuses the earlier ones', async () => {
-    const { reader, images, timers, runNext } = entryFixture();
-    reader.preloadPages = '2';
-    reader.collectReaderImages = () => Array.from({ length: 8 }, (_, i) => `p${i}`);
-    reader.prepareImages();
-    for (let i = 0; i < 2; i++) {
-        const loading = runNext();
-        images[i].onload(); images[i].finishDecode();
-        await loading;
-    }
-    reader.preloadPages = '6';
-    reader.syncImageLoadingSettings();
-    for (let i = 2; i < 6; i++) {
-        const loading = runNext();
-        assert.equal(images.length, i + 1);
-        assert.equal(images[i].src, `p${i}`);
-        images[i].onload(); images[i].finishDecode();
-        await loading;
-    }
-    assert.equal(timers.size, 0);
-    assert.equal(reader.imageCache.size, 6);
-    reader.close(true);
-});
-
-test('reducing all preloading during decode cancels the stale queue without concurrent background requests', async () => {
-    const { reader, images, timers, runNext } = entryFixture();
-    reader.preloadPages = 'all';
-    reader.collectReaderImages = () => Array.from({ length: 8 }, (_, i) => `p${i}`);
+test('a shorter article list during decode replaces the stale queue without parallel background requests', async () => {
+    const { reader, images, timers, observers, runNext } = entryFixture();
+    let urls = Array.from({ length: 8 }, (_, i) => 'p' + i);
+    reader.collectReaderImages = () => urls;
     reader.prepareImages();
     const originalQueue = runNext();
     images[0].onload();
-    reader.preloadPages = '2';
-    reader.syncImageLoadingSettings();
+    urls = urls.slice(0, 2);
+    observers[0].callback();
+    runNext();
     const replacementQueue = runNext();
     assert.equal(images.length, 1, 'the replacement queue waits for the active decode');
     images[0].finishDecode();
@@ -742,7 +682,7 @@ test('reducing all preloading during decode cancels the stale queue without conc
     images[1].onload(); images[1].finishDecode();
     await replacementQueue;
     assert.equal(timers.size, 0);
-    assert.deepEqual(images.map(img => img.src), ['p0', 'p1'], 'the old all queue cannot continue after the preference changes');
+    assert.deepEqual(images.map(img => img.src), ['p0', 'p1'], 'the old queue cannot continue beyond the shortened article');
     reader.close(true);
 });
 
@@ -790,14 +730,15 @@ test('explicit double-page loading starts both originals before either finishes'
 test('zoom and pan reuse page geometry, clamp correctly, and refresh geometry after resize', () => {
     const { context } = fixture();
     let geometryReads = 0;
+    let viewportReads = 0;
     let transformWrites = 0;
     let viewport = { left: 0, top: 0, width: 1200, height: 900 };
-    const img = { naturalWidth: 2400, naturalHeight: 3600, dataset: {},
-        offsetWidth: 2400, offsetHeight: 3600, offsetLeft: 0, offsetTop: 0 };
+    const img = { naturalWidth: 2400, naturalHeight: 3600, offsetLeft: 0, offsetTop: 0 };
     const reader = context.BilibiliToolbox.readerTransform.attach({
         scale: 1, rotation: 0, translateX: 0, translateY: 0,
+        setupImg(image, { width, height }) { image.offsetWidth = width; image.offsetHeight = height; },
         el: {
-            reader: { getBoundingClientRect: () => viewport },
+            reader: { getBoundingClientRect: () => { viewportReads += 1; return viewport; } },
             imgContainer: {
                 querySelectorAll: () => { geometryReads += 1; return [img]; },
                 style: { set transform(value) { transformWrites += 1; } }
@@ -805,7 +746,7 @@ test('zoom and pan reuse page geometry, clamp correctly, and refresh geometry af
         }
     });
     context.getComputedStyle = () => ({ gap: '0' });
-    reader.updateFitScale([img]);
+    reader.layoutCurrentImages([img]);
     reader.scale = 2;
     for (let i = 0; i < 20; i += 1) {
         reader.translateX = 9999;
@@ -813,14 +754,16 @@ test('zoom and pan reuse page geometry, clamp correctly, and refresh geometry af
         reader.applyTransform();
     }
     assert.equal(geometryReads, 1);
+    assert.equal(viewportReads, 1);
     assert.equal(transformWrites, 20);
-    assert.equal(reader.translateX, 144);
-    assert.equal(reader.translateY, -1044);
+    assert.equal(reader.translateX * reader.getRenderScale(), 72);
+    assert.equal(reader.translateY * reader.getRenderScale(), -522);
     viewport = { ...viewport, width: 600 };
-    reader.updateFitScale([img]);
+    reader.layoutCurrentImages([img]);
     reader.applyTransform();
     assert.equal(geometryReads, 2);
-    assert.equal(reader.getPanLimits().maxX, 744);
+    assert.equal(viewportReads, 2);
+    assert.equal(reader.getPanLimits().maxX * reader.getRenderScale(), 372);
 });
 
 test('cancelled fades cannot commit and reduced motion skips animation', () => {
@@ -831,9 +774,8 @@ test('cancelled fades cannot commit and reduced motion skips animation', () => {
     context.clearTimeout = id => timers.delete(id);
     let commits = 0;
     const options = {
-        animate: true, imgContainer: container, animationMode: 'fade', step: 1,
-        renderIndex: 1, getCurrentIndex: () => 1, transitionToken: 1, getTransitionToken: () => 1,
-        loadImages: () => { commits += 1; }
+        animate: true, imgContainer: container, animationMode: 'fade', direction: 1,
+        commit: () => { commits += 1; }
     };
     animations.runTransition(options);
     assert.equal(timers.size, 1);

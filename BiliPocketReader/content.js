@@ -9,52 +9,39 @@
         if (!Toolbox?.[service]) throw new Error(`BilibiliToolbox: ${service} service not loaded`);
     }
     const storage = Toolbox.storage;
+    const settingKeys = window.Shared.TOOLBOX_SETTINGS;
     let toolboxData = window.Shared.createDefaultData();
-    let unsubscribeStorage = null;
-    let settingsEventBag = null;
-    let initialized = false;
-    let messageHandler = null;
+    let events = null;
     let readerInstance = null;
     let readerPage = null;
-    let lifecycleToken = 0;
+    const getData = () => toolboxData;
 
-    function syncAll(data) {
-        const previous = toolboxData;
-        toolboxData = window.Shared.normalizeToolboxData(data);
-        const columnsChanged = previous.settings.favoriteColumns !== toolboxData.settings.favoriteColumns;
-        if (columnsChanged || JSON.stringify(previous.favorites) !== JSON.stringify(toolboxData.favorites)) {
-            Toolbox.favoritesUi.sync();
+    function syncAll(data, { favoritesChanged, changedSettings }) {
+        toolboxData = data;
+        const columnsChanged = changedSettings.has(settingKeys.favoriteColumns);
+        if (columnsChanged || favoritesChanged) {
+            Toolbox.favoritesUi.sync({ favoritesChanged, columnsChanged });
         }
-        if (previous.settings.hideForwardDynamics !== toolboxData.settings.hideForwardDynamics) {
+        if (changedSettings.has(settingKeys.hideForwardDynamics)) {
             Toolbox.dynamicFilter.sync();
         } else if (columnsChanged) {
             Toolbox.settingsPopoverUi.render();
         }
     }
 
-    function setupMessageBridge() {
-        if (messageHandler) return;
-        messageHandler = (request, sender, sendResponse) => {
-            if (request.type === 'GET_PAGE_FAVORITE_DATA') {
-                sendResponse(Toolbox.pageInfo.getCurrentFavoriteData());
-            }
-        };
-        chrome.runtime.onMessage.addListener(messageHandler);
-    }
-
     async function init() {
-        if (initialized) return;
-        initialized = true;
-        const token = ++lifecycleToken;
-        toolboxData = await storage.init();
-        if (!initialized || token !== lifecycleToken) return;
-        unsubscribeStorage = storage.onChanged(syncAll);
+        if (events) return;
+        const lifetime = Toolbox.createEventBag();
+        events = lifetime;
+        const data = await storage.init();
+        if (events !== lifetime) return;
+        toolboxData = data;
+        lifetime.add(storage.onChanged(syncAll));
 
         Toolbox.url.init();
         Toolbox.spaceOpusTabs.init();
-        settingsEventBag = Toolbox.createEventBag();
         Toolbox.dynamicFilter.init({
-            getData: () => toolboxData,
+            getData,
             renderSettings: () => Toolbox.settingsPopoverUi.render(),
             syncFloatButton: () => Toolbox.favoritesUi.syncFloatButton()
         });
@@ -62,21 +49,20 @@
             storage,
             favoritesService: Toolbox.favorites,
             dynamicFilter: Toolbox.dynamicFilter,
-            getData: () => toolboxData,
+            getData,
             showMessage: (...args) => Toolbox.favoritesUi.showMessage(...args),
-            eventBag: settingsEventBag
+            eventBag: lifetime
         });
         Toolbox.favoritesUi.init({
             favoritesService: Toolbox.favorites,
-            getData: () => toolboxData,
+            getData,
             pageInfo: Toolbox.pageInfo,
             dynamicFilter: Toolbox.dynamicFilter,
             settingsUi: Toolbox.settingsPopoverUi
         });
-        window.addEventListener(Toolbox.url.URL_CHANGE_EVENT, handleUrlChange);
-        window.addEventListener('pagehide', handlePageHide);
-        window.addEventListener('pageshow', handlePageShow);
-        setupMessageBridge();
+        lifetime.on(window, Toolbox.url.URL_CHANGE_EVENT, handleUrlChange);
+        lifetime.on(window, 'pagehide', handlePageHide);
+        lifetime.on(window, 'pageshow', handlePageShow);
 
         syncReaderPage();
     }
@@ -110,32 +96,23 @@
     }
 
     function destroy() {
-        lifecycleToken += 1;
-        if (unsubscribeStorage) unsubscribeStorage();
-        unsubscribeStorage = null;
-        if (messageHandler) chrome.runtime.onMessage.removeListener(messageHandler);
-        messageHandler = null;
-        window.removeEventListener(Toolbox.url.URL_CHANGE_EVENT, handleUrlChange);
-        window.removeEventListener('pagehide', handlePageHide);
-        window.removeEventListener('pageshow', handlePageShow);
+        events?.cleanup();
+        events = null;
         readerInstance?.destroy();
         readerInstance = null;
         readerPage = null;
         Toolbox.spaceOpusTabs.destroy();
         Toolbox.settingsPopoverUi.destroy();
-        if (settingsEventBag) settingsEventBag.cleanup();
-        settingsEventBag = null;
         Toolbox.favoritesUi.destroy();
         Toolbox.dynamicFilter.destroy();
         Toolbox.url.destroy();
         storage.destroy();
-        initialized = false;
     }
 
     Toolbox.contentApp = {
         init,
         destroy,
-        getData: () => toolboxData
+        getData
     };
 
     if (document.readyState === 'loading') {

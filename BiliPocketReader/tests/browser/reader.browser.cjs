@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { root, launchBrowser, createArtifacts, loadReader, mockStorage } = require('./helpers.cjs');
+const { launchBrowser, createArtifacts, loadReader, mockStorage } = require('./helpers.cjs');
 const artifactDir = createArtifacts('reader');
 const svg = number => '<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="3600">' +
     '<rect width="2400" height="3600" fill="' + (number % 2 ? '#fcf3db' : '#e3edf5') + '"/>' +
@@ -35,6 +35,9 @@ const html = '<!doctype html><meta charset="utf-8"><title>Reader regression</tit
         });
         await page.goto('https://www.bilibili.com/read/cv1');
         await mockStorage(page);
+        await page.evaluate(() => chrome.storage.local.set({
+            'bilibiliToolboxSharedData.v1': { settings: { readerPreferences: { preloadPages: '2', imageMemoryPolicy: 'previous' } } }
+        }));
         await page.evaluate(() => {
             const NativeImage = window.Image;
             window.trackedImages = [];
@@ -58,39 +61,22 @@ const html = '<!doctype html><meta charset="utf-8"><title>Reader regression</tit
             'the default original-image mode warms full-resolution URLs');
         assert.equal(await page.evaluate(() => preloadOverlap), false, 'entry preload decodes one image before starting the next');
         assert.equal(await page.locator('#comic-reader-overlay').count(), 0, 'all entry warmup does not open the reader');
-        await page.evaluate(() => {
-            reader.close(true);
-            trackedImages.length = 0;
-            reader.preloadPages = '4';
-            reader.prepareImages();
-        });
-        await page.waitForFunction(() => reader.imageCache.size === 4 &&
-            [...reader.imageCache.values()].every(entry => entry.settled));
-        assert.equal(await page.evaluate(() => trackedImages.length), 4, 'entry warms only the first four images');
-        assert.equal(await page.locator('#comic-reader-overlay').count(), 0, 'warming does not open the reader');
         await page.evaluate(async () => {
             reader.start();
             await reader.render(false);
         });
-        assert.equal(await page.evaluate(() => trackedImages.length), 4, 'opening reuses the warmed images');
+        assert.equal(await page.evaluate(() => trackedImages.length), 12, 'opening reuses the entire warmed article');
         assert.equal(await page.locator('.comic-img-container img').count(), 2, 'the default reader displays two pages');
         assert.equal(await page.locator('#comic-reader-overlay').evaluate(element => getComputedStyle(element).backgroundColor),
             'rgb(255, 255, 255)', 'the default reader background is white');
-        await page.waitForFunction(() => reader.imageCache.size === 6 &&
-            [...reader.imageCache.values()].every(entry => entry.settled));
-        assert.equal(await page.evaluate(() => [...reader.imageCache.keys()].map(src =>
-            Number(src.match(/page(\d+)/)[1]))).then(indices => indices.join(',')), '0,1,2,3,4,5',
-        'double-page reading warms the next four images');
         await page.evaluate(() => reader.close());
         assert.equal(await page.locator('#comic-reader-overlay').count(), 0);
-        assert.equal(await page.evaluate(() => reader.imageCache.size), 6, 'closing the overlay retains decoded images');
+        assert.equal(await page.evaluate(() => reader.imageCache.size), 12, 'closing the overlay retains decoded images');
         assert.equal(await page.evaluate(() => trackedImages.every(img => !img.src.startsWith('data:'))), true);
         await page.evaluate(async () => { reader.start(); await reader.render(false); });
-        assert.equal(await page.evaluate(() => trackedImages.length), 6, 'reopening reuses decoded images');
+        assert.equal(await page.evaluate(() => trackedImages.length), 12, 'reopening reuses decoded images');
         await page.locator('#comic-reader-overlay').getByRole('button', { name: '设置', exact: true }).click();
         const settingButton = key => page.locator('.comic-setting-btn[data-preference-key="' + key + '"]');
-        const preloadButton = settingButton('preloadPages');
-        const memoryButton = settingButton('imageMemoryPolicy');
         const chooseSetting = async (button, value) => {
             for (let i = 0; i < 5; i++) {
                 if (await button.getAttribute('data-value') === value) return;
@@ -107,7 +93,7 @@ const html = '<!doctype html><meta charset="utf-8"><title>Reader regression</tit
                 const issues = [];
                 const inside = (rect, bounds) => rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1 &&
                     rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1;
-                if (buttons.length !== 10) issues.push('all ten settings must be present');
+                if (buttons.length !== 8) issues.push('all eight setting buttons must be present');
                 if (!inside(panelRect, { left: 0, top: 0, right: innerWidth, bottom: innerHeight })) issues.push('panel outside viewport');
                 if (panel.scrollHeight > panel.clientHeight + 1) issues.push('settings require scrolling');
                 for (const button of buttons) {
@@ -119,16 +105,16 @@ const html = '<!doctype html><meta charset="utf-8"><title>Reader regression</tit
                         if (!span?.textContent.trim()) { issues.push(key + ': empty text'); continue; }
                         const range = document.createRange();
                         range.selectNodeContents(span);
-                        if (!inside(range.getBoundingClientRect(), rect)) issues.push(key + ': text clipped');
-                    }
-                    const preview = button.querySelector('.comic-setting-preview');
-                    if (preview && (!inside(preview.getBoundingClientRect(), rect) || preview.getAttribute('aria-hidden') !== 'true')) {
-                        issues.push(key + ': preview clipped or exposed to screen readers');
+                        if (!inside(span.getBoundingClientRect(), rect) || !inside(range.getBoundingClientRect(), rect)) {
+                            issues.push(key + ': text or symbol clipped');
+                        }
                     }
                 }
-                const preload = reader.el.preloadBtn.getBoundingClientRect();
-                const memory = reader.el.imageMemoryBtn.getBoundingClientRect();
-                if (Math.abs(preload.top - memory.top) > 1 || preload.right > memory.left) issues.push('loading settings must share a row');
+                const toggle = reader.el.transitionBtn.getBoundingClientRect();
+                if (toggle.width < 44 || toggle.height < 44 || !inside(toggle, panelRect) ||
+                    toggle.left < reader.el.animationBtn.getBoundingClientRect().right) {
+                    issues.push('transition switch clipped or too small');
+                }
                 return issues;
             });
             assert.deepEqual(issues, [], 'all settings and current values fit the viewport');
@@ -142,17 +128,22 @@ const html = '<!doctype html><meta charset="utf-8"><title>Reader regression</tit
         assert.equal(await tapButton.getAttribute('aria-pressed'), 'true', 'tap navigation can be re-enabled');
         await settingButton('filterMode').focus();
         await page.keyboard.press('Enter');
-        assert.equal(await settingButton('filterMode').getAttribute('data-value'), 'soft', 'Enter advances exactly one option');
+        assert.equal(await settingButton('filterMode').getAttribute('data-value'), 'warm', 'Enter advances exactly one option');
         await page.keyboard.press('Space');
-        assert.equal(await settingButton('filterMode').getAttribute('data-value'), 'warm', 'Space advances exactly one option');
+        assert.equal(await settingButton('filterMode').getAttribute('data-value'), 'grayscale', 'Space advances exactly one option');
         const backgroundButton = settingButton('backgroundMode');
         for (const [mode, color] of [
             ['black', 'rgb(10, 10, 10)'], ['darkGray', 'rgb(31, 31, 31)'],
             ['lightGray', 'rgb(216, 216, 216)'], ['white', 'rgb(255, 255, 255)']
         ]) {
             await chooseSetting(backgroundButton, mode);
+            await backgroundButton.hover();
+            assert.equal(await backgroundButton.evaluate(element => getComputedStyle(element).backgroundColor), color);
             await page.mouse.move(4, 4);
+            assert.equal(await backgroundButton.evaluate(element => getComputedStyle(element).backgroundColor), color);
             assert.equal(await page.locator('#comic-reader-overlay').evaluate(element => getComputedStyle(element).backgroundColor), color);
+            const textColor = mode === 'lightGray' || mode === 'white' ? 'rgb(32, 32, 36)' : 'rgb(245, 245, 246)';
+            assert.equal(await backgroundButton.locator('.comic-setting-value').evaluate(element => getComputedStyle(element).color), textColor);
             assert.equal(await page.evaluate(() => BilibiliToolbox.readerPreferences.load().backgroundMode), mode);
         }
         await backgroundButton.focus();
@@ -160,16 +151,15 @@ const html = '<!doctype html><meta charset="utf-8"><title>Reader regression</tit
         assert.equal(await backgroundButton.getAttribute('data-value'), 'black', 'Enter switches the background setting');
         await chooseSetting(backgroundButton, 'white');
         const viewButton = settingButton('viewMode');
-        assert.equal(await viewButton.locator('.comic-setting-preview').count(), 0, 'page-count setting remains a text-only button');
         const directionButton = settingButton('isRightToLeft');
         const checkDirectionArrow = async rightToLeft => {
-            assert.equal(await directionButton.locator('.comic-setting-value').innerText(), rightToLeft ? '从右往左' : '从左往右');
-            assert.equal(await directionButton.locator('.comic-setting-arrow').evaluate(element =>
-                new DOMMatrix(getComputedStyle(element).transform).a), rightToLeft ? -1 : 1, 'the large arrow follows reading direction');
+            const value = directionButton.locator('.comic-setting-value');
+            assert.equal(await value.innerText(), rightToLeft ? '从右往左' : '从左往右');
+            assert.equal(await value.evaluate(element => getComputedStyle(element, '::before').content),
+                rightToLeft ? '"←"' : '"→"', 'the arrow follows reading direction');
         };
         await checkDirectionArrow(true);
-        const directionPreview = await directionButton.locator('.comic-setting-preview').boundingBox();
-        await page.mouse.click(directionPreview.x + directionPreview.width / 2, directionPreview.y + directionPreview.height / 2);
+        await directionButton.locator('.comic-setting-value').click({ position: { x: 2, y: 5 } });
         assert.equal(await directionButton.getAttribute('data-value'), 'false', 'clicking the arrow toggles direction once');
         await checkDirectionArrow(false);
         await directionButton.focus();
@@ -185,16 +175,10 @@ const html = '<!doctype html><meta charset="utf-8"><title>Reader regression</tit
         await page.locator('#comic-reader-overlay').getByRole('button', { name: '设置', exact: true }).click();
         await checkSettingsLayout();
         await page.mouse.move(4, 4);
-        await page.screenshot({ path: path.join(artifactDir, 'desktop-settings.png') });
-        await chooseSetting(preloadButton, '6');
-        await page.waitForFunction(() => reader.imageCache.size === 8 &&
-            [...reader.imageCache.values()].every(entry => entry.settled));
-        await chooseSetting(preloadButton, 'all');
-        await page.waitForFunction(() => reader.imageCache.size === 12 &&
-            [...reader.imageCache.values()].every(entry => entry.settled));
-        assert.ok(await page.evaluate(() => [...reader.imageCache.values()].reduce((sum, entry) => sum + entry.pixels, 0)) > 64e6,
-            'all preloading retains the entire article beyond the former pixel budget');
-        await chooseSetting(memoryButton, 'previous');
+        await chooseSetting(settingButton('filterMode'), 'warm');
+        await page.locator('.comic-settings-panel').screenshot({
+            path: path.join(artifactDir, 'desktop-settings.png'), scale: 'css', animations: 'disabled'
+        });
         await page.evaluate(async () => {
             reader.hideSettingsPanel();
             reader.viewMode = 'single';
@@ -206,11 +190,8 @@ const html = '<!doctype html><meta charset="utf-8"><title>Reader regression</tit
         });
         await page.waitForFunction(() => reader.displayedIndex === 4);
         assert.equal(await page.evaluate(() => reader.displayedIndex), 4);
-        assert.equal(await page.evaluate(() => [...reader.imageCache.keys()].every(src =>
-            Number(src.match(/page(\d+)/)[1]) >= (reader.isTouchDevice ? 2 : 4))), true,
-            'touch keeps predecessors for its neighboring preview; older pages are released');
-        assert.equal(await page.evaluate(() => trackedImages.slice(0, reader.isTouchDevice ? 2 : 4)
-            .every(img => img.src.startsWith('data:image/gif'))), true);
+        assert.equal(await page.evaluate(() => reader.imageCache.size), 12, 'earlier pages stay decoded after navigation');
+        assert.equal(await page.evaluate(() => trackedImages.every(img => !img.src.startsWith('data:'))), true);
         assert.equal(await page.evaluate(() => /page4\.jpg(?:@|$)/.test(reader.el.imgContainer.firstChild.src) &&
             reader.el.imgContainer.firstChild.naturalWidth === 2400), true);
         await page.evaluate(() => reader.turnPage(null, -1));
@@ -221,11 +202,6 @@ const html = '<!doctype html><meta charset="utf-8"><title>Reader regression</tit
         await page.setViewportSize({ width: 390, height: 844 });
         await page.waitForFunction(() => reader.resizeFrame === null);
         await page.evaluate(() => reader.toggleSettingsPanel());
-        await chooseSetting(preloadButton, '2');
-        await page.waitForFunction(() => {
-            const prefs = BilibiliToolbox.readerPreferences.load();
-            return prefs.preloadPages === '2' && prefs.imageMemoryPolicy === 'previous';
-        });
         assert.notEqual(await page.evaluate(() => getComputedStyle(reader.el.settingsPanel).backgroundColor), 'rgba(0, 0, 0, 0)',
             'the settings panel has an opaque background for readable text');
         await checkSettingsLayout();
@@ -234,7 +210,7 @@ const html = '<!doctype html><meta charset="utf-8"><title>Reader regression</tit
         const touchIndex = await page.evaluate(() => reader.currentIndex);
         for (const [key, selector, expected] of [
             ['backgroundMode', null, 'black'], ['viewMode', null, 'double'],
-            ['isRightToLeft', '.comic-setting-preview', 'false']
+            ['isRightToLeft', '.comic-setting-value', 'false']
         ]) {
             const button = settingButton(key);
             const target = selector ? button.locator(selector) : button;
@@ -252,8 +228,8 @@ const html = '<!doctype html><meta charset="utf-8"><title>Reader regression</tit
         await chooseSetting(backgroundButton, 'white');
         await chooseSetting(viewButton, 'single');
         await chooseSetting(directionButton, 'true');
-        const beforeSwipe = await page.evaluate(() => [reader.currentIndex, reader.preloadPages]);
-        await preloadButton.locator('.comic-setting-value').evaluate(target => {
+        const beforeSwipe = await page.evaluate(() => [reader.currentIndex, reader.filterMode]);
+        await settingButton('filterMode').evaluate(target => {
             const rect = target.getBoundingClientRect();
             const touch = x => new Touch({ identifier: 1, target, clientX: x, clientY: rect.top + 5 });
             const start = touch(rect.left + 100), end = touch(rect.left + 10);
@@ -261,12 +237,11 @@ const html = '<!doctype html><meta charset="utf-8"><title>Reader regression</tit
             target.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, cancelable: true, touches: [end] }));
             target.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: [end] }));
         });
-        assert.deepEqual(await page.evaluate(() => [reader.currentIndex, reader.preloadPages]), beforeSwipe,
+        assert.deepEqual(await page.evaluate(() => [reader.currentIndex, reader.filterMode]), beforeSwipe,
             'swiping across a setting card does not navigate or change its setting');
         assert.equal(await page.evaluate(() => reader.swipe.gesture), null, 'interactive touches never start a page gesture');
         await page.mouse.move(4, 4);
         await page.screenshot({ path: path.join(artifactDir, 'mobile-settings.png') });
-        await chooseSetting(memoryButton, 'page');
         await page.setViewportSize({ width: 320, height: 568 });
         await page.waitForFunction(() => reader.resizeFrame === null);
         await checkSettingsLayout();
@@ -310,7 +285,7 @@ const html = '<!doctype html><meta charset="utf-8"><title>Reader regression</tit
             await page.mouse.down();
             await page.mouse.move(viewport.width - 4, 4, { steps: 4 });
             await page.mouse.up();
-            await page.evaluate(() => { reader.selectionHandles.ne.style.zIndex = '99999'; });
+            await page.evaluate(() => { reader.el.selectionBox.querySelector('[data-dir="ne"]').style.zIndex = '99999'; });
             assert.equal(await page.evaluate(() => {
                 const buttons = [...reader.el.selectionToolbar.querySelectorAll('button')];
                 let previousBottom = 0;
@@ -340,11 +315,7 @@ const html = '<!doctype html><meta charset="utf-8"><title>Reader regression</tit
             await toolbar.getByRole('button', { name: '取消', exact: true }).click();
             assert.equal(await page.evaluate(() => reader.isSelectingScreenshot), false);
         }
-        await page.evaluate(() => {
-            reader.setPreference('preloadPages', 'all');
-            reader.setPreference('imageMemoryPolicy', 'page');
-            reader.close(true);
-        });
+        await page.evaluate(() => reader.close(true));
         await page.setViewportSize({ width: 1360, height: 900 });
         await page.evaluate(() => { trackedImages.length = 0; });
         const open = async mode => {
@@ -435,43 +406,67 @@ const html = '<!doctype html><meta charset="utf-8"><title>Reader regression</tit
 
         // Real DOM regression: disabled filters do not scan; mutations inspect only their outer card.
         await page.goto('https://space.bilibili.com/123/dynamic');
-        for (const file of ['shared.js', 'bilibili-dom-adapter.js', 'dynamic-filter.js']) {
-            await page.addScriptTag({ path: path.join(root, file) });
-        }
-        const result = await page.evaluate(async () => {
-            document.body.innerHTML = Array.from({ length: 400 }, (_, i) =>
+        await mockStorage(page);
+        await loadReader(page, { entry: true });
+        const star = page.locator('#bilibili-fav-float-btn');
+        await star.hover();
+        const favoritesPanel = page.locator('#bilibili-fav-panel');
+        assert.equal(await favoritesPanel.evaluate(panel => panel.classList.contains('show')), true);
+        assert.deepEqual(await page.evaluate(async () => {
+            const { favorites, storage } = BilibiliToolbox;
+            await favorites.addFavorite({ type: 'user', uid: '42', uname: 'One', face: 'https://www.bilibili.com/favicon.ico' });
+            const list = document.querySelector('.bilibili-fav-list');
+            const item = list.firstElementChild;
+            await storage.setSetting('favoriteColumns', 5);
+            return { sameItem: item?.classList.contains('bilibili-fav-item-link') && list.firstElementChild === item,
+                columns: document.getElementById('bilibili-fav-panel').style.getPropertyValue('--bilibili-fav-columns') };
+        }), { sameItem: true, columns: '5' }, 'changing columns leaves the existing favorite DOM in place');
+        await star.click({ button: 'right' });
+        const keyword = page.getByRole('searchbox', { name: '关键词筛选动态' });
+        await keyword.waitFor({ state: 'visible' });
+        assert.equal(await page.locator('.bilibili-toolbox-keyword-toggle').count(), 0);
+        await page.evaluate(() => {
+            document.querySelector('.article-content').innerHTML = Array.from({ length: 400 }, (_, i) =>
                 '<div class="bili-dyn-list__item"><div class="bili-dyn-item">comic ' + i + '</div></div>').join('');
-            const dom = BilibiliToolbox.bilibiliDom, filter = BilibiliToolbox.dynamicFilter;
-            let scans = 0;
+            const dom = BilibiliToolbox.bilibiliDom;
+            window.dynamicScans = 0;
             const getCards = dom.getDynamicCards;
-            dom.getDynamicCards = () => { scans++; return getCards(); };
-            filter.init();
-            const disabledScans = scans;
-            filter.setKeywordFilterState({ enabled: true, text: 'comic' });
-            const enabledScans = scans;
+            dom.getDynamicCards = () => { dynamicScans++; return getCards(); };
+        });
+        await keyword.fill('comic');
+        const result = await page.evaluate(async () => {
+            const filter = BilibiliToolbox.dynamicFilter;
+            const enabledScans = dynamicScans;
             const card = document.querySelector('.bili-dyn-item');
             card.firstChild.data = 'different text';
             await new Promise(resolve => setTimeout(resolve, 180));
-            const incrementalScans = scans;
+            const incrementalScans = dynamicScans;
             const hidden = card.parentElement.classList.contains(filter.HIDDEN_FORWARD_CLASS);
             card.firstChild.data = 'comic restored';
             await new Promise(resolve => setTimeout(resolve, 180));
             const restored = !card.parentElement.classList.contains(filter.HIDDEN_FORWARD_CLASS);
-            filter.setKeywordFilterState({ enabled: false });
-            const classesCleared = !document.querySelector('.' + filter.FILTER_READY_CLASS);
-            const stoppedScans = scans;
-            card.firstChild.data = 'after disable';
+            card.firstChild.data = 'filtered again';
             await new Promise(resolve => setTimeout(resolve, 180));
-            filter.destroy();
-            return { disabledScans, enabledScans, incrementalScans, hidden, restored, classesCleared, stoppedScans, finalScans: scans };
+            return { enabledScans, incrementalScans, hidden, restored,
+                hiddenBeforeClear: card.parentElement.classList.contains(filter.HIDDEN_FORWARD_CLASS) };
         });
-        assert.equal(result.disabledScans, 0);
+        await keyword.fill('');
+        const cleared = await page.evaluate(async () => {
+            const filter = BilibiliToolbox.dynamicFilter;
+            const classesCleared = !document.querySelector('.' + filter.FILTER_READY_CLASS);
+            const stoppedScans = dynamicScans;
+            document.querySelector('.bili-dyn-item').firstChild.data = 'after disable';
+            await new Promise(resolve => setTimeout(resolve, 180));
+            return { classesCleared, stoppedScans, finalScans: dynamicScans };
+        });
         assert.equal(result.enabledScans, 1);
         assert.equal(result.incrementalScans, 1);
         assert.equal(result.hidden, true);
         assert.equal(result.restored, true);
-        assert.equal(result.classesCleared, true);
-        assert.equal(result.finalScans, result.stoppedScans);
-        console.log('Incremental dynamic filtering:', result);
+        assert.equal(result.hiddenBeforeClear, true);
+        assert.equal(cleared.classesCleared, true);
+        assert.equal(cleared.finalScans, cleared.stoppedScans);
+        assert.deepEqual(errors, []);
+        console.log('Incremental dynamic filtering:', { ...result, ...cleared });
     } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -9,60 +9,62 @@
     const Shared = window.Shared;
     const Toolbox = window.BilibiliToolbox;
     const storage = Toolbox.storage;
-    const VIEW_MODES = Object.freeze(['auto', 'single', 'double']);
-    const IMAGE_RENDER_MODES = Object.freeze(['sharp', 'smooth']);
-    const BACKGROUND_MODES = Object.freeze(['black', 'darkGray', 'lightGray', 'white']);
-    const FILTER_MODES = Object.freeze(['original', 'soft', 'warm', 'grayscale']);
     const MILD_CLARITY_STRENGTH = 40;
-    const CLARITY_STRENGTHS = Object.freeze([0, MILD_CLARITY_STRENGTH, 100]);
-    const PRELOAD_PAGES = Object.freeze(['2', '4', '6', 'all']);
-    const IMAGE_MEMORY_POLICIES = Object.freeze(['page', 'previous']);
-    const ANIMATION_MODES = Object.freeze([...Toolbox.animations.ANIMATION_MODES]);
-    const DEFAULT_READER_PREFERENCES = Object.freeze({
-        isRightToLeft: true,
-        viewMode: 'double',
-        animationMode: 'smooth',
-        transitionEnabled: true,
-        imageRenderMode: 'sharp',
-        backgroundMode: 'white',
-        filterMode: 'original',
-        clarityStrength: 0,
-        preloadPages: 'all',
-        imageMemoryPolicy: 'page',
-        tapPageNavigation: true
+    const definitions = Object.freeze({
+        imageRenderMode: {
+            button: 'imageRenderBtn', title: '显示质量', defaultValue: 'sharp',
+            choices: ['sharp', 'smooth'], sync: ['syncImageRenderButton'],
+            afterChange: reader => reader.refreshImagesForRenderMode()
+        },
+        filterMode: {
+            button: 'filterBtn', title: '图像滤镜', defaultValue: 'original',
+            choices: ['original', 'warm', 'grayscale'], sync: ['syncFilterControl', 'applyReaderFilter']
+        },
+        clarityStrength: {
+            button: 'clarityBtn', title: '清晰度增强', defaultValue: 0,
+            choices: [0, MILD_CLARITY_STRENGTH, 100], sync: ['syncClarityControl', 'applyReaderFilter']
+        },
+        backgroundMode: {
+            button: 'backgroundBtn', title: '背景颜色', defaultValue: 'white',
+            choices: ['black', 'darkGray', 'lightGray', 'white'], sync: ['syncBackgroundButton', 'applyReaderBackground']
+        },
+        animationMode: {
+            button: 'animationBtn', title: '翻页动画', defaultValue: Toolbox.animations.DEFAULT_ANIMATION_MODE,
+            choices: Toolbox.animations.ANIMATION_MODES, sync: ['syncAnimationButton'],
+            afterChange: reader => reader.refreshPageAnimation()
+        },
+        transitionEnabled: {
+            button: 'transitionBtn', title: '过渡动画', defaultValue: true,
+            sync: ['syncAnimationButton'], afterChange: reader => reader.refreshPageAnimation()
+        },
+        viewMode: {
+            button: 'viewModeBtn', title: '显示张数', defaultValue: 'double',
+            choices: ['auto', 'single', 'double'], sync: ['syncViewModeButton'],
+            afterChange: reader => reader.render(false)
+        },
+        tapPageNavigation: {
+            button: 'tapPageBtn', title: '点击翻页', defaultValue: true, sync: ['syncTapPageButton']
+        },
+        isRightToLeft: {
+            button: 'directionBtn', title: '阅读方向', defaultValue: true, sync: ['updateDirection', 'syncDirectionButton']
+        }
     });
-    const MODES_BY_KEY = Object.freeze({
-        viewMode: VIEW_MODES,
-        animationMode: ANIMATION_MODES,
-        imageRenderMode: IMAGE_RENDER_MODES,
-        backgroundMode: BACKGROUND_MODES,
-        filterMode: FILTER_MODES,
-        preloadPages: PRELOAD_PAGES,
-        imageMemoryPolicy: IMAGE_MEMORY_POLICIES
-    });
-
-    function normalizeMode(key, value) {
-        return MODES_BY_KEY[key].includes(value) ? value : DEFAULT_READER_PREFERENCES[key];
-    }
-
-    function normalizeAnimationMode(mode) {
-        return normalizeMode('animationMode', mode);
-    }
-
-    function normalizeFilterMode(mode) {
-        return normalizeMode('filterMode', mode);
-    }
+    const DEFAULT_READER_PREFERENCES = Object.freeze(Object.fromEntries(
+        Object.entries(definitions).map(([key, definition]) => [key, definition.defaultValue])
+    ));
 
     function normalizeClarityStrength(value) {
         if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
-        return CLARITY_STRENGTHS.reduce((nearest, strength) =>
+        return definitions.clarityStrength.choices.reduce((nearest, strength) =>
             Math.abs(value - strength) < Math.abs(value - nearest) ? strength : nearest, 0);
     }
 
     function normalizeValue(key, value) {
+        if (!Object.hasOwn(definitions, key)) return undefined;
+        const definition = definitions[key];
         if (key === 'clarityStrength') return normalizeClarityStrength(value);
-        if (MODES_BY_KEY[key]) return normalizeMode(key, value);
-        return typeof value === 'boolean' ? value : DEFAULT_READER_PREFERENCES[key];
+        if (!definition.choices) return typeof value === 'boolean' ? value : definition.defaultValue;
+        return definition.choices.includes(value) ? value : definition.defaultValue;
     }
 
     function normalizePreferences(value = {}) {
@@ -82,19 +84,8 @@
     }
 
     Toolbox.readerPreferences = {
-        VIEW_MODES,
-        IMAGE_RENDER_MODES,
-        BACKGROUND_MODES,
-        FILTER_MODES,
-        MILD_CLARITY_STRENGTH,
-        CLARITY_STRENGTHS,
-        normalizeClarityStrength,
-        PRELOAD_PAGES,
-        IMAGE_MEMORY_POLICIES,
-        ANIMATION_MODES,
+        definitions,
         DEFAULT_READER_PREFERENCES,
-        normalizeAnimationMode,
-        normalizeFilterMode,
         normalizeValue,
         normalize: normalizePreferences,
         load: loadPreferences,

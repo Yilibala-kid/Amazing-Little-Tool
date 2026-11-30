@@ -67,36 +67,4 @@
     .bilibili-fav-item-link {
         touch-action: manipulation;
     }
-
-    .comic-sel-handle {
-        width: 36px;
-        height: 36px;
-    }
-
-    .comic-sel-handle[data-dir="n"],
-    .comic-sel-handle[data-dir="s"] {
-        width: max(36px, calc(100% - 48px));
-    }
-
-    .comic-sel-handle[data-dir="e"],
-    .comic-sel-handle[data-dir="w"] {
-        height: max(36px, calc(100% - 48px));
-    }
-
-    .comic-sel-handle[data-dir="nw"],
-    .comic-sel-handle[data-dir="ne"],
-    .comic-sel-handle[data-dir="se"],
-    .comic-sel-handle[data-dir="sw"] {
-        width: 44px;
-        height: 44px;
-    }
-
-    #comic-reader-overlay.reader-compact .comic-reader-row {
-        gap: 6px;
-        flex-wrap: wrap;
-    }
-
-    #comic-reader-overlay.reader-compact .comic-settings-controls { gap: 8px; }
-
-    #comic-reader-overlay.reader-compact .comic-selection-hint { text-align: left; }
 }

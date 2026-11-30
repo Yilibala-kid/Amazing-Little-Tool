@@ -22,10 +22,8 @@ function loadReaderServices({ storedPreferences, document, runtime = {} } = {}) 
 
 const settingCases = [
     ['imageRenderBtn', 'imageRenderMode', ['sharp', 'smooth'], ['原图', '流畅']],
-    ['filterBtn', 'filterMode', ['soft', 'warm', 'grayscale', 'original'], ['柔和', '暖色护眼', '黑白', '原图']],
+    ['filterBtn', 'filterMode', ['warm', 'grayscale', 'original'], ['暖色护眼', '黑白', '原图']],
     ['clarityBtn', 'clarityStrength', [0, 40, 100], ['关闭', '轻度', '较强']],
-    ['preloadBtn', 'preloadPages', ['2', '4', '6', 'all'], ['2页', '4页', '6页', '全部']],
-    ['imageMemoryBtn', 'imageMemoryPolicy', ['previous', 'page'], ['释放前页', '关闭页释放']],
     ['backgroundBtn', 'backgroundMode', ['lightGray', 'white', 'black', 'darkGray'], ['浅灰', '白色', '黑色', '深灰']],
     ['animationBtn', 'animationMode', ['fade', 'parallel', 'smooth'], ['淡入', '平行', '平滑']],
     ['viewModeBtn', 'viewMode', ['single', 'double', 'auto'], ['单图', '双图', '自动']],
@@ -86,12 +84,11 @@ function settingFixture(storedPreferences) {
     run('reader-dom.js');
     const effects = [];
     const reader = {
-        ...toolbox.readerPreferences.load(), el: {}, selectionHandles: {}, rotation: 0,
+        ...toolbox.readerPreferences.load(), el: {}, rotation: 0,
         imgList: ['image.jpg'], currentIndex: 0, eventBag: toolbox.createEventBag(),
         updateDirection() { effects.push('direction'); },
         render(animated) { effects.push(['render', animated]); },
         refreshImagesForRenderMode() { effects.push('images'); },
-        syncImageLoadingSettings() { effects.push('loading settings'); },
         applyResponsiveLayout() {}, showControls() {}
     };
     toolbox.readerSettings.attach(reader);
@@ -120,36 +117,21 @@ test('transition switch saves independently and restores without losing the anim
     assert.equal(toolbox.readerPreferences.normalize({ transitionEnabled: 'false' }).transitionEnabled, true);
 });
 
-test('preloading preferences preserve older settings and reject unsupported values', async () => {
-    const { toolbox, writes } = loadReaderServices({ storedPreferences: {
-        viewMode: 'single', imageRenderMode: 'sharp', tapPageNavigation: true
-    } });
-    const preferences = toolbox.readerPreferences;
-    const oldPreferences = preferences.load();
-    assert.equal(oldPreferences.viewMode, 'single');
-    assert.equal(oldPreferences.imageRenderMode, 'sharp');
-    assert.equal(oldPreferences.tapPageNavigation, true);
-    assert.equal(oldPreferences.preloadPages, 'all');
-    assert.equal(oldPreferences.imageMemoryPolicy, 'page');
-    for (const preloadPages of ['2', '4', '6', 'all']) {
-        assert.equal(preferences.normalize({ preloadPages }).preloadPages, preloadPages);
-        const saved = loadReaderServices({ storedPreferences: { preloadPages } }).toolbox.readerPreferences.load();
-        assert.equal(saved.preloadPages, preloadPages, 'changing the default preserves existing saved page counts');
+test('retired image settings are ignored on load and omitted on the next save', () => {
+    const { reader, writes } = settingFixture({ viewMode: 'single', preloadPages: '2', imageMemoryPolicy: 'previous' });
+    assert.equal(reader.viewMode, 'single');
+    assert.equal(writes.length, 0);
+    reader.el.filterBtn.click();
+    const buttons = reader.el.settingsPanel.querySelectorAll('.comic-setting-btn');
+    assert.equal(buttons.length, 8);
+    for (const key of ['preloadPages', 'imageMemoryPolicy']) {
+        assert.equal(Object.hasOwn(reader, key), false);
+        assert.equal(Object.hasOwn(writes[0].value, key), false);
+        assert.ok(buttons.every(button => button.dataset.preferenceKey !== key));
     }
-    for (const imageMemoryPolicy of ['page', 'previous']) {
-        assert.equal(preferences.normalize({ imageMemoryPolicy }).imageMemoryPolicy, imageMemoryPolicy);
-    }
-    for (const invalid of [null, 4, '0', '8', 'unknown']) {
-        const result = preferences.normalize({ preloadPages: invalid, imageMemoryPolicy: invalid });
-        assert.equal(result.preloadPages, 'all');
-        assert.equal(result.imageMemoryPolicy, 'page');
-    }
-    await preferences.save({ ...oldPreferences, preloadPages: 'all', imageMemoryPolicy: 'previous' });
-    assert.equal(writes[0].value.preloadPages, 'all');
-    assert.equal(writes[0].value.imageMemoryPolicy, 'previous');
 });
 
-test('each setting card reaches every option, wraps, and saves exactly once per click', () => {
+test('each setting button reaches every option, wraps, and saves exactly once per click', () => {
     for (const [ref, key, values, labels] of settingCases) {
         const { reader, toolbox, writes } = settingFixture();
         const button = reader.el[ref];
@@ -163,11 +145,15 @@ test('each setting card reaches every option, wraps, and saves exactly once per 
             button.click();
             assert.equal(reader[key], expectedValue, `${key} reaches ${expectedValue}`);
             assert.equal(value.textContent, labels[expectedIndex]);
+            if (key === 'imageRenderMode' || key === 'animationMode') {
+                assert.equal(value.dataset.mark, undefined, 'the button displays a text-only value');
+            }
             assert.equal(label.textContent, originalLabel, 'cycling updates the value without replacing its fixed title');
             assert.equal(button.dataset.value, String(expectedValue));
             assert.equal(button.getAttribute('aria-label'), `${originalLabel}：${labels[expectedIndex]}`);
             if (typeof expectedValue === 'boolean') assert.equal(button.getAttribute('aria-pressed'), String(expectedValue));
             if (key === 'backgroundMode') {
+                assert.equal(button.style.backgroundColor, reader.el.reader.style.background);
                 assert.match(button.title, new RegExp(labels[expectedIndex]));
             }
             assert.equal(writes.length, index + 1, 'one click writes one preference object');
@@ -183,15 +169,14 @@ test('setting cards apply only their own effects and do not reload current image
     const { reader, effects } = settingFixture();
     const expectedEffects = {
         directionBtn: ['direction'], animationBtn: [], viewModeBtn: [['render', false]],
-        imageRenderBtn: ['images'], filterBtn: [], clarityBtn: [], preloadBtn: ['loading settings'],
-        imageMemoryBtn: ['loading settings'], backgroundBtn: [], tapPageBtn: []
+        imageRenderBtn: ['images'], filterBtn: [], clarityBtn: [], backgroundBtn: [], tapPageBtn: []
     };
     for (const [ref] of settingCases) {
         effects.length = 0;
         reader.el[ref].click();
         assert.deepEqual(effects, expectedEffects[ref], `${ref} affects only the required reader behavior`);
     }
-    assert.equal(reader.el.reader.style['--comic-image-filter'], reader.getReaderClarityFilterCss() + ' brightness(.94) contrast(.92) saturate(.92)');
+    assert.equal(reader.el.reader.style['--comic-image-filter'], reader.getReaderClarityFilterCss() + ' sepia(.18) saturate(.9) brightness(.96)');
     assert.equal(reader.el.reader.style.background, '#0a0a0a');
     reader.setPreference('filterMode', 'invalid');
     assert.equal(reader.filterMode, 'original');
@@ -218,27 +203,46 @@ test('unchanged preferences skip persistence, rendering and preview scheduling',
     assert.equal(writes.length, 1);
 });
 
-test('retired animation preferences fall back to smooth and save a supported mode', async () => {
-    const { toolbox, reader, writes } = settingFixture({ animationMode: 'paper' });
+test('retired animation and filter preferences fall back to supported modes', async () => {
+    const { toolbox, reader, writes } = settingFixture({ animationMode: 'paper', filterMode: 'soft' });
     assert.equal(reader.animationMode, 'smooth');
     assert.equal(reader.el.animationBtn.dataset.value, 'smooth');
     assert.equal(reader.el.animationBtn.querySelector('.comic-setting-value').textContent, '平滑');
-    assert.deepEqual(Array.from(toolbox.readerPreferences.ANIMATION_MODES), ['smooth', 'fade', 'parallel']);
+    assert.deepEqual(Array.from(toolbox.readerPreferences.definitions.animationMode.choices), ['smooth', 'fade', 'parallel']);
+    assert.equal(reader.filterMode, 'original');
+    assert.equal(reader.el.filterBtn.dataset.value, 'original');
+    assert.equal(reader.el.reader.style['--comic-image-filter'], 'none');
     await toolbox.readerPreferences.save(reader);
     assert.equal(writes.at(-1).value.animationMode, 'smooth');
+    assert.equal(writes.at(-1).value.filterMode, 'original');
+});
+
+test('saved paper filter falls back to original while other preferences survive', () => {
+    const { toolbox, reader, writes } = settingFixture({ filterMode: 'paper', backgroundMode: 'darkGray', clarityStrength: 40 });
+    assert.equal(reader.filterMode, 'original');
+    assert.equal(reader.el.filterBtn.dataset.value, 'original');
+    assert.equal(reader.el.filterBtn.querySelector('.comic-setting-value').textContent, '原图');
+    assert.equal(reader.backgroundMode, 'darkGray');
+    assert.equal(reader.clarityStrength, 40);
+    assert.equal(reader.el.reader.style['--comic-image-filter'], reader.getReaderClarityFilterCss());
+    assert.deepEqual(Array.from(toolbox.readerPreferences.definitions.filterMode.choices), ['original', 'warm', 'grayscale']);
+    assert.equal(reader.el.reader.querySelectorAll('feColorMatrix').length, 0);
+    assert.equal(reader.el.settingsPanel.querySelector('.comic-settings-hint'), null);
+    reader.el.filterBtn.click();
+    assert.equal(writes.at(-1).value.filterMode, 'warm');
 });
 
 test('reader UI restores saved settings without rewriting them and displays defaults for new readers', () => {
     const storedPreferences = {
         clarityStrength: 40,
         isRightToLeft: false, viewMode: 'single', animationMode: 'fade', imageRenderMode: 'smooth',
-        backgroundMode: 'darkGray', filterMode: 'warm', preloadPages: '6', imageMemoryPolicy: 'previous', tapPageNavigation: false
+        backgroundMode: 'darkGray', filterMode: 'warm', tapPageNavigation: false
     };
     const { reader, writes } = settingFixture(storedPreferences);
     const labels = {
         clarityBtn: '轻度',
         directionBtn: '从左往右', animationBtn: '淡入', viewModeBtn: '单图', imageRenderBtn: '流畅',
-        filterBtn: '暖色护眼', preloadBtn: '6页', imageMemoryBtn: '释放前页', backgroundBtn: '深灰', tapPageBtn: '关闭'
+        filterBtn: '暖色护眼', backgroundBtn: '深灰', tapPageBtn: '关闭'
     };
     for (const [ref, key] of settingCases) {
         const button = reader.el[ref];
@@ -250,14 +254,15 @@ test('reader UI restores saved settings without rewriting them and displays defa
         assert.equal(button.getAttribute('aria-label'), `${label}：${labels[ref]}`);
         if (typeof storedPreferences[key] === 'boolean') assert.equal(button.getAttribute('aria-pressed'), String(storedPreferences[key]));
     }
-    assert.match(reader.el.imageMemoryBtn.title, /返回时会重新加载/);
+    assert.equal(reader.el.backgroundBtn.style.backgroundColor, reader.getReaderBackgroundColor());
+    assert.equal(reader.el.directionBtn.querySelector('.comic-setting-value').dataset.mark, '→');
     assert.equal(writes.length, 0, 'restoring saved values does not rewrite preferences');
     assert.equal(reader.clarityStrength, 40, 'legacy mild preserves its original sharpening strength');
     assert.equal(reader.el.clarityBtn.dataset.value, '40');
     const defaults = settingFixture().reader;
     const expectedDefaults = {
         clarityStrength: 0,
-        imageRenderMode: 'sharp', filterMode: 'original', preloadPages: 'all', imageMemoryPolicy: 'page',
+        imageRenderMode: 'sharp', filterMode: 'original',
         backgroundMode: 'white', animationMode: 'smooth', viewMode: 'double', tapPageNavigation: true, isRightToLeft: true
     };
     for (const [ref, key, values, labels] of settingCases) {
@@ -273,10 +278,12 @@ test('clarity strength preserves view and combines with other filters', () => {
     assert.equal(reader.clarityStrength, 0);
     reader.scale = 2.3; reader.translateX = 71; reader.translateY = -36; reader.rotation = 90;
     reader.setPreference('filterMode', 'warm');
+    const colorFilter = reader.getReaderFilterCss();
+    assert.equal(reader.el.reader.style['--comic-image-filter'], colorFilter);
     reader.setPreference('clarityStrength', 40);
     assert.equal(reader.el.clarityConvolution.getAttribute('kernelMatrix'), '0 -0.12 0 -0.12 1.48 -0.12 0 -0.12 0');
     const enhancedFilter = reader.el.reader.style['--comic-image-filter'];
-    assert.match(enhancedFilter, /^url\(/);
+    assert.equal(enhancedFilter, `${reader.getReaderClarityFilterCss()} ${colorFilter}`);
     const savedCount = writes.length;
     reader.setPreference('clarityStrength', 0);
     assert.equal(reader.el.reader.style['--comic-image-filter'], reader.getReaderFilterCss());
@@ -304,17 +311,17 @@ test('clarity strength migrates legacy slider values to three levels and rejects
 test('screenshot toolbar separates cancel, copy, download, and full-image selection actions', () => {
     const { reader } = settingFixture();
     const actions = [];
-    reader.cancelScreenshotSelection = showMessage => actions.push(['cancel', showMessage]);
+    reader.cancelScreenshotSelection = () => actions.push(['cancel']);
     reader.saveSelectionScreenshot = action => actions.push(['output', action]);
     reader.selectFullScreenshot = () => actions.push(['select full']);
     const buttons = [reader.el.selectionCancelBtn, reader.el.selectionCopyBtn,
         reader.el.selectionDownloadBtn, reader.el.selectionFullBtn];
     assert.deepEqual(reader.el.selectionToolbar.children, buttons, 'toolbar follows the user-facing action order');
     buttons.forEach(button => button.click());
-    assert.deepEqual(actions, [['cancel', true], ['output', 'copy'], ['output', 'download'], ['select full']]);
+    assert.deepEqual(actions, [['cancel'], ['output', 'copy'], ['output', 'download'], ['select full']]);
 });
 
-test('touch state belongs to each reader and swipes preserve reading direction', () => {
+test('touch state belongs to each reader and swipes choose the opposite screen edge', () => {
     const { toolbox } = loadReaderServices();
     const first = toolbox.readerTouch.attach({});
     const second = toolbox.readerTouch.attach({});
@@ -326,17 +333,16 @@ test('touch state belongs to each reader and swipes preserve reading direction',
         touchStartedOnInteractive: false, isTwoFingerGesturing: false, singleTouchActive: true,
         touchStartX: 100, touchStartY: 100,
         touchEndX: 200, touchEndY: 105, touchStartTime: Date.now() - 500,
-        isRightToLeft: true, lastStep: 2,
-        turnPage(_event, step) { turns.push(step); }
+        turnFromSide(_event, side) { turns.push(side); }
     });
     first.handleTouchEnd({ touches: [], changedTouches: [] });
-    assert.deepEqual(turns, [2]);
+    assert.deepEqual(turns, [-1]);
     first.handleTouchEnd({ touches: [], changedTouches: [] });
-    assert.deepEqual(turns, [2], 'repeated end events cannot turn another page');
-    first.isRightToLeft = false;
+    assert.deepEqual(turns, [-1], 'repeated end events cannot turn another page');
+    first.touchEndX = 0;
     first.singleTouchActive = true;
     first.handleTouchEnd({ touches: [], changedTouches: [] });
-    assert.deepEqual(turns, [2, -2]);
+    assert.deepEqual(turns, [-1, 1]);
 });
 
 test('remaining pinch contacts cannot restart a gesture and screenshot release clears suppression', () => {
@@ -386,12 +392,12 @@ test('horizontal swipes on a setting value or panel space leave the page unchang
         const reader = toolbox.readerTouch.attach({
             el: { reader: overlay, controls: new TouchElement('div', overlay),
                 settingsControls: new TouchElement('div', overlay), settingsPanel: panel },
-            isTouchDevice: true, isRightToLeft: true, lastStep: 2,
+            isTouchDevice: true,
             scale: 1, translateX: 0, translateY: 0,
             showControls() {}, setTransformTransition() {}, applyTransform() {},
             getRenderScale: () => 1, getPanLimits: () => ({ maxX: 0, maxY: 0 }),
             clampPanValue: (value, limit) => Math.max(-limit, Math.min(limit, value)),
-            turnPage(_event, step) { turns.push(step); }
+            turnFromSide(_event, side) { turns.push(side); }
         });
         reader.handleSingleFingerTap(20, 100);
         assert.equal(timers.size, 1, 'a prior image tap can still have delayed navigation pending');
@@ -405,6 +411,6 @@ test('horizontal swipes on a setting value or panel space leave the page unchang
         assert.equal(timers.size, 0, 'finishing an interactive gesture cancels earlier delayed navigation');
         assert.equal(reader.pendingTapTimer, null);
         swipe(image);
-        assert.deepEqual(turns, [2], 'the same horizontal gesture on the image still turns a page');
+        assert.deepEqual(turns, [-1], 'the same horizontal gesture on the image still turns a page');
     }
 });

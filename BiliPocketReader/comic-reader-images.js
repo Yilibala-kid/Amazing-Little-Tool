@@ -6,7 +6,7 @@
 
     const Toolbox = window.BilibiliToolbox;
     const bilibiliDom = Toolbox.bilibiliDom;
-    const IMAGE_ATTRS = [
+    const IMAGE_ATTRS = Object.freeze([
         'data-origin-src',
         'data-original',
         'data-original-src',
@@ -15,7 +15,7 @@
         'data-image',
         'data-src',
         'src'
-    ];
+    ]);
     const IMAGE_FILE_PATTERN = /\.(?:jpe?g|png|webp|gif|avif)(?:$|[?#])/i;
 
     function normalizeImageUrl(rawSrc, options = {}) {
@@ -42,6 +42,15 @@
         return IMAGE_FILE_PATTERN.test(src);
     }
 
+    function isNoiseImageUrl(src) {
+        // Inline credit avatars may have no avatar wrapper. Match the resource
+        // path so original URLs and resized/AVIF variants are excluded alike.
+        return /^https?:\/\/[^/]+\/bfs\/face\//i.test(src)
+            || src.includes('emote')
+            || src.includes('emoji')
+            || src.includes('garb');
+    }
+
     function getImageSource(img, options = {}) {
         for (const attr of IMAGE_ATTRS) {
             const value = img.getAttribute(attr);
@@ -54,20 +63,7 @@
     function isNoiseImage(img, src) {
         return img.closest('.reply-item, .user-face, .avatar, .sub-reply-container, .v-popover')
             || img.classList.contains('emoji')
-            || src.includes('emote')
-            || src.includes('emoji')
-            || src.includes('garb');
-    }
-
-    function pushBestImage(images, fileSet, img, options = {}) {
-        const src = getImageSource(img, options);
-        if (!src || isNoiseImage(img, src)) return;
-
-        const fileName = getImageIdentity(src);
-        if (!fileName || fileSet.has(fileName)) return;
-
-        fileSet.add(fileName);
-        images.push(src);
+            || isNoiseImageUrl(src);
     }
 
     function collectDynamicImagesFromState(options = {}) {
@@ -79,56 +75,40 @@
             if (!Array.isArray(pics)) return [];
             return pics
                 .map(pic => normalizeImageUrl(pic?.url || '', options))
-                .filter(isLikelyImageUrl);
+                .filter(src => isLikelyImageUrl(src) && !isNoiseImageUrl(src));
         });
     }
 
-    function collectDynamicImagesFromDom(options = {}) {
-        const fileSet = new Set();
-        const images = [];
-        const primaryImages = bilibiliDom.getPrimaryImages();
-        primaryImages.forEach(img => pushBestImage(images, fileSet, img, options));
-
-        // Thumbnail strips are a last resort. They are useful on some album
-        // pages, but preferring them can make the reader display low-res images.
-        if (images.length === 0) {
-            bilibiliDom.getFallbackImages().forEach(img => pushBestImage(images, fileSet, img, options));
-        }
-
-        return images;
-    }
-
-    function sortImagesByDomPosition(images) {
-        return [...images].sort((a, b) => {
-            const getTop = (url) => {
-                const fn = getImageIdentity(url);
-                const el = document.querySelector(`img[src*="${fn}"], img[data-src*="${fn}"]`);
-                return el ? el.getBoundingClientRect().top + window.scrollY : 0;
-            };
-            return getTop(a) - getTop(b);
+    function collectDomImages(elements, options) {
+        return elements.flatMap(element => {
+            const src = getImageSource(element, options);
+            return src && !isNoiseImage(element, src) ? [{ src, element }] : [];
         });
     }
 
     function collectImages(options = {}) {
         const stateImages = collectDynamicImagesFromState(options);
-        const mergedImages = stateImages.length ? stateImages : sortImagesByDomPosition(collectDynamicImagesFromDom(options));
+        let images = stateImages.length ? stateImages.map(src => ({ src }))
+            : collectDomImages(bilibiliDom.getPrimaryImages(), options);
+        // Only use the thumbnail strip when no full-page sources are available.
+        if (!images.length) images = collectDomImages(bilibiliDom.getFallbackImages(), options);
         const seen = new Set();
-        return mergedImages.filter(src => {
+        const unique = images.filter(({ src }) => {
             const fileName = getImageIdentity(src);
             if (!fileName || seen.has(fileName)) return false;
             seen.add(fileName);
             return true;
         });
+        if (stateImages.length) return unique.map(({ src }) => src);
+        return unique.map(({ src, element }) => ({ src, top: element.getBoundingClientRect().top }))
+            .sort((a, b) => a.top - b.top).map(({ src }) => src);
     }
 
     Toolbox.comicImages = {
         normalizeImageUrl,
-        getImageIdentity,
-        isLikelyImageUrl,
+        IMAGE_ATTRS,
         getImageSource,
         collectDynamicImagesFromState,
-        collectDynamicImagesFromDom,
-        sortImagesByDomPosition,
         collectImages
     };
 })();

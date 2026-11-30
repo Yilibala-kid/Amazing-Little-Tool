@@ -5,11 +5,13 @@
     if (!window.Shared) throw new Error('BilibiliToolbox: shared.js not loaded');
 
     const Toolbox = window.BilibiliToolbox;
+    const Shared = window.Shared;
+    const settingKeys = Object.values(Shared.TOOLBOX_SETTINGS);
 
-    let dataCache = window.Shared.createDefaultData();
+    let cache = snapshot(Shared.createDefaultData());
+    let lastPublished = cache;
     let initialized = false;
-    let changeListeners = new Set();
-    let storageListener = null;
+    const changeListeners = new Set();
     let mutationQueue = Promise.resolve();
 
     function enqueueMutation(operation) {
@@ -18,39 +20,45 @@
         return result;
     }
 
-    function dataSignature(data) {
-        return JSON.stringify(window.Shared.normalizeToolboxData(data));
+    function snapshot(value) {
+        const data = Shared.normalizeToolboxData(value);
+        return {
+            data,
+            favorites: JSON.stringify(data.favorites),
+            settings: { ...data.settings, readerPreferences: JSON.stringify(data.settings.readerPreferences) }
+        };
     }
 
     async function read() {
-        const result = await chrome.storage.local.get([window.Shared.SHARED_STORAGE_KEY]);
-        dataCache = window.Shared.normalizeToolboxData(result[window.Shared.SHARED_STORAGE_KEY]);
-        return dataCache;
+        const before = lastPublished;
+        const result = await chrome.storage.local.get([Shared.SHARED_STORAGE_KEY]);
+        if (lastPublished === before) cache = snapshot(result[Shared.SHARED_STORAGE_KEY]);
+        return cache.data;
     }
 
     async function persist(data) {
-        const next = window.Shared.normalizeToolboxData(data);
-        if (dataSignature(next) === dataSignature(dataCache)) return dataCache;
-        await chrome.storage.local.set({ [window.Shared.SHARED_STORAGE_KEY]: next });
+        const next = snapshot(data);
+        if (next.favorites === cache.favorites &&
+            settingKeys.every(key => next.settings[key] === cache.settings[key])) return cache.data;
+        const before = lastPublished;
+        await chrome.storage.local.set({ [Shared.SHARED_STORAGE_KEY]: next.data });
         // onChanged may already have delivered this value while set was pending.
-        publish(next);
-        return dataCache;
+        if (lastPublished === before) publish(next);
+        return cache.data;
     }
 
     function write(data) {
-        const next = window.Shared.normalizeToolboxData(data);
-        return enqueueMutation(async () => { await read(); return persist(next); });
+        return update(() => data);
     }
 
-    function publish(data) {
-        if (dataSignature(data) === dataSignature(dataCache)) return;
-        dataCache = data;
-        notify(dataCache);
-    }
-
-    function notify(data) {
-        const normalized = window.Shared.normalizeToolboxData(data);
-        changeListeners.forEach(listener => listener(normalized));
+    function publish(next) {
+        const favoritesChanged = lastPublished.favorites !== next.favorites;
+        const changedSettings = new Set(settingKeys.filter(key => lastPublished.settings[key] !== next.settings[key]));
+        cache = next;
+        if (favoritesChanged || changedSettings.size) {
+            lastPublished = next;
+            changeListeners.forEach(listener => listener(next.data, { favoritesChanged, changedSettings }));
+        }
     }
 
     function update(mutator) {
@@ -69,8 +77,8 @@
     }
 
     function getSetting(key, fallback = false) {
-        return Object.prototype.hasOwnProperty.call(dataCache.settings, key)
-            ? dataCache.settings[key]
+        return Object.prototype.hasOwnProperty.call(cache.data.settings, key)
+            ? cache.data.settings[key]
             : fallback;
     }
 
@@ -80,26 +88,25 @@
     }
 
     function handleExtensionStorageChange(changes, areaName) {
-        if (areaName !== 'local' || !changes[window.Shared.SHARED_STORAGE_KEY]) return;
-        const nextData = window.Shared.normalizeToolboxData(changes[window.Shared.SHARED_STORAGE_KEY].newValue);
-        publish(nextData);
+        const change = changes[Shared.SHARED_STORAGE_KEY];
+        if (areaName === 'local' && change) publish(snapshot(change.newValue));
     }
 
     async function init() {
         if (!initialized) {
-            storageListener = handleExtensionStorageChange;
-            chrome.storage.onChanged.addListener(storageListener);
+            chrome.storage.onChanged.addListener(handleExtensionStorageChange);
             initialized = true;
         }
 
-        return read();
+        const data = await read();
+        lastPublished = cache;
+        return data;
     }
 
     function destroy() {
-        if (storageListener) chrome.storage.onChanged.removeListener(storageListener);
-        storageListener = null;
+        if (initialized) chrome.storage.onChanged.removeListener(handleExtensionStorageChange);
         initialized = false;
-        changeListeners = new Set();
+        changeListeners.clear();
     }
 
     function parseFavoriteBlockContent(content) {
@@ -215,7 +222,7 @@
         return typeof value === 'string' ? value.replace(/\s+/g, '').trim() : '';
     }
 
-    function createExportText(data = dataCache) {
+    function createExportText(data = cache.data) {
         return window.Shared.normalizeToolboxData(data).favorites
             .map(item => {
                 const key = window.Shared.getFavoriteKey(item);

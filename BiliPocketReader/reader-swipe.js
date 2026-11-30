@@ -78,11 +78,8 @@
             for (const slot of this.slots.values()) {
                 slot.stage?.querySelectorAll('img').forEach(img => img.remove());
                 slot.stage?.remove();
-                slot.release();
             }
             this.slots.clear();
-            this.warmProtection?.();
-            this.warmProtection = null;
         }
 
         schedule(delay = 120) {
@@ -91,9 +88,6 @@
             if (this.preparing || [-1, 1].every(direction =>
                 !r.canTurnPage(direction) || this.slots.has(direction))) return;
             clearTimeout(this.prepareTimer);
-            // Protect predecessors before the existing memory-policy microtask.
-            this.warmProtection ||= r.imageLoader.protectImages(
-                r.imgList.slice(Math.max(0, r.currentIndex - 2), r.currentIndex + r.activePageCount + 2));
             const epoch = this.epoch;
             this.prepareTimer = setTimeout(() => {
                 this.prepareTimer = null;
@@ -106,9 +100,6 @@
                 }).finally(() => {
                     if (epoch !== this.epoch) return;
                     this.preparing = false;
-                    this.warmProtection?.();
-                    this.warmProtection = null;
-                    r.pruneImageCache();
                 });
             }, delay);
         }
@@ -119,13 +110,11 @@
             const cached = this.slots.get(direction);
             if (cached) return cached.promise;
             const epoch = this.epoch;
-            const index = r.currentIndex;
-            const start = direction < 0 ? Math.max(0, index - 2) : index + r.activePageCount;
-            const slot = this.createSlot(direction, r.imgList.slice(start, direction < 0 ? index : start + 2));
+            const slot = this.createSlot(direction);
             const { hint } = slot;
             slot.promise = (async () => {
                 const target = direction < 0 ? await r.getPreviousPageGroupIndex()
-                    : r.getNextPageGroupIndex(r.activePageCount);
+                    : r.getNextPageGroupIndex();
                 if (epoch !== this.epoch) return null;
                 const result = await Toolbox.readerPageGroups.loadVisibleImages({
                     currentIndex: target, imgList: r.imgList, viewMode: r.viewMode,
@@ -141,10 +130,8 @@
             return slot.promise;
         }
 
-        createSlot(direction, sources) {
-            const r = this.reader;
-            const slot = { stage: null, hint: null, result: null,
-                release: r.imageLoader.protectImages(sources) };
+        createSlot(direction) {
+            const slot = { stage: null, hint: null, result: null };
             this.slots.set(direction, slot);
             if (!this.hasVisuals) return slot;
             const stage = document.createElement('div');
@@ -187,9 +174,8 @@
             const content = document.createElement('div');
             content.className = 'comic-swipe-images';
             content.style.flexDirection = r.isRightToLeft ? 'row-reverse' : 'row';
-            const { sizes } = r.getImageDisplayLayout(result.images, result.images.length === 1);
-            result.images.forEach((img, i) => r.setupImg(img, result.images.length === 1,
-                sizes[i]));
+            const { sizes } = r.getImageDisplayLayout(result.images);
+            result.images.forEach((img, i) => r.setupImg(img, sizes[i]));
             content.append(...result.images);
             slot.stage.replaceChildren(content);
             slot.result = { ...result, index: target };
@@ -202,7 +188,7 @@
             this.programmatic = true;
             this.width = r.viewportRect?.width || r.el.reader.clientWidth;
             const direction = Math.sign(step || index - r.displayedIndex) || 1;
-            const slot = this.createSlot(direction, result.images.map(img => img.src));
+            const slot = this.createSlot(direction);
             slot.promise = this.fillSlot(slot, result, index, epoch);
             await slot.promise;
             if (epoch !== this.epoch || token !== r.pageFlipToken || !r.isOpen) return;
@@ -230,7 +216,7 @@
             // Detach the preview before committing; commitImages schedules its
             // replacement once, with the new cache protections in place.
             this.reset();
-            r.commitImages(result.images, 'immediate', 0, result.preloadStart);
+            r.commitImages(result.images, 'immediate');
         }
 
         direction(offset) {
@@ -479,7 +465,7 @@
             this.stopMotion();
             this.write(0);
             this.setStageStyle('willChange', '');
-            this.reader.preloadImages(this.reader.currentIndex + this.reader.activePageCount);
+            this.reader.preloadImages();
         }
     }
 

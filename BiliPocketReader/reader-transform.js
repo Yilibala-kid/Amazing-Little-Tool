@@ -11,6 +11,14 @@
     const MAX_RENDER_SCALE = 2;
     const PAN_EDGE_ALLOWANCE = 72;
 
+    function fitToViewport(sizes, viewport, gap) {
+        if (!viewport?.width || !viewport.height || !sizes.length) return 1;
+        const width = sizes.reduce((sum, size) => sum + size.width, 0);
+        const height = Math.max(...sizes.map(size => size.height));
+        const ratio = Math.min(Math.max(1, viewport.width - gap) / width, viewport.height / height);
+        return width && height && Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+    }
+
     const methods = {
         setTransformTransition(value) {
             if (!this.el.imgContainer) return;
@@ -44,91 +52,33 @@
             };
         },
 
-        getSharpDisplaySizes(images, isFull) {
-            const { sizes, fitRatio } = this.getImageDisplayLayout(images, isFull);
-            this.sharpDisplayFitRatio = fitRatio;
-            return sizes;
-        },
-
-        getImageDisplayLayout(images, isFull) {
+        getImageDisplayLayout(images, viewport = this.el.reader?.getBoundingClientRect()) {
             const naturalSizes = images.map(img => this.getEffectiveImageSize(img));
-            const displaySizes = isFull ? naturalSizes : this.alignSharpDisplayHeights(naturalSizes);
-            const fitRatio = this.getSharpDisplayFitRatio(displaySizes);
+            const height = Math.max(0, ...naturalSizes.map(size => size.height));
+            const spread = naturalSizes.map(size => {
+                if (!size.width || !size.height || size.height >= height) return size;
+                return { width: size.width * (height / size.height), height };
+            });
+            const gap = images.length > 1 ? this.getImageGap() * (images.length - 1) : 0;
+            const fitRatio = fitToViewport(spread, viewport, gap);
 
             // Keep layout/paint bounds near the viewport even for huge originals.
             // CSS sizing preserves the source pixels for zoom and screenshot export.
-            const sizes = displaySizes.map(size => ({
-                width: size.width * fitRatio,
-                height: size.height * fitRatio
+            const sizes = spread.map(size => ({
+                width: Math.max(1, size.width * fitRatio),
+                height: Math.max(1, size.height * fitRatio)
             }));
-            return { sizes, fitRatio };
+            return { sizes, fitRatio, gap };
         },
 
-        alignSharpDisplayHeights(sizes) {
-            const targetHeight = Math.max(...sizes.map(size => size.height || 0));
-            if (!targetHeight) return sizes;
-
-            return sizes.map(size => {
-                if (!size.width || !size.height || size.height >= targetHeight) return size;
-                const ratio = targetHeight / size.height;
-                return {
-                    width: size.width * ratio,
-                    height: targetHeight
-                };
-            });
-        },
-
-        getSharpDisplayFitRatio(sizes) {
-            const readerRect = this.el.reader?.getBoundingClientRect();
-            if (!readerRect || !sizes.length) return 1;
-
-            const gap = this.getImageGap() * Math.max(0, sizes.length - 1);
-            const width = sizes.reduce((sum, size) => sum + size.width, 0);
-            const height = Math.max(...sizes.map(size => size.height || 0));
-            if (!width || !height || !readerRect.width || !readerRect.height) return 1;
-
-            const ratio = Math.min(Math.max(1, readerRect.width - gap) / width, readerRect.height / height);
-            return Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
-        },
-
-        getDisplayedImageSize(img) {
-            const displayWidth = Number.parseFloat(img.dataset.displayWidth || '');
-            const displayHeight = Number.parseFloat(img.dataset.displayHeight || '');
-            if (Number.isFinite(displayWidth) && displayWidth > 0
-                && Number.isFinite(displayHeight) && displayHeight > 0) {
-                return { width: displayWidth, height: displayHeight };
-            }
-            return this.getEffectiveImageSize(img);
-        },
-
-        updateFitScale(images = Array.from(this.el.imgContainer?.querySelectorAll('img') || [])) {
-            const readerRect = this.el.reader?.getBoundingClientRect();
-            this.viewportRect = readerRect;
+        layoutCurrentImages(images = Array.from(this.el.imgContainer?.querySelectorAll('img') || [])) {
+            const viewport = this.el.reader?.getBoundingClientRect();
+            const { sizes, fitRatio, gap } = this.getImageDisplayLayout(images, viewport);
+            this.viewportRect = viewport;
             this.panGeometry = null;
-            if (!readerRect || !images.length) {
-                this.fitScale = 1;
-                this.contentNaturalWidth = 0;
-                this.contentNaturalHeight = 0;
-                return;
-            }
-
-            const sizes = images.map(img => this.getDisplayedImageSize(img));
-            const gap = this.getImageGap() * Math.max(0, images.length - 1);
-            const width = sizes.reduce((sum, size) => sum + size.width, 0) + gap;
-            const height = Math.max(...sizes.map(size => size.height));
-
-            this.contentNaturalWidth = width;
-            this.contentNaturalHeight = height;
-            if (!width || !height || !readerRect.width || !readerRect.height) {
-                this.fitScale = 1;
-                return;
-            }
-
-            const naturalSizes = images.map(img => this.getEffectiveImageSize(img));
-            this.sharpDisplayFitRatio = this.getSharpDisplayFitRatio(
-                images.length === 1 ? naturalSizes : this.alignSharpDisplayHeights(naturalSizes)
-            );
-            this.fitScale = this.getSharpDisplayFitRatio(sizes);
+            this.sharpDisplayFitRatio = fitRatio;
+            this.fitScale = fitToViewport(sizes, viewport, gap);
+            images.forEach((img, index) => this.setupImg(img, sizes[index]));
         },
 
         getRenderScale(scale = this.scale) {
@@ -147,22 +97,6 @@
         getDoubleClickScale() {
             const baseFitRatio = this.getBaseFitRatio();
             return Math.min(this.getMaxScale(), Math.max(DOUBLE_CLICK_SCALE, 1 / baseFitRatio));
-        },
-
-        setupImagesForRenderMode(images) {
-            const isFull = images.length === 1;
-            const displaySizes = this.getSharpDisplaySizes(images, isFull);
-            images.forEach((img, index) => this.setupImg(img, isFull, displaySizes[index]));
-        },
-
-        applyImageRenderMode() {
-            const images = Array.from(this.el.imgContainer?.querySelectorAll('img') || []);
-            this.setupImagesForRenderMode(images);
-            this.scale = 1;
-            this.translateX = 0;
-            this.translateY = 0;
-            this.updateFitScale(images);
-            this.applyTransform();
         },
 
         getPanLimits() {
@@ -233,17 +167,19 @@
 
         resetScaleAndPan() {
             this.scale = 1;
-            this.translateX = 0;
-            this.translateY = 0;
+            this.translateX = this.translateY = 0;
             this.applyTransform();
+        },
+
+        toggleZoomAt(clientX, clientY) {
+            this.animateTransform(220);
+            if (Math.abs(this.scale - 1) < 0.05) this.zoomAt(clientX, clientY, this.getDoubleClickScale());
+            else this.resetScaleAndPan();
         },
 
         resetTransform() {
             this.clearPendingTap();
             this.animateTransform(220);
-            this.scale = 1;
-            this.translateX = 0;
-            this.translateY = 0;
             this.rotation = 0;
             this.lastTapTime = 0;
             this.twoFingerTapCandidate = false;
@@ -251,7 +187,8 @@
             this.lastTwoFingerTapCenterX = 0;
             this.lastTwoFingerTapCenterY = 0;
             this.syncRotateButton();
-            this.applyImageRenderMode();
+            this.layoutCurrentImages();
+            this.resetScaleAndPan();
         },
 
         getTransformStyle(screenTranslateX = 0, screenTranslateY = 0) {
@@ -259,13 +196,9 @@
             return `scale(${renderScale}) translate(${this.translateX + screenTranslateX / renderScale}px,${this.translateY + screenTranslateY / renderScale}px)`;
         },
 
-        writeTransform() {
-            if (this.el.imgContainer) this.el.imgContainer.style.transform = this.getTransformStyle();
-        },
-
         applyTransform() {
             this.clampTransform();
-            this.writeTransform();
+            if (this.el.imgContainer) this.el.imgContainer.style.transform = this.getTransformStyle();
         },
 
         handleMouseMove(e) {

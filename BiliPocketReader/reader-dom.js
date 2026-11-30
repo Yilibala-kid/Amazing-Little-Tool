@@ -5,21 +5,23 @@
     if (!window.BilibiliToolbox) throw new Error('BilibiliToolbox: shared.js not loaded');
 
     const Toolbox = window.BilibiliToolbox;
-    let clarityFilterSequence = 0;
+    const definitions = Toolbox.readerPreferences.definitions;
+    let filterSequence = 0;
 
-    function createClarityFilter(reader) {
-        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        svg.setAttribute('width', '0');
-        svg.setAttribute('height', '0');
-        svg.setAttribute('aria-hidden', 'true');
-        svg.style.position = 'absolute';
+    function createImageFilter(svg, id) {
         const filter = document.createElementNS(svg.namespaceURI, 'filter');
-        filter.id = `bpr-clarity-${++clarityFilterSequence}`;
+        filter.id = id;
         filter.setAttribute('x', '0%');
         filter.setAttribute('y', '0%');
         filter.setAttribute('width', '100%');
         filter.setAttribute('height', '100%');
         filter.setAttribute('color-interpolation-filters', 'sRGB');
+        svg.appendChild(filter);
+        return filter;
+    }
+
+    function createClarityFilter(reader, svg, id) {
+        const filter = createImageFilter(svg, id);
         const convolution = document.createElementNS(svg.namespaceURI, 'feConvolveMatrix');
         // The strength control updates this unit-sum four-neighbour kernel.
         convolution.setAttribute('order', '3');
@@ -28,9 +30,18 @@
         convolution.setAttribute('edgeMode', 'duplicate');
         convolution.setAttribute('preserveAlpha', 'true');
         filter.appendChild(convolution);
-        svg.appendChild(filter);
         reader.el.clarityFilter = filter;
         reader.el.clarityConvolution = convolution;
+    }
+
+    function createImageFilters(reader) {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('width', '0');
+        svg.setAttribute('height', '0');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.style.position = 'absolute';
+        const sequence = ++filterSequence;
+        createClarityFilter(reader, svg, `bpr-clarity-${sequence}`);
         reader.el.reader.appendChild(svg);
     }
 
@@ -52,27 +63,14 @@
         label.textContent = title;
         const value = document.createElement('span');
         value.className = 'comic-setting-value';
-        if (preferenceKey === 'isRightToLeft') {
-            const content = document.createElement('span');
-            content.className = 'comic-setting-content';
-            const preview = document.createElement('span');
-            preview.className = 'comic-setting-preview';
-            preview.setAttribute('aria-hidden', 'true');
-            const arrow = document.createElement('span');
-            arrow.className = 'comic-setting-arrow';
-            preview.appendChild(arrow);
-            content.append(value, preview);
-            button.append(label, content);
-        } else {
-            button.append(label, value);
-        }
+        button.append(label, value);
         return button;
     }
 
     function createReaderUi(reader) {
         reader.el.reader = document.createElement('div');
         reader.el.reader.id = 'comic-reader-overlay';
-        createClarityFilter(reader);
+        createImageFilters(reader);
 
         reader.el.imgContainer = document.createElement('div');
         reader.el.imgContainer.className = 'comic-img-container';
@@ -92,7 +90,7 @@
         const row = document.createElement('div');
         row.className = 'comic-reader-row';
         const secondRow = document.createElement('div');
-        secondRow.className = 'comic-reader-row comic-reader-row-wrap';
+        secondRow.className = 'comic-reader-row';
 
         [
             ['rightBtn', '\u2192', '\u5411\u53f3\u7ffb\u9875', 'comic-btn'],
@@ -109,40 +107,31 @@
         ].forEach(([key, text, title, style]) => {
             reader.el[key] = createButton(text, title, style);
         });
+        const settingsHeader = document.createElement('div');
+        settingsHeader.className = 'comic-settings-header';
         const settingsTitle = document.createElement('h2');
         settingsTitle.className = 'comic-settings-heading';
         settingsTitle.textContent = '阅读设置';
-        const settingsHint = document.createElement('p');
-        settingsHint.className = 'comic-settings-hint';
-        settingsHint.textContent = '点击切换 · 自动保存';
+        settingsHeader.append(settingsTitle);
         const settingsGrid = document.createElement('div');
         settingsGrid.className = 'comic-settings-grid';
-        [
-            ['imageRenderBtn', '显示质量', 'imageRenderMode'],
-            ['filterBtn', '图像滤镜', 'filterMode'],
-            ['preloadBtn', '漫画预加载', 'preloadPages'],
-            ['imageMemoryBtn', '图片内存', 'imageMemoryPolicy'],
-            ['clarityBtn', '清晰度增强', 'clarityStrength'],
-            ['backgroundBtn', '背景颜色', 'backgroundMode'],
-            ['animationBtn', '翻页动画', 'animationMode'],
-            ['viewModeBtn', '显示张数', 'viewMode'],
-            ['tapPageBtn', '点击翻页', 'tapPageNavigation'],
-            ['directionBtn', '阅读方向', 'isRightToLeft']
-        ].forEach(([key, title, preferenceKey]) => {
-            reader.el[key] = createSettingsButton(title, preferenceKey);
-            if (key === 'animationBtn') {
+        for (const [preferenceKey, { button, title }] of Object.entries(definitions)) {
+            if (preferenceKey === 'transitionEnabled') continue;
+            const control = createSettingsButton(title, preferenceKey);
+            reader.el[button] = control;
+            if (preferenceKey === 'animationMode') {
                 const card = document.createElement('div');
                 card.className = 'comic-animation-card';
                 const toggle = createButton('', '', 'comic-transition-toggle');
                 toggle.type = 'button';
                 toggle.setAttribute('role', 'switch');
-                toggle.setAttribute('aria-label', '过渡动画');
-                reader.el.transitionBtn = toggle;
-                card.append(reader.el[key], toggle);
+                toggle.setAttribute('aria-label', definitions.transitionEnabled.title);
+                reader.el[definitions.transitionEnabled.button] = toggle;
+                card.append(control, toggle);
                 settingsGrid.appendChild(card);
-            } else settingsGrid.appendChild(reader.el[key]);
-        });
-        reader.el.settingsPanel.append(settingsTitle, settingsHint, settingsGrid);
+            } else settingsGrid.appendChild(control);
+        }
+        reader.el.settingsPanel.append(settingsHeader, settingsGrid);
 
         reader.el.pageInfo = document.createElement('span');
         reader.el.pageInfo.className = 'comic-page-info';
@@ -204,8 +193,9 @@
             h.className = 'comic-sel-handle';
             h.dataset.dir = dir;
             h.style.cursor = cursor;
+            h.style.left = dir.includes('w') ? '0%' : dir.includes('e') ? '100%' : '50%';
+            h.style.top = dir.includes('n') ? '0%' : dir.includes('s') ? '100%' : '50%';
             reader.el.selectionBox.appendChild(h);
-            reader.selectionHandles[dir] = h;
         }
 
         reader.el.selectionToolbar.append(reader.el.selectionCancelBtn, reader.el.selectionCopyBtn, reader.el.selectionDownloadBtn, reader.el.selectionFullBtn);
@@ -220,21 +210,11 @@
         reader.el.reader.append(reader.el.imgContainer, reader.el.controls, reader.el.settingsControls, reader.el.settingsPanel, reader.el.toast, reader.el.selectionOverlay);
 
         document.body.appendChild(reader.el.reader);
-        reader.updateDirection();
-        reader.syncDirectionButton();
-        reader.syncAnimationButton();
-        reader.syncViewModeButton();
-        reader.syncImageRenderButton();
-        reader.syncFilterControl();
-        reader.syncClarityControl();
-        reader.syncPreloadControl();
-        reader.syncImageMemoryControl();
-        reader.syncBackgroundButton();
-        reader.syncTapPageButton();
+        for (const name of new Set(Object.values(definitions).flatMap(definition => definition.sync))) {
+            reader[name]();
+        }
         reader.syncRotateButton();
         reader.syncFullscreenButton();
-        reader.applyReaderBackground();
-        reader.applyReaderFilter();
         reader.applyResponsiveLayout();
     }
 

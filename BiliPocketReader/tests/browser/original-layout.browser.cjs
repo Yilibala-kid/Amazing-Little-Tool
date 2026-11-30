@@ -33,7 +33,6 @@ const artifacts = createArtifacts('original-layout');
         await loadReader(page);
         await page.evaluate(async () => {
             window.reader = new BilibiliToolbox.reader.BiliComicReader();
-            reader.preloadPages = '2'; reader.imageMemoryPolicy = 'previous';
             reader.start(); await reader.render(false);
         });
         const checkLayout = async () => {

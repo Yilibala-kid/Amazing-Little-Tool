@@ -7,6 +7,10 @@ const vm = require('node:vm');
 function fixture() {
     let saved = {}, writes = 0, fail = false;
     const listeners = new Set();
+    const emit = items => {
+        const changes = Object.fromEntries(Object.entries(items).map(([key, newValue]) => [key, { newValue }]));
+        for (const listener of listeners) listener(changes, 'local');
+    };
     const context = vm.createContext({ console, chrome: { storage: {
         local: {
             async get() { return structuredClone(saved); },
@@ -15,8 +19,7 @@ function fixture() {
                 await new Promise(resolve => setImmediate(resolve));
                 if (fail) { fail = false; throw new Error('write failed'); }
                 saved = structuredClone(value);
-                for (const listener of listeners) listener(Object.fromEntries(
-                    Object.entries(value).map(([key, newValue]) => [key, { newValue }])), 'local');
+                emit(value);
             }
         },
         onChanged: { addListener: fn => listeners.add(fn), removeListener: fn => listeners.delete(fn) }
@@ -25,7 +28,14 @@ function fixture() {
     for (const file of ['shared.js', 'storage-service.js']) {
         vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), context);
     }
-    return { ...context.BilibiliToolbox, writes: () => writes, fail: () => { fail = true; } };
+    return {
+        ...context.BilibiliToolbox, writes: () => writes, fail: () => { fail = true; },
+        changeFromAnotherPage(data) {
+            const items = { [context.Shared.SHARED_STORAGE_KEY]: data };
+            saved = structuredClone(items);
+            return () => emit(items);
+        }
+    };
 }
 const favorite = uid => ({ type: 'user', uid, uname: uid, face: 'https://example.com/a.jpg' });
 
@@ -72,4 +82,16 @@ test('a failed save does not publish speculative state or block the next queued 
     assert.equal(storage.getSetting('hideForwardDynamics'), false);
     assert.equal(storage.getSetting('favoriteColumns'), 5);
     assert.equal(changes.length, 1);
+});
+
+test('a storage read before an external notification still reports the affected parts once', async () => {
+    const { storage, changeFromAnotherPage } = fixture();
+    await storage.init();
+    const changes = [];
+    storage.onChanged((_data, change) => changes.push([change.favoritesChanged, ...change.changedSettings]));
+    const notify = changeFromAnotherPage({ favorites: [favorite('1')], settings: { favoriteColumns: 4 } });
+    assert.equal((await storage.read()).settings.favoriteColumns, 4);
+    notify();
+    notify();
+    assert.deepEqual(changes, [[true, 'favoriteColumns']]);
 });

@@ -6,67 +6,52 @@
 
     const Toolbox = window.BilibiliToolbox;
     const URL_CHANGE_EVENT = 'bilibili-toolbox:urlchange';
-    let initialized = false;
-    let originalHistoryMethods = null;
-    let patchedHistoryMethods = null;
+    let events = null;
     let lastUrl = null;
 
     function notifyUrlChange() {
         const url = window.location.href;
-        if (!initialized || url === lastUrl) return;
+        if (!events || url === lastUrl) return;
         lastUrl = url;
         window.dispatchEvent(new Event(URL_CHANGE_EVENT));
     }
 
     function initUrlBridge() {
-        if (initialized) return;
-        window.__bilibiliToolboxUrlChangePatched = true;
-        initialized = true;
+        if (events) return;
+        events = Toolbox.createEventBag();
         lastUrl = window.location.href;
-        originalHistoryMethods = {};
-        patchedHistoryMethods = {};
 
-        ['pushState', 'replaceState'].forEach((methodName) => {
+        for (const methodName of ['pushState', 'replaceState']) {
             const original = history[methodName];
-            if (typeof original !== 'function') return;
+            if (typeof original !== 'function') continue;
 
-            originalHistoryMethods[methodName] = original;
-            patchedHistoryMethods[methodName] = function(...args) {
+            const patched = function(...args) {
                 const result = original.apply(this, args);
                 notifyUrlChange();
                 return result;
             };
-            history[methodName] = patchedHistoryMethods[methodName];
-        });
+            history[methodName] = patched;
+            events.add(() => {
+                if (history[methodName] === patched) history[methodName] = original;
+            });
+        }
 
-        window.addEventListener('popstate', notifyUrlChange);
-        window.addEventListener('hashchange', notifyUrlChange);
+        events.on(window, 'popstate', notifyUrlChange);
+        events.on(window, 'hashchange', notifyUrlChange);
         // Native navigation events cross extension isolated worlds; patching
         // this world's history alone cannot observe the site's own SPA calls.
-        window.navigation?.addEventListener('currententrychange', notifyUrlChange);
+        if (window.navigation) events.on(window.navigation, 'currententrychange', notifyUrlChange);
     }
 
     function destroyUrlBridge() {
-        if (!initialized) return;
-        window.removeEventListener('popstate', notifyUrlChange);
-        window.removeEventListener('hashchange', notifyUrlChange);
-        window.navigation?.removeEventListener('currententrychange', notifyUrlChange);
-        Object.entries(originalHistoryMethods || {}).forEach(([methodName, original]) => {
-            if (history[methodName] === patchedHistoryMethods?.[methodName]) {
-                history[methodName] = original;
-            }
-        });
-        initialized = false;
+        events?.cleanup();
+        events = null;
         lastUrl = null;
-        originalHistoryMethods = null;
-        patchedHistoryMethods = null;
-        window.__bilibiliToolboxUrlChangePatched = false;
     }
 
     Toolbox.url = {
         URL_CHANGE_EVENT,
         init: initUrlBridge,
-        destroy: destroyUrlBridge,
-        notifyUrlChange
+        destroy: destroyUrlBridge
     };
 })();

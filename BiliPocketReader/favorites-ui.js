@@ -69,17 +69,13 @@
         hoverState = { button: false, panel: false };
     }
 
-    function sortFavorites(favorites) {
-        return [...favorites];
-    }
-
     function syncFloatBtnHideState() {
         const btn = document.getElementById('bilibili-fav-float-btn');
         if (!btn) return;
-        const keywordEnabled = Boolean(dynamicFilter?.getKeywordFilterState?.().enabled);
+        const hasKeyword = Boolean(dynamicFilter?.getKeywordFilterText().trim());
         btn.classList.toggle(
             'dynamic-filter-active',
-            Boolean(getSettingValue(TOOLBOX_SETTINGS.hideForwardDynamics)) || keywordEnabled
+            Boolean(getSettingValue(TOOLBOX_SETTINGS.hideForwardDynamics)) || hasKeyword
         );
     }
 
@@ -279,8 +275,11 @@
         const wasCreated = !document.getElementById('bilibili-fav-panel');
         const panel = createFavoritesPanel();
         hideSettingsPanel();
-        renderFavoriteList();
-        if (wasCreated) panel.getBoundingClientRect?.();
+        if (wasCreated) {
+            syncFavoriteColumns();
+            renderFavoriteList();
+            panel.getBoundingClientRect?.();
+        }
         panel.classList.add('show');
     }
 
@@ -299,28 +298,26 @@
         };
     }
 
-    const listSignatures = new WeakMap();
-
-    function renderFavoriteList() {
-        const listEl = document.querySelector('.bilibili-fav-list');
-        if (!listEl) return;
-
+    function syncFavoriteColumns() {
+        const panel = document.getElementById('bilibili-fav-panel');
+        if (!panel) return;
         const columns = getSettingValue(
             TOOLBOX_SETTINGS.favoriteColumns,
             Shared.DEFAULT_FAVORITE_COLUMNS
         );
-        document.getElementById('bilibili-fav-panel')?.style.setProperty('--bilibili-fav-columns', String(columns));
+        panel.style.setProperty('--bilibili-fav-columns', String(columns));
+    }
 
+    function renderFavoriteList() {
+        const listEl = document.querySelector('.bilibili-fav-list');
+        if (!listEl) return;
         const favorites = dataProvider().favorites || [];
-        const signature = JSON.stringify(favorites);
-        if (listSignatures.get(listEl) === signature) return;
-        listSignatures.set(listEl, signature);
         if (favorites.length === 0) {
             listEl.innerHTML = '<div class="bilibili-fav-empty">\u6682\u65e0\u6536\u85cf<br>\u70b9\u51fb\u4e0b\u65b9\u6309\u94ae\u6dfb\u52a0</div>';
             return;
         }
 
-        listEl.innerHTML = sortFavorites(favorites).map(item => {
+        listEl.innerHTML = favorites.map(item => {
             const { isReadlist, key, link, img, imgClass, name } = getFavoriteDisplayData(item);
             return `<a href="${link}" target="_blank" rel="noopener noreferrer" class="bilibili-fav-item-link">
                 <div class="bilibili-fav-item"${isReadlist ? ' data-readlist="true"' : ''}>
@@ -368,8 +365,9 @@
         scheduleHideVideoFavoriteButton();
     }
 
-    function syncFavoritesUi() {
-        renderFavoriteList();
+    function syncFavoritesUi({ favoritesChanged = true, columnsChanged = true } = {}) {
+        if (columnsChanged) syncFavoriteColumns();
+        if (favoritesChanged) renderFavoriteList();
         syncFloatBtnHideState();
     }
 
@@ -409,7 +407,6 @@
         init: initFavoritesUi,
         destroy: destroyFavoritesUi,
         sync: syncFavoritesUi,
-        renderFavoriteList,
         showMessage,
         syncFloatButton: syncFloatBtnHideState,
         syncPageMode: updateVideoFavoriteButtonMode
