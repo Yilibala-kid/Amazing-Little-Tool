@@ -42,6 +42,11 @@ function fixture() {
         get firstChild() { return this.children[0]; },
         querySelectorAll() { return this.children; },
         replaceChildren(...children) { this.children = children; this.replacements += 1; },
+        animate(frames, options) {
+            this.player = { frames, options, cancel() { this.cancelled = true; },
+                reverse() { this.reversed = true; } };
+            return this.player;
+        },
         getBoundingClientRect: () => ({})
     };
     reader.el = { imgContainer: container, reader: { remove() {} } };
@@ -97,10 +102,7 @@ test('resize bursts coalesce without reloading images and close cancels pending 
 test('disabling drag transitions preserves normal page-turn animations for prepared images', async () => {
     for (const mode of ['smooth', 'fade']) {
         const { reader, context, container, oldImage } = fixture();
-        let finish;
         context.matchMedia = () => ({ matches: false });
-        context.setTimeout = fn => { finish = fn; return 1; };
-        context.clearTimeout = () => {};
         reader.transitionEnabled = false;
         reader.animationMode = mode;
         reader.imgList = ['old', 'new'];
@@ -108,12 +110,15 @@ test('disabling drag transitions preserves normal page-turn animations for prepa
         const image = { src: 'new', style: {}, dataset: {} };
         await reader.render(true, 1, { images: [image] });
         assert.equal(container.firstChild, oldImage, 'old page stays until its outgoing animation finishes');
-        assert.equal(container.style.opacity, '0');
-        assert.match(container.style.transition, /opacity 200ms/);
-        finish();
+        assert.equal(container.player.frames[1].opacity, 0);
+        assert.equal('transform' in container.player.frames[1], mode === 'smooth');
+        container.player.onfinish();
         assert.equal(container.firstChild, image);
         assert.equal(reader.displayedIndex, 1);
-        assert.match(container.style.transition, /opacity 300ms/);
+        assert.equal(container.player.frames[0].opacity, 0);
+        assert.equal(container.player.frames[1].opacity, 1);
+        container.player.onfinish();
+        assert.equal(container.player.cancelled, true);
     }
 });
 
@@ -817,18 +822,16 @@ test('zoom and pan reuse page geometry, clamp correctly, and refresh geometry af
 test('cancelled fades cannot commit and reduced motion skips animation', () => {
     const { animations, context, container } = fixture();
     context.matchMedia = () => ({ matches: false });
-    const timers = new Map();
-    context.setTimeout = fn => { timers.set(1, fn); return 1; };
-    context.clearTimeout = id => timers.delete(id);
     let commits = 0;
     const options = {
         animate: true, imgContainer: container, animationMode: 'fade', direction: 1,
         commit: () => { commits += 1; }
     };
     animations.runTransition(options);
-    assert.equal(timers.size, 1);
+    const stale = container.player.onfinish;
     animations.cancel(container);
-    assert.equal(timers.size, 0);
+    assert.equal(container.player.cancelled, true);
+    stale();
     assert.equal(commits, 0);
     animations.runTransition(options);
     animations.cancel(container, true);
@@ -837,4 +840,24 @@ test('cancelled fades cannot commit and reduced motion skips animation', () => {
     animations.runTransition({ ...options, animationMode: 'smooth' });
     assert.equal(commits, 2);
     assert.equal(container.style.opacity, '1');
+});
+
+test('rapid turns start at the visible frame and discard the superseded page', () => {
+    const { animations, context, container } = fixture();
+    context.matchMedia = () => ({ matches: false });
+    context.getComputedStyle = () => ({ opacity: '0.42', transform: 'scale(0.97)' });
+    const commits = [];
+    const options = { animate: true, imgContainer: container, animationMode: 'smooth', direction: 1 };
+    animations.runTransition({ ...options, commit: () => commits.push(1) });
+    const first = container.player;
+    first.currentTime = 80;
+    const stale = first.onfinish;
+    animations.prepare(container);
+    assert.equal(first.reversed, true);
+    animations.runTransition({ ...options, commit: () => commits.push(2) });
+    assert.equal(container.player.frames[0].opacity, 0.42);
+    assert.equal(container.player.frames[0].transform, 'scale(0.97)');
+    stale();
+    container.player.onfinish();
+    assert.deepEqual(commits, [2]);
 });

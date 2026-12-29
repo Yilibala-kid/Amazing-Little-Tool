@@ -67,6 +67,22 @@
     color-scheme: light;
 }
 
+/* Dragging or long-pressing controls should not start a text selection. */
+#comic-reader-overlay, #comic-reader-overlay *, .comic-entry-btn,
+#bilibili-fav-float-btn, #bilibili-fav-panel, #bilibili-toolbox-settings-panel,
+.bilibili-toolbox-export-dialog button, .bilibili-fav-undo button {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+#comic-reader-overlay .comic-page-input,
+#bilibili-toolbox-settings-panel .bilibili-toolbox-keyword-input,
+.bilibili-toolbox-export-dialog textarea {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+}
+
 .bpr-icon {
     display: block;
     flex: none;

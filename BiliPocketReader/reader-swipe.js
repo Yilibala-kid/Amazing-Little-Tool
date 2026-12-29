@@ -27,7 +27,7 @@
             this.slots = new Map();
             this.offset = 0;
             this.frame = null;
-            this.timer = null;
+            this.players = [];
             this.prepareTimer = null;
             this.preparing = false;
             this.gesture = null;
@@ -56,9 +56,13 @@
 
         cancelMotion() {
             ++this.motion;
-            clearTimeout(this.timer);
+            for (const player of this.players) {
+                player.onfinish = null;
+                player.cancel();
+            }
+            this.players.length = 0;
             if (this.frame !== null) cancelAnimationFrame(this.frame);
-            this.frame = this.timer = null;
+            this.frame = null;
             this.animating = this.waiting = false;
         }
 
@@ -249,7 +253,7 @@
             // both stages are transparent and the selected reader background shows.
             const outgoing = Math.min(1, progress * 2);
             const incoming = Math.max(0, progress * 2 - 1);
-            const shift = 48;
+            const shift = Toolbox.animations.FADE_SHIFT_DISTANCE;
             const active = this.gesture?.axis === 'x' || this.animating || this.waiting;
             stage.style.opacity = String(blend ? 1 - outgoing : 1);
             stage.style.transform = !blend ? `translate3d(${offset}px,0,0)`
@@ -302,6 +306,8 @@
                 distance: this.offset, offset: this.offset,
                 deadZone: interrupted ? 0 : DRAG_THRESHOLD, axis: interrupted ? 'x' : null,
                 samples: [{ x: touch.clientX, time: now() }] };
+            // Keep the caught neighbor visible even while the finger is still.
+            if (interrupted) this.write(this.offset);
             this.schedule(0);
         }
 
@@ -363,51 +369,62 @@
 
         animateTo(target, velocity, done) {
             this.stopMotion();
-            const distance = Math.abs(target - this.offset);
-            if (!this.hasVisuals || !distance ||
+            const start = this.offset;
+            const distance = Math.abs(target - start);
+            const stage = this.reader.el.pageStage;
+            if (!this.hasVisuals || !distance || !stage?.animate ||
                 matchMedia('(prefers-reduced-motion: reduce)').matches) {
                 this.write(target);
                 done();
                 return;
             }
+
+            const sign = Math.sign(start || target);
+            const neighbor = this.slots.get(this.direction(sign))?.stage;
+            const blend = animationMode(this.reader) !== 'parallel' && neighbor;
+            const middle = sign * BLEND_DISTANCE / 2;
+            const crosses = blend && (start - middle) * (target - middle) < 0;
+            const speed = 1 + Math.min(.35, Math.abs(velocity) * .15);
+            const { FADE_ANIMATION_DURATION, FADE_SETTLE_DURATION, EXIT_EASING, ENTER_EASING } = Toolbox.animations;
             const motion = this.motion;
-            const mode = animationMode(this.reader);
-            const gentle = mode !== 'parallel' && this.slots.has(this.direction(this.visualSign));
-            const speed = gentle ? Math.max(1, Math.abs(velocity) * 0.6) : Math.max(1.6, Math.abs(velocity));
-            const duration = clamp(distance / speed, gentle ? 280 : 120, gentle ? 420 : 220);
             this.animating = true;
-            const finish = () => { this.animating = false; done(); };
-            const phase = (offset, milliseconds, complete) => {
-                if (motion !== this.motion) return;
-                this.reader.el.pageStage.getBoundingClientRect();
-                this.setStageStyle('transition', `transform ${milliseconds}ms cubic-bezier(.2,.7,.25,1), opacity ${milliseconds}ms cubic-bezier(.2,.7,.25,1)`);
-                this.write(offset);
-                this.timer = setTimeout(() => {
-                    if (motion !== this.motion) return;
-                    this.timer = null;
-                    complete();
-                }, milliseconds);
+            this.visualSign = sign;
+
+            // Reuse the drag geometry for both tracks. Only read inline values,
+            // so the browser can composite the entire release without a layout
+            // flush, JS timers or a second animation at the midpoint.
+            const tracks = [stage, neighbor].filter(Boolean).map(element => ({ element, frames: [] }));
+            const sample = (position, offset, easing = 'linear') => {
+                this.write(position);
+                for (const { element, frames } of tracks) {
+                    const { opacity, transform } = element.style;
+                    frames.push({ opacity, transform, offset, easing });
+                }
             };
-            const middle = this.visualSign * this.travelDistance / 2;
-            const crossesBackground = gentle
-                && (this.offset - middle) * (target - middle) < 0;
-            if (crossesBackground) {
-                const firstShare = duration * Math.abs(middle - this.offset) / distance;
-                // Keep both phases perceptible even when release is close to
-                // the background midpoint; a flick must not compress either one.
-                const firstDuration = clamp(firstShare, 160, 220);
-                const secondDuration = clamp(duration - firstShare, 220, 280);
-                phase(middle, firstDuration, () => {
-                    // Paint the fully transparent midpoint before starting the
-                    // next phase. Cancel/reset can still stop either frame.
-                    this.frame = requestAnimationFrame(() => {
-                        this.frame = requestAnimationFrame(() => {
-                            this.frame = null;
-                            phase(target, secondDuration, finish);
-                        });
-                    });
-                });
-            } else phase(target, duration, finish);
+
+            let duration;
+            if (crosses) {
+                const exit = Math.max(30, FADE_ANIMATION_DURATION * Math.abs(start - middle) / Math.abs(middle) / speed);
+                const hold = 17;
+                duration = exit + hold + FADE_SETTLE_DURATION / speed;
+                sample(start, 0, EXIT_EASING);
+                sample(middle, exit / duration);
+                sample(middle, (exit + hold) / duration, ENTER_EASING);
+            } else {
+                const fraction = Math.min(1, distance / (blend ? Math.abs(middle) : this.width));
+                const full = blend ? FADE_SETTLE_DURATION : 220;
+                duration = Math.max(80, full * Math.sqrt(fraction) / speed);
+                sample(start, 0, this.programmatic ? 'cubic-bezier(.3,0,.25,1)' : ENTER_EASING);
+            }
+            sample(target, 1);
+            for (const { element, frames } of tracks) {
+                this.players.push(element.animate(frames, { duration, fill: 'both' }));
+            }
+            this.players[0].onfinish = () => {
+                if (motion !== this.motion) return;
+                this.cancelMotion();
+                done();
+            };
         }
 
         end(e) {

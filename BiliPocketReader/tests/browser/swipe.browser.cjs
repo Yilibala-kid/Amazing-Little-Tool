@@ -299,6 +299,7 @@ const artifacts = createArtifacts('swipe');
                             target.dispatchEvent(new TouchEvent('touchstart', { bubbles: true,
                                 cancelable: true, touches: [touch], changedTouches: [touch] }));
                             resolve({ offset: reader.swipe.offset,
+                                visibility: getComputedStyle(reader.swipe.slots.get(1).stage).visibility,
                                 opacity: Number(getComputedStyle(reader.el.pageStage).opacity),
                                 nextOpacity: Number(getComputedStyle(reader.swipe.slots.get(1).stage).opacity) });
                         }), { once: true });
@@ -307,6 +308,7 @@ const artifacts = createArtifacts('swipe');
                 await drag(300, 120);
                 const frozen = await page.evaluate(() => interruptedTurn);
                 assert.ok(frozen.offset < 0 && frozen.offset > -390, 'new touch catches the transition before completion');
+                assert.equal(frozen.visibility, 'visible', 'holding a moving page keeps the neighboring image visible');
                 if (mode !== 'parallel') {
                     const progress = Math.abs(frozen.offset) / 240;
                     assert.ok(Math.abs(frozen.opacity - Math.max(0, 1 - 2 * progress)) < 0.02);

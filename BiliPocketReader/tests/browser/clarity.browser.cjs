@@ -39,7 +39,7 @@ const artifacts = createArtifacts('clarity');
             assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#comic-reader-overlay')).getPropertyValue('--text-primary').trim()), '#ffffff');
             await page.waitForFunction(() => reader.el.imgContainer.children.length === 2);
             assert.equal(await page.evaluate(() => reader.clarityStrength), 0);
-            await page.locator('.comic-settings-controls button').filter({ hasText: /^设置$/ }).click();
+            await page.locator('.comic-settings-controls').getByRole('button', { name: '设置' }).click();
             await page.waitForFunction(() => getComputedStyle(reader.el.settingsPanel).opacity === '1');
             const filterButton = page.locator('[data-preference-key="filterMode"]');
             const colors = new Set();

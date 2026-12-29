@@ -981,13 +981,7 @@ function loadReaderScreenshotContext() {
 function loadReaderSelectionContext(readerRect = { width: 1000, height: 800 }) {
     const context = createBaseContext();
     runFile(context, 'shared.js');
-    Object.assign(context.BilibiliToolbox, {
-        readerScreenshot: {
-            getBounds() {
-                return null;
-            }
-        }
-    });
+    runFile(context, 'reader-screenshot.js');
     runFile(context, 'reader-selection.js');
 
     const selectionBox = {
@@ -1007,27 +1001,30 @@ function loadReaderSelectionContext(readerRect = { width: 1000, height: 800 }) {
     };
     const reader = {
         isSelectingScreenshot: true,
+        selectionImages: [{ x: 0, y: 0, ...readerRect }],
         selectionDrag: null,
         selectionStart: { x: 100, y: 120 },
         selectionCurrent: { x: 300, y: 420 },
         el: {
             reader: {
+                focus() {},
                 getBoundingClientRect() {
                     return { left: 0, top: 0, ...readerRect };
                 }
             },
             selectionBox,
             selectionOverlay: {
-                style: {},
+                style: {}, classList: new FakeClassList(),
                 setPointerCapture() {},
                 releasePointerCapture() {}
             },
             selectionCopyBtn,
             selectionDownloadBtn,
-            selectionHint: { textContent: '' }
-        },
-        setSelectionHint(text) {
-            this.el.selectionHint.textContent = text;
+            selectionHint: { classList: new FakeClassList() },
+            selectionStatus: { textContent: '' },
+            selectionSize: { textContent: '' },
+            selectionToolbar: { setAttribute() {} },
+            selectionFullBtn: {}
         },
         showReaderMessage(message, isError) {
             this.lastMessage = { message, isError };

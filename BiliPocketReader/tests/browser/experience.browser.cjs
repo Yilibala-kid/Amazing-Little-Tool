@@ -1,8 +1,95 @@
-// Offline regression for the six user-facing fixes, including the generated userscript.
+// Offline interaction regression for the extension and the generated userscript.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { launchBrowser, loadReader, mockStorage, createArtifacts } = require('./helpers.cjs');
 const artifacts = createArtifacts('experience');
+
+async function checkToolbars(overlay) {
+    const layout = await overlay.evaluate(root => {
+        const tools = root.querySelector('.comic-settings-controls');
+        const top = tools.getBoundingClientRect();
+        const bottom = root.querySelector('.comic-controls').getBoundingClientRect();
+        const buttons = [...tools.children].map(b => b.getBoundingClientRect());
+        return {
+            vertical: buttons.length === 4 && buttons.every((b, i) => b.x === buttons[0].x && (!i || b.y >= buttons[i-1].bottom)),
+            aligned: top.right === bottom.right && innerWidth - bottom.right <= 16,
+            visible: top.y >= 0 && bottom.x >= 0 && bottom.bottom <= innerHeight && top.right <= innerWidth,
+            separate: top.bottom < bottom.top,
+            bottomRight: innerHeight - bottom.bottom <= 16
+        };
+    });
+    assert.deepEqual(layout, { vertical: true, aligned: true, visible: true, separate: true, bottomRight: true });
+}
+
+async function checkCapture(page, overlay) {
+    const controls = overlay.locator('.comic-controls, .comic-settings-controls');
+    assert.equal(await controls.locator('input[type="range"]').count(), 0);
+    assert.deepEqual(await controls.allTextContents(), ['', '']);
+    const icons = controls.getByRole('button');
+    assert.equal(await icons.count(), 11);
+    assert.equal(await controls.locator('input, .comic-page-display').count(), 0);
+    await checkToolbars(overlay);
+    assert.ok(await icons.evaluateAll(buttons => buttons.every(button =>
+        button.querySelectorAll('svg').length === 1 && button.title && button.getAttribute('aria-label') &&
+        getComputedStyle(button, '::after').content === 'none')));
+    const settings = overlay.getByRole('button', { name: '设置', exact: true });
+    const button = await settings.boundingBox();
+    const x = button.x + button.width * .55, y = button.y + button.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 65, y, { steps: 5 });
+    await page.mouse.up();
+    assert.equal(await page.evaluate(() => getSelection().toString()), '', 'dragging from Settings cannot select its text');
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, point) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
+    await touch('touchStart', { x, y });
+    await page.waitForTimeout(650);
+    await touch('touchEnd');
+    assert.equal(await page.evaluate(() => getSelection().toString()), '', 'long press cannot select button labels');
+    const panel = overlay.locator('.comic-settings-panel');
+    if (!await panel.isVisible()) await settings.tap();
+    assert.deepEqual(await panel.locator('.comic-settings-group').allTextContents(), ['阅读与翻页', '画面与色彩']);
+    assert.equal(await panel.locator('.comic-settings-header .comic-theme').count(), 3);
+    await settings.tap();
+    assert.equal(await settings.getAttribute('aria-expanded'), 'false');
+    await overlay.getByRole('button', { name: '缩略图', exact: true }).tap();
+    const field = overlay.locator('.comic-page-input');
+    await field.fill('12');
+    assert.equal(await field.evaluate(input => {
+        input.select();
+        return getComputedStyle(input).userSelect === 'text' && input.selectionEnd === 2;
+    }), true);
+    await page.keyboard.press('Enter');
+    assert.equal(await field.evaluate(input => input.validity.customError), true);
+    await page.keyboard.press('Escape');
+    await overlay.getByRole('button', { name: '截图', exact: true }).tap();
+    const box = overlay.locator('.comic-selection-box');
+    const dimensions = overlay.locator('.comic-selection-size');
+    await touch('touchStart', { x: 60, y: 220 });
+    await touch('touchMove', { x: 260, y: 420 });
+    await touch('touchEnd');
+    assert.equal(await dimensions.textContent(), '200 × 200 px');
+    const initial = await box.boundingBox();
+    await page.touchscreen.tap(32, 530);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Shift+ArrowDown');
+    assert.deepEqual(await box.boundingBox(), initial, 'taps and arrows leave the crop alone');
+    await touch('touchStart', { x: 130, y: 300 });
+    await touch('touchMove', { x: 170, y: 340 });
+    await touch('touchCancel');
+    assert.deepEqual(await box.boundingBox(), initial, 'cancelled drag restores the previous crop');
+    await page.setViewportSize({ width: 312, height: 700 });
+    await page.waitForFunction(() => document.querySelector('.comic-selection-box').offsetWidth === 160);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForFunction(() => document.querySelector('.comic-selection-box').offsetWidth === 200);
+    await page.mouse.move(30, 30);
+    await page.mouse.down();
+    await page.mouse.move(120, 90, { steps: 4 });
+    await page.mouse.up();
+    assert.ok(await overlay.locator('.comic-selection-copy').isDisabled(), 'empty margins cannot be exported');
+    await page.keyboard.press('Escape');
+    await cdp.detach();
+}
 
 async function check(browser, variant) {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true,
@@ -29,21 +116,23 @@ async function check(browser, variant) {
         const open = () => page.tap('.comic-entry-btn');
         const overlay = page.locator('#comic-reader-overlay');
         const waitPage = text => page.waitForFunction(value =>
-            document.querySelector('.comic-page-display')?.textContent === value, text);
+            document.querySelector('[aria-controls="comic-thumbnails-panel"]')?.getAttribute('aria-description') === value, text);
         const leave = overlay.getByRole('button', { name: '退出', exact: true });
         const retry = overlay.getByRole('button', { name: '重试', exact: true });
         await open();
         await retry.waitFor();
         await page.waitForTimeout(2600);
         assert.ok(await retry.isVisible(), 'the recovery action outlives the transient toast');
-        assert.ok(await overlay.getByText('截图', { exact: true }).isDisabled());
+        assert.ok(await overlay.getByRole('button', { name: '截图', exact: true }).isDisabled());
         await capture('retry');
         failFirst = false;
         await retry.tap();
         await waitPage('1 / 6');
         assert.equal(await retry.isVisible(), false);
-        assert.ok(await overlay.getByText('截图', { exact: true }).isEnabled());
+        assert.ok(await overlay.getByRole('button', { name: '截图', exact: true }).isEnabled());
         assert.equal(Math.round((await overlay.locator('.comic-img-container img').boundingBox()).width), 390);
+        await capture('toolbars');
+        await checkCapture(page, overlay);
         const rect = await leave.boundingBox();
         await page.touchscreen.tap(195, 400);
         await page.waitForFunction(() => getComputedStyle(document.querySelector('.comic-settings-controls')).opacity === '0');
@@ -69,13 +158,19 @@ async function check(browser, variant) {
         await page.setViewportSize({ width: 320, height: 568 });
         await page.waitForFunction(() => {
             const buttons = [...document.querySelectorAll('.comic-reader-row:first-child button')];
-            return buttons.length === 4 && buttons.every(b => b.offsetTop === buttons[0].offsetTop && b.offsetWidth >= 44);
+            return buttons.length === 4 && buttons.every(b => b.getBoundingClientRect().top === buttons[0].getBoundingClientRect().top && b.offsetWidth >= 44);
         });
+        await checkToolbars(overlay);
+        await capture('toolbars-small');
+        await page.setViewportSize({ width: 640, height: 280 });
+        await checkToolbars(overlay);
         await page.setViewportSize({ width: 1000, height: 800 });
         await waitPage('2-3 / 6');
+        await checkToolbars(overlay);
+        await capture('toolbars-wide');
         await page.setViewportSize({ width: 390, height: 844 });
         await waitPage('2 / 6');
-        await overlay.locator('.comic-settings-controls').getByText('设置', { exact: true }).tap();
+        await overlay.getByRole('button', { name: '设置', exact: true }).tap();
         for (const theme of ['light', 'dark', 'paper']) {
             const button = overlay.locator('[data-theme="' + theme + '"]');
             await button.tap();
@@ -87,28 +182,18 @@ async function check(browser, variant) {
         }
         await capture('paper-settings');
         await page.keyboard.press('Escape');
-        const slider = overlay.getByRole('slider', { name: '阅读进度' });
-        const bar = await slider.boundingBox();
-        const cdp = await page.context().newCDPSession(page);
-        const touch = (type, fraction) => cdp.send('Input.dispatchTouchEvent', { type,
-            touchPoints: fraction == null ? [] : [{ x: bar.x + 7 + (bar.width - 14) * fraction, y: bar.y + bar.height / 2 }] });
-        await touch('touchStart', .2);
-        await touch('touchMove', .4);
-        await touch('touchMove', .8);
-        assert.equal(await slider.inputValue(), '5');
-        assert.equal(await overlay.locator('.comic-page-display').textContent(), '2 / 6', 'scrubbing only previews the page');
-        await touch('touchEnd');
-        await waitPage('5 / 6');
-        await slider.focus();
-        await page.keyboard.press('ArrowLeft');
+        const jump = overlay.getByRole('button', { name: '缩略图', exact: true });
+        await jump.tap();
+        await overlay.locator('.comic-page-input').fill('4');
+        await page.keyboard.press('Enter');
         await waitPage('4 / 6');
-        await overlay.getByText('缩略图', { exact: true }).tap();
+        await overlay.getByRole('button', { name: '缩略图', exact: true }).tap();
         await overlay.locator('.comic-thumbnail-switch').tap();
         assert.ok(await overlay.locator('.comic-thumbnails-panel.is-film').isVisible());
         await overlay.locator('.comic-thumbnail[data-index="1"]').tap();
         await waitPage('2 / 6');
-        assert.equal(await slider.inputValue(), '2');
-        await overlay.locator('.comic-settings-controls').getByText('设置', { exact: true }).tap();
+        assert.equal(await jump.getAttribute('title'), '缩略图导航（2 / 6）');
+        await overlay.getByRole('button', { name: '设置', exact: true }).tap();
         const mode = overlay.locator('[data-preference-key="viewMode"]');
         await mode.tap(); // adaptive -> single
         await mode.tap(); // single -> double

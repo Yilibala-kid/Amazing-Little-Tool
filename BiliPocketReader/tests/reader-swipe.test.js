@@ -16,9 +16,17 @@ function fixture() {
         matchMedia: () => ({ matches: false })
     });
     context.window = context;
-    context.BilibiliToolbox = { animations: { normalizeAnimationMode: mode => mode || 'parallel' } };
+    context.BilibiliToolbox = {};
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../animations.js'), 'utf8'), context);
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../reader-swipe.js'), 'utf8'), context);
-    const stage = { style: {}, getBoundingClientRect() { reads++; return {}; } };
+    const stage = {
+        style: {},
+        getBoundingClientRect() { reads++; return {}; },
+        animate(frames, options) {
+            this.player = { frames, options, cancel() { this.cancelled = true; } };
+            return this.player;
+        }
+    };
     const reader = { el: { pageStage: stage, imgContainer: { firstChild: {} }, reader: { clientWidth: 400 } },
         animationMode: 'parallel', scale: 1, currentIndex: 2, displayedIndex: 2, isRightToLeft: false,
         initX: 0, initY: 0, viewportRect: { width: 400 },
@@ -58,8 +66,10 @@ test('touch bursts coalesce into one frame without layout reads; reset cancels a
     assert.equal(h.stage.style.transform, 'translate3d(-72px,0,0)');
     assert.equal(h.reads(), 0, 'dragging never forces a geometry read');
     h.swipe.end({ type: 'touchcancel' });
-    assert.equal(h.timers.size, 1);
+    assert.equal(h.reads(), 0, 'release does not force layout');
+    assert.equal(h.stage.player.frames[0].transform, 'translate3d(-72px,0,0)');
     h.swipe.reset();
+    assert.equal(h.stage.player.cancelled, true);
     assert.equal(h.timers.size, 0);
     assert.equal(h.frames.size, 0);
     assert.equal(h.swipe.offset, 0);
@@ -250,27 +260,42 @@ test('fade and smooth pass through the background without overlapping the page i
     }
 });
 
-test('settlement splits at the transparent midpoint and can be stopped between phases', () => {
+test('release shares a transparent midpoint across both tracks without JS timers or layout reads', () => {
     const h = fixture();
     h.reader.animationMode = 'fade';
     h.swipe.width = 400;
-    const incoming = { style: {} };
+    const incoming = { style: {}, animate: h.stage.animate };
     h.swipe.slots.set(1, { stage: incoming });
     h.swipe.write(-80);
     let completed = 0;
     h.swipe.animateTo(-240, 0, () => completed++);
-    assert.equal(h.swipe.offset, -120);
-    assert.equal(h.stage.style.opacity, '0');
-    assert.equal(incoming.style.opacity, '0');
-    const [id, callback] = [...h.timers][0];
-    h.timers.delete(id); callback();
-    h.flush();
-    assert.equal(h.swipe.offset, -120, 'one display frame holds the selected background');
-    assert.equal(completed, 0);
-    assert.equal(h.frames.size, 1);
-    h.swipe.stopMotion();
-    assert.equal(h.frames.size, 0, 'interruption cancels the pending fade-in');
+    const { frames, options, onfinish } = h.stage.player;
+    assert.equal(incoming.player.options.duration, options.duration);
+    assert.equal(frames.length, 4);
+    for (const [i, frame] of frames.entries()) {
+        assert.equal(incoming.player.frames[i].offset, frame.offset);
+        if (i > 0) assert.equal(frame.opacity, '0');
+        if (i < 3) assert.equal(incoming.player.frames[i].opacity, '0');
+    }
+    assert.ok((frames[2].offset - frames[1].offset) * options.duration >= 16);
+    assert.equal(incoming.player.frames[3].opacity, '1');
+    assert.equal(h.reads(), 0);
     assert.equal(h.timers.size, 0);
-    h.flush();
-    assert.equal(completed, 0);
+    assert.equal(h.frames.size, 0);
+    h.swipe.stopMotion();
+    assert.ok(h.stage.player.cancelled && incoming.player.cancelled);
+    onfinish();
+    assert.equal(completed, 0, 'a stale finish event cannot commit after interruption');
+});
+
+test('release timing adapts to the remaining distance and flick speed', () => {
+    const duration = (offset, speed = 0) => {
+        const h = fixture();
+        h.swipe.width = 400;
+        h.swipe.write(offset);
+        h.swipe.animateTo(0, speed, () => {});
+        return h.stage.player.options.duration;
+    };
+    assert.ok(duration(35) < duration(300));
+    assert.ok(duration(300, 2) < duration(300));
 });

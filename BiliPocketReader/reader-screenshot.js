@@ -8,6 +8,17 @@
     const READER_BACKGROUND = '#0a0a0a';
     const MAX_OUTPUT_PIXELS = 16e6;
 
+    function getOutputSize({ width, height }) {
+        const scale = Math.min(window.devicePixelRatio || 1,
+            Math.sqrt(MAX_OUTPUT_PIXELS / (width * height)), 8192 / Math.max(width, height));
+        return { width: Math.max(1, Math.floor(width * scale)), height: Math.max(1, Math.floor(height * scale)) };
+    }
+
+    function intersects(rect, image) {
+        return rect.x < image.x + image.width && rect.x + rect.width > image.x &&
+            rect.y < image.y + image.height && rect.y + rect.height > image.y;
+    }
+
     async function loadExportImage(reader, src, task) {
         const signal = task.controller.signal;
         try {
@@ -113,7 +124,11 @@
             return false;
         }
 
-        reader.showReaderMessage('\u6b63\u5728\u751f\u6210\u622a\u56fe...', false, 3000);
+        const notify = (message, error = false) => {
+            if (reader.isSelectingScreenshot) reader.setSelectionHint(message, error);
+            else reader.showReaderMessage(message, error, 3000);
+        };
+        notify(action === 'copy' ? '正在复制…' : '正在生成 PNG…');
 
         const task = {
             controller: new AbortController(), cleanups: new Set(),
@@ -136,17 +151,15 @@
                 || selectionRect.width <= 0 || selectionRect.height <= 0) throw new Error('INVALID_BOUNDS');
             if (action !== 'copy' && action !== 'download') throw new Error('INVALID_ACTION');
             const blobPromise = (async () => {
-                const dpr = Math.min(window.devicePixelRatio || 1,
-                    Math.sqrt(MAX_OUTPUT_PIXELS / (selectionRect.width * selectionRect.height)),
-                    8192 / Math.max(selectionRect.width, selectionRect.height));
+                const images = descriptors.filter(image => intersects(selectionRect, image));
+                if (!images.length) throw new Error('EMPTY_SELECTION');
                 const outputCanvas = document.createElement('canvas');
                 const releaseCanvas = () => {
                     outputCanvas.width = outputCanvas.height = 0;
                     task.cleanups.delete(releaseCanvas);
                 };
                 task.cleanups.add(releaseCanvas);
-                outputCanvas.width = Math.max(1, Math.floor(selectionRect.width * dpr));
-                outputCanvas.height = Math.max(1, Math.floor(selectionRect.height * dpr));
+                Object.assign(outputCanvas, getOutputSize(selectionRect));
 
                 const ctx = outputCanvas.getContext('2d');
                 if (!ctx) throw new Error('CANVAS_CONTEXT_FAILED');
@@ -155,7 +168,7 @@
                 ctx.fillRect(0, 0, selectionRect.width, selectionRect.height);
 
                 // Export copies are decoded, drawn and released one at a time.
-                for (const descriptor of descriptors) {
+                for (const descriptor of images) {
                     const loaded = await loadExportImage(reader, descriptor.src, task);
                     if (signal.aborted) throw new Error('CANCELED');
                     if (!loaded) throw new Error('LOAD_FAILED');
@@ -178,16 +191,18 @@
                 download(blob, filename);
             }
             if (signal.aborted) return false;
-            reader.showReaderMessage(action === 'copy' ? '截图已复制到剪贴板' : '截图已下载');
+            notify(action === 'copy' ? '已复制到剪贴板' : '已开始下载 PNG');
             return true;
         } catch (_) {
             if (signal.aborted) return false;
             if (action === 'copy' && !renderError) {
-                reader.showReaderMessage('无法复制到剪贴板，请检查浏览器权限或点击下载', true, 3000);
+                notify('无法复制，请检查剪贴板权限或点击下载', true);
+            } else if (renderError?.message === 'EMPTY_SELECTION') {
+                notify('选区没有覆盖图片，请重新框选', true);
             } else if (renderError?.name === 'SecurityError' || renderError?.message === 'EMPTY_BLOB') {
-                reader.showReaderMessage('\u56fe\u7247\u53d7\u8de8\u57df\u9650\u5236\uff0c\u65e0\u6cd5\u5408\u6210\u622a\u56fe', true, 3000);
+                notify('图片受跨域限制，无法合成截图', true);
             } else {
-                reader.showReaderMessage('\u622a\u56fe\u5931\u8d25\uff0c\u8bf7\u91cd\u8bd5', true, 2800);
+                notify('截图失败，请重试', true);
             }
             return false;
         } finally {
@@ -198,6 +213,8 @@
     }
 
     Toolbox.readerScreenshot = {
+        getOutputSize,
+        intersects,
         getBounds,
         capture
     };

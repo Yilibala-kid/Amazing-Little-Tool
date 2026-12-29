@@ -70,7 +70,6 @@
             this.entryImageTimer = null;
             this.entryButton = null;
             this.screenshotTask = null;
-            this.focusTimer = null;
             this.resizeFrame = null;
 
             // 拖拽状态
@@ -248,8 +247,7 @@
             if (this.isSettingsPanelVisible() || this.isThumbnailsVisible()) return;
             if (this.hideTimer) clearTimeout(this.hideTimer);
             this.hideTimer = setTimeout(() => {
-                if (this.el.pageInfo.classList.contains('is-editing') ||
-                    this.el.reader.querySelector('button:focus-visible, .comic-page-slider:is(:active, :focus-visible)') ||
+                if (this.el.reader.querySelector('button:focus-visible') ||
                     this.isSettingsPanelVisible() || this.isThumbnailsVisible()) return;
                 this.hideControls();
             }, this.isTouchDevice ? 1000 : 500);
@@ -272,8 +270,11 @@
                 animations.cancel(this.el.imgContainer, true);
                 this.swipe?.reset();
                 this.applyResponsiveLayout();
-                if (this.viewMode === 'adaptive' && this.renderViewMode !== this.effectiveViewMode &&
-                    !this.isSelectingScreenshot) {
+                if (this.isSelectingScreenshot) {
+                    this.realignSelection();
+                    return;
+                }
+                if (this.viewMode === 'adaptive' && this.renderViewMode !== this.effectiveViewMode) {
                     this.render(false);
                     return;
                 }
@@ -330,7 +331,8 @@
             const isCurrent = () => transitionToken === this.pageFlipToken &&
                 container === this.el.imgContainer && renderIndex === this.currentIndex;
             this.cancelPreload();
-            animations.cancel(container);
+            if (animate && this.animationMode !== 'parallel') animations.prepare(container);
+            else animations.cancel(container);
             this.applyTransform();
             this.renderViewMode = this.effectiveViewMode;
             this.clearLoadPanel();
@@ -347,7 +349,6 @@
             if (!isCurrent()) return;
             this.clearLoadPanel();
             if (!result) {
-                this.syncPageSlider(this.displayedIndex);
                 if (container.firstChild) {
                     this.currentIndex = this.displayedIndex;
                     this.showReaderMessage('图片加载失败，请重试', true);
@@ -423,7 +424,7 @@
             if (reopening) this.showReaderMessage(`已回到第 ${this.displayedIndex + 1} 页`);
             this.syncThumbnailSelection();
             this.preloadImages();
-            this.swipe?.schedule(animationMode === 'immediate' ? 120 : 550);
+            this.swipe?.schedule(animationMode === 'immediate' ? 120 : animations.FADE_SETTLE_DURATION + 50);
         }
 
         // 辅助：设置图片样式
@@ -467,42 +468,6 @@
             this.jumpToImage(this.currentIndex + step);
         }
 
-        showPageInput() {
-            if (!this.el.pageInfo || this.el.pageInfo.classList.contains('is-editing')) return;
-            this.el.pageInfo.classList.add('is-editing');
-            this.el.pageInput.value = '';
-            this.el.pageRange.textContent = ` / ${this.imgList.length}`;
-            clearTimeout(this.focusTimer);
-            this.focusTimer = window.setTimeout(() => {
-                this.focusTimer = null;
-                this.el.pageInput?.focus();
-            }, 0);
-        }
-
-        hidePageInput() {
-            if (!this.el.pageInfo) return;
-            this.el.pageInfo.classList.remove('is-editing');
-            this.updatePageInfo(this.activePageCount);
-        }
-
-        jumpToPageFromInput() {
-            if (!this.el.pageInfo?.classList.contains('is-editing')) return;
-            const raw = this.el.pageInput?.value?.trim() || '';
-            const total = this.imgList.length;
-            const page = parseInt(raw, 10);
-            if (!raw || !Number.isInteger(page) || String(page) !== raw || page < 1 || page > total) {
-                if (raw) this.showReaderMessage(`\u8bf7\u8f93\u5165 1-${total} \u4e4b\u95f4\u7684\u6709\u6548\u6570\u5b57`, true);
-                this.hidePageInput();
-                return;
-            }
-            if (page === this.currentIndex + 1) {
-                this.hidePageInput();
-                return;
-            }
-            this.el.pageInfo.classList.remove('is-editing');
-            this.jumpToImage(page - 1);
-        }
-
         jumpToImage(index) {
             if (!this.isOpen || !Number.isInteger(index) || index < 0 || index >= this.imgList.length) return;
             if (index === this.currentIndex && this.el.imgContainer?.firstChild) return;
@@ -535,31 +500,14 @@
             return false;
         }
 
-        paintPageSlider() {
-            const { pageSlider } = this.el;
-            const progress = (pageSlider.value - 1) / Math.max(1, pageSlider.max - 1);
-            pageSlider.style.setProperty('--bpr-progress', progress * 100 + '%');
-        }
-
-        syncPageSlider(index, force = false) {
-            const { pageSlider, pageInfo } = this.el;
-            if (!pageSlider || (!force && pageSlider.matches(':active'))) return;
-            delete pageInfo.dataset.preview;
-            pageSlider.max = String(this.imgList.length);
-            pageSlider.value = String(index + 1);
-            this.paintPageSlider();
-        }
-
         updatePageInfo(step) {
             this.activePageCount = step;
-            this.syncPageSlider(this.currentIndex);
             const total = this.imgList.length;
-            this.el.pageDisplay.textContent = step === 1
+            const range = step === 1
                 ? `${this.currentIndex + 1} / ${total}`
                 : `${this.currentIndex + 1}-${this.currentIndex + step} / ${total}`;
-            this.el.pageInput.value = '';
-            this.el.pageInput.max = String(total);
-            this.el.pageRange.textContent = '';
+            this.el.thumbnailsBtn.title = `缩略图导航（${range}）`;
+            this.el.thumbnailsBtn.setAttribute('aria-description', range);
         }
 
         updateDirection() {
@@ -618,8 +566,7 @@
             this.resizeFrame = null;
             if (this.hideTimer) clearTimeout(this.hideTimer);
             if (this.messageTimer) clearTimeout(this.messageTimer);
-            clearTimeout(this.focusTimer);
-            this.hideTimer = this.messageTimer = this.focusTimer = null;
+            this.hideTimer = this.messageTimer = null;
             this.clearPendingTap();
             this.pageFlipToken += 1;
             animations.cancel(this.el.imgContainer);

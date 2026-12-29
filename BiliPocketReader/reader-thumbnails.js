@@ -61,12 +61,37 @@
             const switchView = document.createElement('button');
             switchView.type = 'button';
             switchView.className = 'comic-btn comic-thumbnail-switch';
-            header.append(title, switchView, close);
+            // Opening the dialog must not summon the on-screen keyboard.
+            switchView.autofocus = true;
+            const pageInput = document.createElement('input');
+            pageInput.className = 'comic-page-input';
+            pageInput.inputMode = 'numeric';
+            pageInput.enterKeyHint = 'go';
+            pageInput.autocomplete = 'off';
+            pageInput.placeholder = '页码';
+            pageInput.title = '输入页码后回车跳转';
+            pageInput.setAttribute('aria-label', '输入页码');
+            header.append(title, pageInput, switchView, close);
             dialog.append(header, grid);
             panel.appendChild(dialog);
             this.el.reader.appendChild(panel);
-            Object.assign(this.el, { thumbnailPanel: panel, thumbnailGrid: grid });
+            Object.assign(this.el, { thumbnailPanel: panel, thumbnailGrid: grid, pageInput });
             const on = (...args) => this.eventBag.on(...args);
+            on(pageInput, 'focus', () => pageInput.select());
+            on(pageInput, 'input', () => pageInput.setCustomValidity(''));
+            on(pageInput, 'keydown', event => {
+                if (event.key !== 'Enter' || event.isComposing) return;
+                event.preventDefault();
+                const raw = pageInput.value.trim();
+                const page = Number(raw);
+                if (!/^[1-9]\d*$/.test(raw) || page > this.imgList.length) {
+                    pageInput.setCustomValidity(`请输入 1 到 ${this.imgList.length} 之间的页码`);
+                    pageInput.reportValidity();
+                    return;
+                }
+                this.hideThumbnails(true);
+                this.jumpToImage(page - 1);
+            });
             const setFilm = enabled => {
                 this.thumbnailFilm = enabled;
                 panel.classList.toggle('is-film', enabled);
@@ -139,7 +164,10 @@
             this.clearPendingTap();
             this.showControls();
             if (!this.el.thumbnailPanel) this.createThumbnailPanel();
-            const { thumbnailPanel: panel, thumbnailGrid: grid } = this.el;
+            const { thumbnailPanel: panel, thumbnailGrid: grid, pageInput } = this.el;
+            pageInput.value = '';
+            pageInput.setCustomValidity('');
+            pageInput.setAttribute('aria-label', `输入页码，共 ${this.imgList.length} 页`);
             const fragment = document.createDocumentFragment();
             this.imgList.forEach((_src, index) => {
                 const card = document.createElement('button');

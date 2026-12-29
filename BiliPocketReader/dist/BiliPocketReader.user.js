@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BiliPocketReader
 // @namespace    https://local/bilibili-toolbox
-// @version      1.1.0
+// @version      1.1.5
 // @description  B站漫画模式阅读器 + 收藏夹快捷跳转
 // @match        *://bilibili.com/*
 // @match        *://*.bilibili.com/*
@@ -57,7 +57,7 @@
     };
     window.chrome = chromeShim;
 
-    const css = "/* ===== content-base.css ===== */\n/* Keep the palette local to the reader and toolbox, including top-layer dialogs. */\n:where(#comic-reader-overlay, .comic-entry-btn, #bilibili-fav-float-btn, #bilibili-fav-panel,\n       #bilibili-toolbox-settings-panel, .bilibili-fav-undo, .bilibili-toolbox-export-dialog) {\n    --acc: #ff92b2;\n    --acc-hover: #ffabc3;\n    --acc-ink: #361325;\n    --bg-deepest: #19191e;\n    --bg-surface: #323238;\n    --bg-elevated: #29292f;\n    --bg-overlay: #242429;\n    --text-primary: #ffffff;\n    --text-secondary: #c9c8d1;\n    --text-muted: #acabb7;\n    --border-subtle: #ffffff20;\n    --border-strong: #ffffff42;\n    --error: #ff919c;\n    --success: #85dfba;\n    --shadow-heavy: 0 10px 32px #0e0d172b, 0 2px 6px #08071414;\n    --shadow-card: 0 3px 10px #140d201a;\n    --shadow-float: 0 4px 16px color-mix(in srgb, var(--acc) 32%, transparent);\n    --tint: color-mix(in srgb, var(--acc) 13%, transparent);\n    --radius-sm: 8px;\n    --radius-md: 12px;\n    --radius-lg: 18px;\n    --radius-pill: 999px;\n    --font: -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei UI\", sans-serif;\n    color-scheme: dark;\n}\n\n:where(#comic-reader-overlay[data-bpr-theme=\"light\"]),\n:root[data-bpr-theme=\"light\"] :where(.comic-entry-btn, #bilibili-fav-float-btn, #bilibili-fav-panel,\n       #bilibili-toolbox-settings-panel, .bilibili-fav-undo, .bilibili-toolbox-export-dialog) {\n    --acc: #bf3262;\n    --acc-hover: #a52050;\n    --acc-ink: #fff;\n    --bg-deepest: #f1edf1;\n    --bg-surface: #f8f5f7;\n    --bg-elevated: #fff;\n    --bg-overlay: #fff;\n    --text-primary: #29232c;\n    --text-secondary: #625965;\n    --text-muted: #786c77;\n    --border-subtle: #4c264219;\n    --border-strong: #4c264249;\n    --error: #b82142;\n    --success: #13674a;\n    color-scheme: light;\n}\n\n:where(#comic-reader-overlay[data-bpr-theme=\"paper\"]),\n:root[data-bpr-theme=\"paper\"] :where(.comic-entry-btn, #bilibili-fav-float-btn, #bilibili-fav-panel,\n       #bilibili-toolbox-settings-panel, .bilibili-fav-undo, .bilibili-toolbox-export-dialog) {\n    --acc: #a04422;\n    --acc-hover: #833416;\n    --acc-ink: #fff8ef;\n    --bg-deepest: #ede2cf;\n    --bg-surface: #f5ecdd;\n    --bg-elevated: #fffaf1;\n    --bg-overlay: #fffaf1;\n    --text-primary: #392e26;\n    --text-secondary: #665442;\n    --text-muted: #796653;\n    --border-subtle: #67442629;\n    --border-strong: #67442659;\n    --error: #a92332;\n    --success: #346032;\n    color-scheme: light;\n}\n\n.bpr-icon {\n    display: block;\n    flex: none;\n    width: 18px;\n    height: 18px;\n    order: -1;\n    stroke: currentColor;\n    stroke-width: 1.75;\n    stroke-linecap: round;\n    stroke-linejoin: round;\n    fill: none;\n    pointer-events: none;\n}\n\n/* ===== content-toolbox.css ===== */\n/* ===== Floating star button ===== */\n#bilibili-fav-float-btn {\n    position: fixed;\n    bottom: 80px;\n    right: 20px;\n    width: 50px;\n    height: 50px;\n    background: var(--bg-elevated);\n    border: 1px solid var(--border-subtle);\n    box-sizing: border-box;\n    color: var(--acc);\n    border-radius: 16px;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    font-size: 24px;\n    cursor: pointer;\n    box-shadow: var(--shadow-heavy);\n    z-index: 999999;\n    transition: transform 0.2s, box-shadow 0.2s, opacity 0.3s, visibility 0.3s;\n    line-height: 1;\n    text-align: center;\n}\n\n#bilibili-fav-float-btn:hover {\n    transform: translateY(-2px);\n    box-shadow: var(--shadow-float);\n}\n\n#bilibili-fav-float-btn.dynamic-filter-active {\n    border-radius: var(--radius-sm);\n}\n\n#bilibili-fav-float-btn.bilibili-fav-video-hidden {\n    opacity: 0;\n}\n\n#bilibili-fav-float-btn.bilibili-fav-video-visible {\n    opacity: 1;\n}\n\n/* ===== Shared panel base ===== */\n#bilibili-fav-panel,\n#bilibili-toolbox-settings-panel {\n    position: fixed;\n    bottom: 140px;\n    right: 20px;\n    width: 280px;\n    box-sizing: border-box;\n    display: flex;\n    flex-direction: column;\n    max-width: calc(100vw - 32px);\n    max-height: calc(100dvh - 152px);\n    overflow-y: auto;\n    overscroll-behavior: contain;\n    background: var(--bg-overlay);\n    border-radius: var(--radius-lg);\n    box-shadow: var(--shadow-heavy);\n    z-index: 1000000;\n    opacity: 0;\n    visibility: hidden;\n    transition: opacity 0.2s, transform 0.2s, visibility 0.2s;\n    font-family: var(--font);\n    transform: translateY(10px);\n    color: var(--text-primary);\n    border: 1px solid var(--border-subtle);\n}\n\n#bilibili-fav-panel {\n    --bilibili-fav-columns: 2;\n    --bilibili-fav-item-width: 130px;\n    --bilibili-fav-list-gap: 6px;\n    --bilibili-fav-list-padding-x: 10px;\n    width: calc(\n        var(--bilibili-fav-columns) * var(--bilibili-fav-item-width)\n        + (var(--bilibili-fav-columns) - 1) * var(--bilibili-fav-list-gap)\n        + var(--bilibili-fav-list-padding-x) * 2\n        + 2px\n    );\n}\n\n#bilibili-toolbox-settings-panel {\n    width: 320px;\n    z-index: 1000001;\n}\n\n#bilibili-fav-panel.show,\n#bilibili-toolbox-settings-panel.show {\n    opacity: 1;\n    visibility: visible;\n    transform: translateY(0);\n}\n\n/* ===== Panel header ===== */\n.bilibili-fav-header {\n    display: flex;\n    flex: none;\n    flex-wrap: wrap;\n    gap: 4px;\n    justify-content: space-between;\n    align-items: center;\n    padding: 10px 16px;\n    border-bottom: 1px solid var(--border-subtle);\n    background: var(--bg-elevated);\n    color: var(--text-primary);\n    border-radius: var(--radius-lg) var(--radius-lg) 0 0;\n    font-weight: 600;\n    font-size: 14px;\n    letter-spacing: 0.3px;\n}\n\n.bilibili-fav-header-actions {\n    display: flex;\n    align-items: center;\n    gap: 6px;\n}\n\n/* ===== Panel content ===== */\n.bilibili-fav-content { max-height: 400px; overflow: auto; }\n\n.bilibili-fav-list {\n    padding: 8px var(--bilibili-fav-list-padding-x);\n    display: grid;\n    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--bilibili-fav-item-width)), 1fr));\n    gap: var(--bilibili-fav-list-gap);\n}\n\n.bilibili-fav-content::-webkit-scrollbar { width: 5px; }\n.bilibili-fav-content::-webkit-scrollbar-track { background: transparent; }\n.bilibili-fav-content::-webkit-scrollbar-thumb { background: var(--border-subtle); border-radius: 3px; }\n.bilibili-fav-content::-webkit-scrollbar-thumb:hover { background: var(--border-strong); }\n\n/* ===== Toolbox settings content ===== */\n.bilibili-toolbox-control-content {\n    min-height: 0;\n    overflow-y: auto;\n    overscroll-behavior: contain;\n    padding: 14px;\n    display: flex;\n    flex-direction: column;\n    gap: 14px;\n}\n\n.bilibili-toolbox-control-section {\n    display: flex;\n    flex: none;\n    flex-direction: column;\n    gap: 10px;\n}\n\n.bilibili-toolbox-section-title {\n    color: var(--text-secondary);\n    font-size: 12px;\n    font-weight: 700;\n    line-height: 1;\n}\n\n.bilibili-toolbox-control-row {\n    display: flex;\n    align-items: center;\n    justify-content: space-between;\n    gap: 12px;\n    padding: 12px 14px;\n    border-radius: var(--radius-md);\n    background: var(--bg-surface);\n    cursor: pointer;\n    border: 1px solid var(--border-subtle);\n}\n\n.bilibili-toolbox-control-row-stack {\n    align-items: stretch;\n    cursor: default;\n    flex-direction: column;\n    gap: 10px;\n}\n\n.bilibili-toolbox-control-copy {\n    display: flex;\n    flex-direction: column;\n    gap: 4px;\n    min-width: 0;\n}\n\n.bilibili-toolbox-control-title {\n    font-size: 14px;\n    font-weight: 600;\n    color: var(--text-primary);\n}\n\n.bilibili-toolbox-control-desc {\n    font-size: 12px;\n    color: var(--text-secondary);\n    line-height: 1.4;\n}\n\n.bilibili-toolbox-segmented {\n    display: grid;\n    grid-template-columns: repeat(4, minmax(0, 1fr));\n    gap: 4px;\n    padding: 3px;\n    border-radius: var(--radius-pill);\n    background: var(--bg-deepest);\n    border: 1px solid var(--border-subtle);\n}\n\n.bilibili-toolbox-segmented button {\n    min-height: 30px;\n    padding: 0;\n    color: var(--text-secondary);\n    background: transparent;\n    border: none;\n    border-radius: var(--radius-pill);\n    cursor: pointer;\n    font: 600 13px/1 var(--font);\n}\n\n.bilibili-toolbox-segmented button:hover {\n    color: var(--text-primary);\n    background: var(--tint);\n}\n\n.bilibili-toolbox-segmented button.active {\n    color: var(--acc-ink);\n    background: var(--acc);\n}\n\n.bilibili-toolbox-keyword-input {\n    width: 100%;\n    min-height: 38px;\n    padding: 0 12px;\n    box-sizing: border-box;\n    color: var(--text-primary);\n    background: var(--bg-deepest);\n    border: 1px solid var(--border-subtle);\n    border-radius: var(--radius-md);\n    font-family: var(--font);\n    font-size: 13px;\n    outline: none;\n    transition: border-color 0.2s, box-shadow 0.2s, opacity 0.2s;\n}\n\n.bilibili-toolbox-keyword-input::placeholder {\n    color: var(--text-muted);\n}\n\n.bilibili-toolbox-keyword-input:focus {\n    border-color: var(--acc);\n    box-shadow: 0 0 0 2px rgba(251, 114, 153, 0.18);\n}\n\n/* ===== Toggle switch ===== */\n.bilibili-toolbox-switch {\n    position: relative;\n    width: 46px;\n    height: 28px;\n    flex-shrink: 0;\n}\n\n.bilibili-toolbox-switch input {\n    position: absolute;\n    inset: 0;\n    opacity: 0;\n    cursor: pointer;\n    margin: 0;\n}\n\n.bilibili-toolbox-switch-slider {\n    position: absolute;\n    inset: 0;\n    border-radius: var(--radius-pill);\n    background: var(--border-strong);\n    transition: background 0.2s;\n}\n\n.bilibili-toolbox-switch-slider::before {\n    content: \"\";\n    position: absolute;\n    top: 3px;\n    left: 3px;\n    width: 22px;\n    height: 22px;\n    border-radius: 50%;\n    background: #fff;\n    transition: transform 0.2s;\n    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);\n}\n\n.bilibili-toolbox-switch input:checked + .bilibili-toolbox-switch-slider {\n    background: var(--acc);\n}\n\n.bilibili-toolbox-switch input:checked + .bilibili-toolbox-switch-slider::before {\n    transform: translateX(18px);\n}\n\n/* ===== Empty state ===== */\n.bilibili-fav-empty { grid-column: 1 / -1; text-align: center; color: var(--text-muted); padding: 40px 20px; font-size: 14px; }\n\n/* ===== Toast message ===== */\n.bilibili-fav-msg { padding: 8px; text-align: center; font-size: 12px; display: none; }\n\n/* ===== Pill buttons (global) ===== */\n.bilibili-fav-add-btn,\n.bilibili-fav-control-btn,\n.bilibili-toolbox-export-btn,\n.bilibili-toolbox-import-btn {\n    padding: 10px 0;\n    font-size: 13px;\n    font-weight: 600;\n    border: none;\n    border-radius: var(--radius-pill);\n    cursor: pointer;\n    transition: color .16s, background .16s;\n    color: var(--text-primary);\n    letter-spacing: 0.3px;\n    flex: 1;\n}\n\n.bilibili-fav-add-btn {\n    padding: 8px 16px;\n    flex: none;\n}\n\n.bilibili-fav-control-btn {\n    display: none;\n    padding: 8px 12px;\n    flex: none;\n}\n\n.bilibili-fav-manage {\n    padding: 8px;\n    border: 0;\n    border-radius: var(--radius-pill);\n    color: var(--text-primary);\n    background: transparent;\n    cursor: pointer;\n    font: 600 13px/1 var(--font);\n}\n.bilibili-fav-manage:hover, .bilibili-fav-manage[aria-pressed=\"true\"] { background: var(--tint); color: var(--acc); }\n\n/* Primary pill — accent fill */\n.bilibili-fav-add-btn,\n.bilibili-fav-control-btn,\n.bilibili-toolbox-export-btn {\n    background: var(--acc);\n    color: var(--acc-ink);\n}\n\n.bilibili-fav-add-btn:hover,\n.bilibili-fav-control-btn:hover,\n.bilibili-toolbox-export-btn:hover {\n    background: var(--acc-hover);\n}\n\n/* Secondary pill — dark fill */\n.bilibili-toolbox-import-btn {\n    background: var(--bg-elevated);\n    border: 1px solid var(--border-strong);\n}\n\n.bilibili-toolbox-import-btn:hover {\n    background: var(--tint);\n}\n\n/* ===== Button group layout ===== */\n.bilibili-toolbox-control-actions {\n    display: flex;\n    flex: none;\n    gap: 8px;\n    padding: 0 16px 16px;\n}\n\n/* ===== Export text document ===== */\n.bilibili-toolbox-export-dialog {\n    position: fixed;\n    inset: 0;\n    z-index: 1000002;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    padding: 16px;\n    background: rgba(0, 0, 0, 0.72);\n}\n\n.bilibili-toolbox-export-document {\n    display: flex;\n    width: min(640px, 100%);\n    max-height: min(720px, 86vh);\n    max-height: min(720px, calc(100dvh - 36px));\n    flex-direction: column;\n    overflow: hidden;\n    background: var(--bg-elevated);\n    border: 1px solid var(--border-subtle);\n    border-radius: var(--radius-md);\n    box-shadow: var(--shadow-heavy);\n}\n\n.bilibili-toolbox-export-header {\n    display: flex;\n    min-height: 44px;\n    align-items: center;\n    justify-content: space-between;\n    padding: 0 14px;\n    color: var(--text-primary);\n    font-size: 14px;\n    font-weight: 600;\n    border-bottom: 1px solid var(--border-subtle);\n}\n\n.bilibili-toolbox-export-close {\n    display: inline-flex;\n    width: 30px;\n    height: 30px;\n    align-items: center;\n    justify-content: center;\n    padding: 0;\n    color: var(--text-secondary);\n    background: transparent;\n    border: none;\n    border-radius: 50%;\n    cursor: pointer;\n    font-size: 22px;\n    line-height: 1;\n}\n\n.bilibili-toolbox-export-close:hover {\n    color: var(--text-primary);\n    background: var(--tint);\n}\n\n.bilibili-toolbox-export-text {\n    width: 100%;\n    height: min(560px, 72vh);\n    min-height: 0;\n    padding: 14px;\n    resize: vertical;\n    box-sizing: border-box;\n    color: var(--text-primary);\n    background: var(--bg-deepest);\n    border: none;\n    outline: none;\n    font-family: Consolas, \"Courier New\", monospace;\n    font-size: 13px;\n    line-height: 1.5;\n}\n\n.bilibili-toolbox-export-footer {\n    display: flex;\n    min-height: 52px;\n    align-items: center;\n    justify-content: space-between;\n    gap: 12px;\n    padding: 8px 12px;\n    border-top: 1px solid var(--border-subtle);\n}\n\n.bilibili-toolbox-export-status {\n    color: var(--text-secondary);\n    font-size: 12px;\n    line-height: 1.4;\n}\n\n.bilibili-toolbox-export-status.is-error {\n    color: var(--error);\n}\n\n.bilibili-toolbox-export-actions {\n    display: flex;\n    flex-shrink: 0;\n    align-items: center;\n    gap: 8px;\n}\n\n.bilibili-toolbox-export-clipboard,\n.bilibili-toolbox-export-confirm {\n    flex-shrink: 0;\n    padding: 8px 18px;\n    color: var(--acc-ink);\n    background: var(--acc);\n    border: none;\n    border-radius: var(--radius-pill);\n    cursor: pointer;\n    font-size: 13px;\n    font-weight: 600;\n}\n\n.bilibili-toolbox-export-clipboard:hover,\n.bilibili-toolbox-export-confirm:hover {\n    background: var(--acc-hover);\n}\n\n/* ===== Favorite list items ===== */\n.bilibili-fav-item-link {\n    display: block;\n    text-decoration: none;\n    color: inherit;\n    width: 100%;\n    min-width: 0;\n    position: relative;\n}\n\n.bilibili-fav-item {\n    display: flex;\n    flex-direction: column;\n    align-items: center;\n    padding: 8px 6px 10px;\n    border-radius: var(--radius-md);\n    transition: background .16s, transform .16s, box-shadow .16s;\n    text-align: center;\n    position: relative;\n    overflow: hidden;\n    height: 88px;\n    box-sizing: border-box;\n    background: var(--bg-surface);\n}\n\n.bilibili-fav-item[data-readlist=\"true\"] { padding: 0; }\n\n.bilibili-fav-item-link:is(:hover, :focus-visible) .bilibili-fav-item {\n    transform: translateY(-2px);\n    background: var(--tint);\n    box-shadow: var(--shadow-card);\n}\n\n.bilibili-fav-item-info {\n    display: flex;\n    flex-direction: column;\n    align-items: center;\n    width: 100%;\n    height: 100%;\n    position: relative;\n    z-index: 1;\n}\n\n.bilibili-fav-item[data-readlist=\"true\"] .bilibili-fav-item-info {\n    padding: 0;\n    overflow: hidden;\n    border-radius: inherit;\n}\n\n/* ===== Avatar — round, no border ===== */\n.bilibili-fav-avatar {\n    width: 44px;\n    height: 44px;\n    border-radius: 50%;\n    object-fit: cover;\n    position: relative;\n    z-index: 1;\n    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);\n}\n\n.bilibili-fav-avatar.square {\n    border-radius: var(--radius-md);\n}\n\n.bilibili-fav-avatar.cover {\n    display: block;\n    width: 100%;\n    height: 100%;\n    border-radius: var(--radius-md);\n    box-shadow: none;\n    position: absolute;\n    inset: 0;\n}\n\n/* ===== Name label ===== */\n.bilibili-fav-name {\n    font-size: 12px;\n    color: var(--text-primary);\n    font-weight: 500;\n    max-width: 100%;\n    overflow: hidden;\n    text-overflow: ellipsis;\n    white-space: nowrap;\n    position: relative;\n    z-index: 1;\n    margin-top: 6px;\n}\n\n.bilibili-fav-item[data-readlist=\"true\"] .bilibili-fav-name {\n    position: absolute;\n    bottom: 0;\n    left: 0;\n    right: 0;\n    color: #fff;\n    background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));\n    padding: 20px 8px 8px;\n    border-radius: 0 0 var(--radius-md) var(--radius-md);\n    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);\n    font-weight: 600;\n}\n\n/* The remove action exists only in management mode, outside the card link. */\n.bilibili-fav-managed-item { min-width: 0; }\n.bilibili-fav-delete {\n    width: 100%;\n    min-height: 44px;\n    font-size: 14px;\n    color: var(--error);\n    background: var(--bg-elevated);\n    border: none;\n    border-radius: var(--radius-md);\n    cursor: pointer;\n}\n.bilibili-fav-delete:hover { background: var(--bg-deepest); }\n\n.bilibili-fav-undo {\n    position: fixed;\n    z-index: 1000001;\n    bottom: max(12px, env(safe-area-inset-bottom));\n    right: max(88px, calc(env(safe-area-inset-right) + 76px));\n    max-width: calc(100vw - 126px);\n    display: flex;\n    align-items: center;\n    padding: 4px 8px 4px 14px;\n    color: var(--text-primary);\n    background: var(--bg-elevated);\n    border-radius: var(--radius-md);\n    box-shadow: var(--shadow-heavy);\n    font: 14px/1.4 var(--font);\n}\n.bilibili-fav-undo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.bilibili-fav-undo button {\n    flex: none;\n    min-width: 54px;\n    min-height: 44px;\n    color: var(--acc-hover);\n    border: none;\n    background: transparent;\n    font-weight: 600;\n    cursor: pointer;\n}\n\n/* ===== Dynamic filter visibility ===== */\n.bilibili-toolbox-dynamic-filter-active .bili-dyn-list__item:not(.bilibili-toolbox-dynamic-filter-ready),\n.bilibili-toolbox-dynamic-filter-active .bili-dyn-item:not(.bilibili-toolbox-dynamic-filter-ready),\n.bilibili-toolbox-dynamic-filter-active .bili-opus-view:not(.bilibili-toolbox-dynamic-filter-ready),\n.bilibili-toolbox-hide-forward-dynamic { display: none !important; }\n\n/* ══════════════════════════════════════ */\n\n/* ===== content-reader.css ===== */\n/* Reader chrome floats above the full-viewport image layer. */\n.comic-entry-btn {\n    position: fixed;\n    bottom: max(16px, env(safe-area-inset-bottom));\n    right: 20px;\n    z-index: 9999;\n    display: grid;\n    place-items: center;\n    width: 50px;\n    height: 50px;\n    padding: 0;\n    cursor: pointer;\n    background: var(--acc);\n    color: var(--acc-ink);\n    border: none;\n    border-radius: 16px;\n    box-shadow: var(--shadow-float);\n    transition: transform .16s ease;\n}\n.comic-entry-btn-touch { right: max(16px, env(safe-area-inset-right)); width: 54px; }\n.comic-entry-btn:hover { transform: translateY(-2px); }\n.comic-entry-btn .bpr-icon, #bilibili-fav-float-btn .bpr-icon { width: 24px; height: 24px; }\n\n#comic-reader-overlay {\n    position: fixed;\n    font: 14px/1.5 var(--font);\n    inset: 0;\n    background: var(--bg-deepest);\n    z-index: 10000;\n    display: flex;\n    flex-direction: column;\n    align-items: center;\n    justify-content: center;\n    overflow: hidden;\n    touch-action: none;\n    overscroll-behavior: none;\n    isolation: isolate;\n}\n\n.comic-page-stage {\n    position: absolute;\n    inset: 0;\n    overflow: hidden;\n    pointer-events: none;\n}\n.comic-page-current { pointer-events: auto; }\n.comic-page-neighbor { visibility: hidden; }\n.comic-page-loading {\n    position: absolute;\n    inset: 0;\n    display: grid;\n    place-items: center;\n    color: var(--text-primary);\n    font-size: 14px;\n}\n\n.comic-img-container,\n.comic-swipe-images {\n    position: absolute;\n    inset: 0;\n    z-index: 0;\n    display: flex;\n    width: 100%;\n    height: 100%;\n    align-items: center;\n    justify-content: center;\n    gap: 4px;\n    padding: 0;\n    margin: 0;\n    cursor: grab;\n    touch-action: none;\n    transform-origin: center center;\n    min-width: 0;\n    min-height: 0;\n}\n\n.comic-img-container.is-grabbing,\n.comic-img-container.is-grabbing img { cursor: grabbing; }\n\n.comic-img-container img,\n.comic-swipe-images img {\n    filter: var(--comic-image-filter, none);\n}\n\n/* Floating toolbars */\n.comic-controls, .comic-settings-controls, .comic-article-title {\n    box-sizing: border-box;\n    position: fixed;\n    display: flex;\n    align-items: center;\n    background: var(--bg-elevated);\n    padding: 5px;\n    border-radius: var(--radius-lg);\n    border: 1px solid var(--border-subtle);\n    color: var(--text-primary);\n    z-index: 10001;\n    transition: opacity .2s;\n    box-shadow: var(--shadow-heavy);\n}\n.comic-controls.is-hidden, .comic-settings-controls.is-hidden,\n#comic-reader-overlay:has(.comic-controls.is-hidden) .comic-article-title {\n    opacity: 0;\n    pointer-events: none;\n    visibility: hidden;\n    transition: opacity .2s, visibility 0s .2s;\n}\n.comic-settings-controls, .comic-article-title { top: max(16px, env(safe-area-inset-top)); }\n.comic-settings-controls { right: max(16px, env(safe-area-inset-right)); }\n.comic-article-title {\n    left: max(16px, env(safe-area-inset-left));\n    max-width: min(42vw, 520px);\n    padding: 12px 16px;\n    font: 600 14px/1.5 var(--font);\n    pointer-events: none;\n}\n.comic-article-title span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }\n.comic-controls {\n    bottom: max(18px, env(safe-area-inset-bottom));\n    left: 50%;\n    transform: translateX(-50%);\n    width: min(840px, calc(100% - 32px));\n    font-variant-numeric: tabular-nums;\n}\n.comic-reader-row { display: flex; align-items: center; justify-content: center; }\n.comic-reader-row:first-child { flex: 1; min-width: 0; }\n.comic-reader-row + .comic-reader-row::before {\n    content: \"\";\n    height: 22px;\n    margin: 0 7px;\n    border-left: 1px solid var(--border-subtle);\n}\n.comic-page-slider {\n    flex: 1;\n    min-width: 0;\n    width: 0;\n    margin: 0 10px;\n    padding: 0;\n    height: 44px;\n    accent-color: var(--acc);\n    cursor: pointer;\n    background: transparent;\n    touch-action: none;\n}\n@supports selector(input::-webkit-slider-thumb) {\n    .comic-page-slider { appearance: none; }\n    .comic-page-slider::-webkit-slider-runnable-track {\n        height: 4px;\n        border-radius: 4px;\n        background: linear-gradient(to right, var(--acc) var(--bpr-progress, 0%), var(--border-strong) 0);\n    }\n    .comic-page-slider::-webkit-slider-thumb {\n        appearance: none;\n        width: 14px;\n        height: 14px;\n        margin-top: -5px;\n        border-radius: 50%;\n        background: var(--acc);\n        box-shadow: var(--shadow-card);\n    }\n}\n.comic-page-info[data-preview] { position: relative; }\n.comic-page-info[data-preview]::after { content: attr(data-preview); color: var(--acc); position: absolute; }\n.comic-page-info[data-preview] .comic-page-display { visibility: hidden; }\n\n.comic-load-panel:not([hidden]) {\n    position: absolute;\n    top: 50%;\n    left: 50%;\n    transform: translate(-50%, -50%);\n    z-index: 10001;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    flex-wrap: wrap;\n    gap: 10px;\n    width: max-content;\n    max-width: calc(100% - 32px);\n    box-sizing: border-box;\n    padding: 16px;\n    border-radius: var(--radius-lg);\n    color: var(--text-primary);\n    background: var(--bg-overlay);\n    font: 14px/1.5 var(--font);\n    text-align: center;\n}\n.comic-load-panel span { width: 100%; }\n.comic-load-panel button:not([hidden]) { min-height: 44px; }\n.comic-load-panel button:first-of-type { background: var(--acc); color: var(--acc-ink); }\n#comic-reader-overlay .comic-load-panel [hidden],\n#comic-reader-overlay .comic-load-panel[hidden] { display: none; }\n#comic-reader-overlay:focus { outline: none; }\n\n.comic-settings-panel {\n    box-sizing: border-box;\n    position: fixed;\n    left: 50%;\n    top: 50%;\n    z-index: 10002;\n    width: min(426px, calc(100vw - 24px));\n    max-height: calc(100dvh - 24px);\n    overflow-y: auto;\n    overscroll-behavior: contain;\n    padding: 20px;\n    color: var(--text-primary);\n    background: var(--bg-overlay);\n    border: 1px solid var(--border-subtle);\n    border-radius: 22px;\n    box-shadow: var(--shadow-heavy);\n    transform: translate(-50%, -50%);\n    opacity: 0;\n    visibility: hidden;\n}\n.comic-settings-panel.show { opacity: 1; visibility: visible; }\n.comic-settings-header, .comic-themes {\n    display: flex;\n    align-items: center;\n    justify-content: space-between;\n    gap: 4px;\n}\n.comic-settings-heading { color: inherit; margin: 0; font: 600 18px/1.4 var(--font); }\n.comic-themes { background: var(--bg-deepest); padding: 3px; border-radius: 14px; }\n.comic-theme {\n    border: none;\n    border-radius: 11px;\n    min-width: 46px;\n    min-height: 44px;\n    background: transparent;\n    color: var(--text-secondary);\n    font: 500 13px/1 var(--font);\n    padding: 0 10px;\n    cursor: pointer;\n}\n.comic-theme[aria-pressed=\"true\"] { color: var(--acc-ink); background: var(--acc); font-weight: 600; }\n.comic-settings-group {\n    display: flex;\n    align-items: center;\n    gap: 8px;\n    font: 600 13px/1.35 var(--font);\n    margin: 17px 0 8px;\n    color: var(--text-primary);\n}\n.comic-settings-group::before { content: \"\"; width: 3px; height: 12px; border-radius: 3px; background: var(--acc); }\n.comic-settings-grid {\n    display: grid;\n    grid-template-columns: repeat(2, minmax(0, 1fr));\n    gap: 8px;\n}\n.comic-setting-btn, .comic-transition-toggle {\n    box-sizing: border-box;\n    min-width: 0;\n    min-height: 44px;\n    border: 1px solid var(--border-subtle);\n    border-radius: var(--radius-md);\n    background: var(--bg-surface);\n    color: var(--text-primary);\n    font-family: var(--font);\n    cursor: pointer;\n    touch-action: manipulation;\n    transition: border-color .15s;\n}\n.comic-setting-btn {\n    display: flex;\n    flex-direction: column;\n    align-items: flex-start;\n    justify-content: center;\n    gap: 3px;\n    padding: 11px 14px;\n    text-align: left;\n}\n.comic-setting-label { font-size: 12px; line-height: 1.3; opacity: .8; white-space: nowrap; }\n.comic-setting-value { font-size: 15px; font-weight: 600; line-height: 1.35; white-space: nowrap; }\n.comic-setting-value[data-mark]::before { content: attr(data-mark); margin-right: .4em; }\n.comic-setting-btn[data-value=\"black\"], .comic-setting-btn[data-value=\"darkGray\"] { color: #f5f5f6; }\n.comic-setting-btn[data-value=\"white\"], .comic-setting-btn[data-value=\"lightGray\"] { color: #202024; }\n.comic-setting-btn[data-value=\"warm\"] { background: #f3d9b6; color: #382a1b; }\n.comic-setting-btn[data-value=\"grayscale\"] { background: #595959; color: white; }\n.comic-animation-card { display: flex; gap: 2px; }\n.comic-animation-card \u003e .comic-setting-btn { flex: 1; border-radius: 12px 4px 4px 12px; }\n.comic-transition-toggle {\n    flex: 0 0 46px;\n    padding: 2px;\n    border-radius: 4px 12px 12px 4px;\n    font-size: 12px;\n    line-height: 1.55;\n    white-space: pre-line;\n}\n.comic-transition-toggle[aria-checked=\"true\"],\n.comic-setting-btn[data-preference-key=\"tapPageNavigation\"][aria-pressed=\"true\"] .comic-setting-value { color: var(--acc); }\n.comic-transition-toggle[aria-checked=\"true\"] { background: var(--tint); font-weight: 600; }\n@media (hover: hover) {\n    .comic-setting-btn:hover, .comic-transition-toggle:hover { border-color: var(--acc); }\n}\n#comic-reader-overlay :is(button, input):focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }\n@media (max-width: 420px), (max-height: 520px) {\n    .comic-settings-panel { padding: 12px; }\n    .comic-settings-grid { gap: 6px; }\n    .comic-setting-btn { padding: 7px 9px; }\n    .comic-settings-group { margin: 10px 0 6px; }\n    .comic-theme { padding: 0 7px; }\n}\n@media (max-height: 480px) and (min-width: 540px) {\n    .comic-settings-panel { width: min(720px, calc(100vw - 24px)); }\n    .comic-settings-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }\n    .comic-setting-btn { padding: 6px; }\n}\n\n/* Thumbnail navigation stays separate from the full-size image cache. */\n#comic-reader-overlay.thumbnails-open { touch-action: pan-y; }\n.comic-thumbnails-panel:not([open]) { display: none; }\n.comic-thumbnails-panel {\n    position: fixed;\n    inset: 0;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    width: 100%;\n    height: 100%;\n    max-width: none;\n    max-height: none;\n    margin: 0;\n    padding: 12px;\n    box-sizing: border-box;\n    border: 0;\n    background: transparent;\n    touch-action: pan-y;\n}\n.comic-thumbnails-panel::backdrop { background: rgba(0, 0, 0, .55); }\n.comic-thumbnails-dialog {\n    box-sizing: border-box;\n    display: flex;\n    flex-direction: column;\n    width: min(720px, 100%);\n    max-height: 80%;\n    padding: 18px;\n    border: 1px solid var(--border-subtle);\n    border-radius: var(--radius-lg);\n    background: var(--bg-elevated);\n    color: var(--text-primary);\n    box-shadow: var(--shadow-heavy);\n}\n.comic-thumbnails-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }\n.comic-thumbnails-header h2 { margin: 0 auto 0 0; font: 600 16px/1.4 var(--font); color: inherit; }\n.comic-thumbnails-grid {\n    position: relative;\n    display: grid;\n    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));\n    gap: 10px;\n    min-height: 0;\n    overflow-y: auto;\n    overscroll-behavior: contain;\n    touch-action: pan-y;\n    padding: 4px;\n    scrollbar-gutter: stable;\n}\n.comic-thumbnail {\n    display: flex;\n    flex-direction: column;\n    gap: 6px;\n    min-width: 0;\n    padding: 6px;\n    border: 2px solid transparent;\n    border-radius: 10px;\n    background: var(--bg-surface);\n    color: var(--text-primary);\n    cursor: pointer;\n    font: inherit;\n    touch-action: pan-y;\n}\n.comic-thumbnail-preview {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    width: 100%;\n    height: 132px;\n    overflow: hidden;\n    border-radius: 4px;\n    background: var(--bg-deepest);\n    color: var(--text-secondary);\n    font-size: 12px;\n}\n.comic-thumbnail-preview img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }\n.comic-thumbnail-number { font-size: 13px; line-height: 20px; }\n.comic-thumbnail:hover { background: var(--tint); }\n.comic-thumbnail.is-current { border-color: var(--acc); background: var(--tint); }\n.comic-thumbnail.is-current .comic-thumbnail-number { color: var(--acc-hover); font-weight: 700; }\n.comic-thumbnail:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 1px; }\n@media (max-width: 480px) {\n    .comic-thumbnails-dialog { padding: 12px; max-height: 90%; }\n    .comic-thumbnails-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }\n    .comic-thumbnail-preview { height: 110px; }\n}\n\n/* The dialog retains keyboard focus and the same on-demand cards in either layout. */\n#comic-reader-overlay.thumbnails-open:has(.is-film),\n.comic-thumbnails-panel.is-film, .is-film .comic-thumbnails-grid,\n.is-film .comic-thumbnail { touch-action: pan-x; }\n.comic-thumbnails-panel.is-film { align-items: flex-end; }\n.comic-thumbnails-panel.is-film::backdrop { background: linear-gradient(transparent 45%, #0c091b61); }\n.is-film .comic-thumbnails-dialog { width: min(900px, 100%); padding: 8px 14px 12px; max-height: 100%; }\n.is-film .comic-thumbnails-grid {\n    grid-template-columns: none;\n    grid-auto-flow: column;\n    grid-auto-columns: 96px;\n    gap: 8px;\n    overflow-x: auto;\n    overflow-y: hidden;\n    scrollbar-gutter: auto;\n    scrollbar-width: thin;\n    scrollbar-color: var(--border-strong) transparent;\n    padding-bottom: 8px;\n}\n.is-film .comic-thumbnail { padding: 3px; gap: 1px; }\n.is-film .comic-thumbnail-preview { height: clamp(60px, 14dvh, 108px); }\n#comic-reader-overlay .comic-thumbnail-preview img { cursor: inherit; box-shadow: none; }\n\n.comic-page-info {\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n    gap: 4px;\n    font-size: 14px;\n    min-width: 68px;\n    min-height: 44px;\n    padding: 0 2px;\n    color: var(--text-primary);\n    cursor: pointer;\n    white-space: nowrap;\n}\n\n.comic-page-display {\n    display: inline;\n    font-weight: 600;\n}\n\n.comic-page-input {\n    display: none;\n    width: 44px;\n    height: 32px;\n    padding: 0 8px;\n    color: var(--text-primary);\n    background: var(--bg-deepest);\n    border: 1px solid var(--border-subtle);\n    border-radius: var(--radius-pill);\n    font: inherit;\n    text-align: center;\n    outline: none;\n}\n\n.comic-page-input:focus {\n    border-color: var(--acc);\n    box-shadow: 0 0 0 2px rgba(251, 114, 153, 0.18);\n}\n\n.comic-page-range {\n    display: none;\n    color: var(--text-secondary);\n}\n\n.comic-page-info.is-editing {\n    cursor: text;\n    justify-content: flex-start;\n}\n\n.comic-page-info.is-editing .comic-page-display {\n    display: none;\n}\n\n.comic-page-info.is-editing .comic-page-input,\n.comic-page-info.is-editing .comic-page-range {\n    display: inline-flex;\n}\n\n.comic-btn {\n    box-sizing: border-box;\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n    gap: 6px;\n    min-width: 44px;\n    min-height: 44px;\n    padding: 0 12px;\n    cursor: pointer;\n    background: transparent;\n    color: var(--text-primary);\n    border: none;\n    border-radius: 12px;\n    font: 500 14px/1.3 var(--font);\n    white-space: nowrap;\n    transition: background .15s, color .15s;\n}\n.comic-reader-row:first-child .comic-btn:not([data-caption]) { color: var(--text-secondary); padding: 0; }\n.comic-btn[data-caption] { color: var(--acc); }\n.comic-btn[data-caption]:last-child .bpr-icon { order: 1; }\n@media (min-width: 800px) {\n    .comic-btn[data-caption]::after { content: attr(data-caption); }\n}\n@media (hover: hover) {\n    .comic-btn:enabled:hover, .comic-theme[aria-pressed=\"false\"]:hover { background: var(--tint); color: var(--acc); }\n}\n.comic-btn:disabled { opacity: .5; cursor: default; }\n.comic-btn.active { background: var(--tint); color: var(--acc); }\n.comic-btn:active { background: var(--border-subtle); }\n\n/* ===== Reader toast ===== */\n.comic-toast {\n    position: fixed;\n    left: 50%;\n    transform: translateX(-50%);\n    padding: 8px 16px;\n    border-radius: var(--radius-pill);\n    font-size: 13px;\n    font-weight: 500;\n    color: var(--text-primary);\n    z-index: 10004;\n    opacity: 0;\n    transition: opacity 0.2s;\n    pointer-events: none;\n    background: var(--bg-overlay);\n    border: 1px solid var(--border-subtle);\n    box-shadow: var(--shadow-card);\n    top: 18px;\n}\n\n.comic-toast.is-visible { opacity: 1; }\n\n.comic-toast.is-error { color: white; background: rgba(180, 40, 40, 0.94); }\n\n/* ===== Reader images ===== */\n#comic-reader-overlay img {\n    cursor: grab;\n    display: block;\n    max-width: none;\n    max-height: none;\n    object-fit: contain;\n    box-shadow: 0 0 18px #100f191a;\n    touch-action: none;\n    user-select: none;\n    -webkit-user-drag: none;\n    flex-shrink: 0;\n}\n\n/* ===== Screenshot selection ===== */\n.comic-selection-overlay {\n    position: fixed;\n    inset: 0;\n    z-index: 10003;\n    display: none;\n    cursor: crosshair;\n    touch-action: none;\n    isolation: isolate;\n    background: rgba(10,10,10,0.01);\n}\n\n.comic-selection-hint {\n    position: fixed;\n    top: 18px;\n    right: 92px;\n    z-index: 3;\n    box-sizing: border-box;\n    width: 236px;\n    max-width: calc(100vw - 110px);\n    padding: 10px 12px;\n    border-radius: var(--radius-md);\n    background: var(--bg-overlay);\n    color: var(--text-primary);\n    font-size: 13px;\n    line-height: 1.45;\n    text-align: left;\n    pointer-events: none;\n    border: 1px solid var(--border-subtle);\n    box-shadow: var(--shadow-card);\n}\n\n.comic-selection-toolbar {\n    position: fixed;\n    top: 18px;\n    right: 18px;\n    z-index: 4;\n    display: flex;\n    flex-direction: column;\n    width: 64px;\n    max-height: calc(100vh - 36px);\n    overflow-y: auto;\n    gap: 10px;\n    align-items: stretch;\n}\n\n.comic-selection-action {\n    box-sizing: border-box;\n    min-width: 64px;\n    min-height: 44px;\n    flex-shrink: 0;\n    padding: 10px 12px;\n    border: none;\n    border-radius: var(--radius-pill);\n    color: #fff;\n    font-size: 13px;\n    line-height: 1.3;\n    cursor: pointer;\n    box-shadow: 0 4px 12px rgba(0,0,0,0.25);\n}\n\n.comic-selection-copy { background: var(--acc); color: var(--acc-ink); }\n.comic-selection-download { background: #287f55; }\n.comic-selection-full { background: #3467a8; }\n.comic-selection-cancel { background: #d33; }\n\n.comic-selection-action:disabled {\n    opacity: 0.45;\n    cursor: not-allowed;\n}\n\n.comic-selection-box {\n    position: absolute;\n    z-index: 1;\n    display: none;\n    border: 2px dashed var(--acc);\n    background: var(--tint);\n    box-shadow: 0 0 0 1px rgba(255,255,255,0.25) inset;\n    cursor: move;\n    pointer-events: auto;\n}\n\n.comic-sel-handle {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    pointer-events: auto;\n    display: none;\n    z-index: 2;\n    transform: translate(-50%,-50%);\n    touch-action: none;\n}\n.comic-selection-box.has-valid-selection .comic-sel-handle { display: block; }\n\n.comic-sel-handle::after {\n    content: \"\";\n    position: absolute;\n    left: 50%;\n    top: 50%;\n    width: 12px;\n    height: 12px;\n    background: var(--acc);\n    border: 2px solid #fff;\n    border-radius: 50%;\n    box-shadow: 0 1px 4px rgba(0,0,0,0.4);\n    transform: translate(-50%,-50%);\n}\n\n.comic-sel-handle[data-dir=\"n\"],\n.comic-sel-handle[data-dir=\"s\"] {\n    width: max(28px, calc(100% - 40px));\n}\n\n.comic-sel-handle[data-dir=\"e\"],\n.comic-sel-handle[data-dir=\"w\"] {\n    height: max(28px, calc(100% - 40px));\n}\n\n.comic-sel-handle[data-dir=\"nw\"],\n.comic-sel-handle[data-dir=\"ne\"],\n.comic-sel-handle[data-dir=\"se\"],\n.comic-sel-handle[data-dir=\"sw\"] {\n    width: 34px;\n    height: 34px;\n    z-index: 3;\n}\n\n@media (hover: none), (pointer: coarse) {\n    .comic-sel-handle { width: 36px; height: 36px; }\n    .comic-sel-handle[data-dir=\"n\"], .comic-sel-handle[data-dir=\"s\"] {\n        width: max(36px, calc(100% - 48px));\n    }\n    .comic-sel-handle[data-dir=\"e\"], .comic-sel-handle[data-dir=\"w\"] {\n        height: max(36px, calc(100% - 48px));\n    }\n    .comic-sel-handle[data-dir=\"nw\"], .comic-sel-handle[data-dir=\"ne\"],\n    .comic-sel-handle[data-dir=\"se\"], .comic-sel-handle[data-dir=\"sw\"] {\n        width: 44px;\n        height: 44px;\n    }\n}\n\n@media (max-width: 799px) {\n    .comic-article-title { display: none; }\n    .comic-controls { width: min(680px, calc(100% - 16px)); bottom: max(8px, env(safe-area-inset-bottom)); }\n    .comic-settings-controls { top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); }\n    .comic-btn { padding: 0 9px; gap: 4px; }\n    .comic-page-slider { margin: 0 6px; }\n}\n@media (max-width: 639px) {\n    .comic-controls { width: min(460px, calc(100% - 16px)); flex-direction: column; }\n    .comic-reader-row { width: 100%; }\n    .comic-reader-row + .comic-reader-row { border-top: 1px solid var(--border-subtle); }\n    .comic-reader-row + .comic-reader-row::before { display: none; }\n    .comic-reader-row + .comic-reader-row button { flex: 1; }\n    .comic-settings-controls { left: 50%; right: auto; transform: translateX(-50%); }\n    .comic-page-info { font-size: 13px; min-width: 56px; }\n    .comic-page-slider { min-width: 44px; }\n}\n@media (max-width: 370px) {\n    .comic-btn { padding-inline: 5px; font-size: 13px; }\n    .comic-controls { padding-inline: 2px; }\n    .comic-page-slider { margin-inline: 2px; }\n    .comic-page-info { font-size: 12px; max-width: calc(100% - 228px); }\n    .comic-page-display { text-align: center; white-space: normal; }\n    .comic-page-input { box-sizing: border-box; width: 54px; padding-inline: 2px; }\n    .comic-thumbnails-header { gap: 4px; }\n}\n\n@media (prefers-reduced-motion: reduce) {\n    #comic-reader-overlay :is(.comic-controls, .comic-settings-controls, .comic-article-title, .comic-btn),\n    .comic-entry-btn, #bilibili-fav-float-btn, .bilibili-fav-item { transition: none; }\n}\n\n#comic-reader-overlay.reader-compact .comic-toast {\n    top: 12px;\n    max-width: calc(100vw - 24px);\n}\n\n#comic-reader-overlay.reader-compact .comic-selection-hint {\n    top: 12px;\n    right: 86px;\n    max-width: calc(100vw - 98px);\n    font-size: 12px;\n}\n\n#comic-reader-overlay.reader-compact .comic-selection-toolbar {\n    top: 12px;\n    right: 12px;\n    max-height: calc(100vh - 24px);\n}\n\n#comic-reader-overlay.reader-compact .comic-selection-action {\n    padding: 10px 12px;\n    font-size: 12px;\n}\n\n@media (hover: none), (pointer: coarse) {\n    #comic-reader-overlay.reader-compact .comic-selection-hint { text-align: left; }\n}\n\n/* ===== content-responsive.css ===== */\n@media (hover: none), (pointer: coarse) {\r\n    #bilibili-fav-float-btn.bilibili-fav-touch {\r\n        bottom: max(76px, env(safe-area-inset-bottom));\r\n        right: max(16px, env(safe-area-inset-right));\r\n        width: 54px;\r\n        height: 54px;\r\n        font-size: 24px;\r\n        opacity: 1 !important;\r\n        visibility: visible !important;\r\n    }\r\n\r\n    #bilibili-fav-panel,\r\n    #bilibili-toolbox-settings-panel {\r\n        right: max(12px, env(safe-area-inset-right));\r\n        bottom: max(140px, calc(env(safe-area-inset-bottom) + 84px));\r\n        max-width: calc(100vw - 24px);\r\n        max-height: min(calc(100dvh - 152px), 560px);\r\n    }\r\n\r\n    .bilibili-fav-header {\r\n        gap: 4px;\r\n        padding: 8px;\r\n    }\r\n\r\n    .bilibili-fav-header-actions {\r\n        gap: 4px;\r\n        flex-shrink: 0;\r\n    }\r\n    .bilibili-fav-manage, .bilibili-fav-add-btn, .bilibili-fav-control-btn {\r\n        min-width: 44px;\r\n        min-height: 44px;\r\n        padding-inline: 7px;\r\n    }\r\n\r\n    .bilibili-fav-control-btn {\r\n        display: inline-flex;\r\n        align-items: center;\r\n        justify-content: center;\r\n    }\r\n\r\n    .bilibili-toolbox-export-btn,\r\n    .bilibili-toolbox-import-btn {\r\n        min-height: 44px;\r\n    }\r\n\r\n    .bilibili-fav-content {\r\n        max-height: min(52vh, 420px);\r\n    }\r\n\r\n    .bilibili-fav-item-link {\r\n        touch-action: manipulation;\r\n    }\r\n}\r\n\r\n@media (max-height: 560px) {\r\n    #bilibili-fav-panel, #bilibili-toolbox-settings-panel {\r\n        bottom: max(10px, env(safe-area-inset-bottom));\r\n        right: calc(84px + env(safe-area-inset-right));\r\n        max-height: calc(100dvh - 20px - env(safe-area-inset-bottom) - env(safe-area-inset-top));\r\n        max-width: calc(100vw - 96px - env(safe-area-inset-right) - env(safe-area-inset-left));\r\n    }\r\n    .bilibili-toolbox-control-actions { padding: 8px 12px; }\r\n    .bilibili-toolbox-control-content { padding: 10px 12px; }\r\n    .bilibili-fav-content { max-height: none; }\r\n    .bilibili-fav-header-actions { flex-wrap: wrap; max-width: 100%; }\r\n    .bilibili-fav-undo { bottom: auto; top: 10px; }\r\n    body:has(.bilibili-fav-undo) #bilibili-fav-panel {\r\n        max-height: calc(100dvh - 80px - env(safe-area-inset-bottom));\r\n    }\r\n}\r\n\r\n@media (max-height: 560px) and (min-width: 568px) {\r\n    #bilibili-toolbox-settings-panel { width: 544px; }\r\n    .bilibili-toolbox-control-content {\r\n        display: grid;\r\n        grid-template-columns: repeat(2, minmax(0, 1fr));\r\n    }\r\n    .bilibili-toolbox-control-section { min-width: 0; }\r\n    .bilibili-toolbox-keyword-input { min-width: 0; }\r\n}\r\n\n";
+    const css = "/* ===== content-base.css ===== */\n/* Keep the palette local to the reader and toolbox, including top-layer dialogs. */\n:where(#comic-reader-overlay, .comic-entry-btn, #bilibili-fav-float-btn, #bilibili-fav-panel,\n       #bilibili-toolbox-settings-panel, .bilibili-fav-undo, .bilibili-toolbox-export-dialog) {\n    --acc: #ff92b2;\n    --acc-hover: #ffabc3;\n    --acc-ink: #361325;\n    --bg-deepest: #19191e;\n    --bg-surface: #323238;\n    --bg-elevated: #29292f;\n    --bg-overlay: #242429;\n    --text-primary: #ffffff;\n    --text-secondary: #c9c8d1;\n    --text-muted: #acabb7;\n    --border-subtle: #ffffff20;\n    --border-strong: #ffffff42;\n    --error: #ff919c;\n    --success: #85dfba;\n    --shadow-heavy: 0 10px 32px #0e0d172b, 0 2px 6px #08071414;\n    --shadow-card: 0 3px 10px #140d201a;\n    --shadow-float: 0 4px 16px color-mix(in srgb, var(--acc) 32%, transparent);\n    --tint: color-mix(in srgb, var(--acc) 13%, transparent);\n    --radius-sm: 8px;\n    --radius-md: 12px;\n    --radius-lg: 18px;\n    --radius-pill: 999px;\n    --font: -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei UI\", sans-serif;\n    color-scheme: dark;\n}\n\n:where(#comic-reader-overlay[data-bpr-theme=\"light\"]),\n:root[data-bpr-theme=\"light\"] :where(.comic-entry-btn, #bilibili-fav-float-btn, #bilibili-fav-panel,\n       #bilibili-toolbox-settings-panel, .bilibili-fav-undo, .bilibili-toolbox-export-dialog) {\n    --acc: #bf3262;\n    --acc-hover: #a52050;\n    --acc-ink: #fff;\n    --bg-deepest: #f1edf1;\n    --bg-surface: #f8f5f7;\n    --bg-elevated: #fff;\n    --bg-overlay: #fff;\n    --text-primary: #29232c;\n    --text-secondary: #625965;\n    --text-muted: #786c77;\n    --border-subtle: #4c264219;\n    --border-strong: #4c264249;\n    --error: #b82142;\n    --success: #13674a;\n    color-scheme: light;\n}\n\n:where(#comic-reader-overlay[data-bpr-theme=\"paper\"]),\n:root[data-bpr-theme=\"paper\"] :where(.comic-entry-btn, #bilibili-fav-float-btn, #bilibili-fav-panel,\n       #bilibili-toolbox-settings-panel, .bilibili-fav-undo, .bilibili-toolbox-export-dialog) {\n    --acc: #a04422;\n    --acc-hover: #833416;\n    --acc-ink: #fff8ef;\n    --bg-deepest: #ede2cf;\n    --bg-surface: #f5ecdd;\n    --bg-elevated: #fffaf1;\n    --bg-overlay: #fffaf1;\n    --text-primary: #392e26;\n    --text-secondary: #665442;\n    --text-muted: #796653;\n    --border-subtle: #67442629;\n    --border-strong: #67442659;\n    --error: #a92332;\n    --success: #346032;\n    color-scheme: light;\n}\n\n/* Dragging or long-pressing controls should not start a text selection. */\n#comic-reader-overlay, #comic-reader-overlay *, .comic-entry-btn,\n#bilibili-fav-float-btn, #bilibili-fav-panel, #bilibili-toolbox-settings-panel,\n.bilibili-toolbox-export-dialog button, .bilibili-fav-undo button {\n    -webkit-user-select: none;\n    user-select: none;\n    -webkit-touch-callout: none;\n}\n#comic-reader-overlay .comic-page-input,\n#bilibili-toolbox-settings-panel .bilibili-toolbox-keyword-input,\n.bilibili-toolbox-export-dialog textarea {\n    -webkit-user-select: text;\n    user-select: text;\n    -webkit-touch-callout: default;\n}\n\n.bpr-icon {\n    display: block;\n    flex: none;\n    width: 18px;\n    height: 18px;\n    order: -1;\n    stroke: currentColor;\n    stroke-width: 1.75;\n    stroke-linecap: round;\n    stroke-linejoin: round;\n    fill: none;\n    pointer-events: none;\n}\n\n/* ===== content-toolbox.css ===== */\n/* ===== Floating star button ===== */\n#bilibili-fav-float-btn {\n    position: fixed;\n    bottom: 80px;\n    right: 20px;\n    width: 50px;\n    height: 50px;\n    background: var(--bg-elevated);\n    border: 1px solid var(--border-subtle);\n    box-sizing: border-box;\n    color: var(--acc);\n    border-radius: 16px;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    font-size: 24px;\n    cursor: pointer;\n    box-shadow: var(--shadow-heavy);\n    z-index: 999999;\n    transition: transform 0.2s, box-shadow 0.2s, opacity 0.3s, visibility 0.3s;\n    line-height: 1;\n    text-align: center;\n}\n\n#bilibili-fav-float-btn:hover {\n    transform: translateY(-2px);\n    box-shadow: var(--shadow-float);\n}\n\n#bilibili-fav-float-btn.dynamic-filter-active {\n    border-radius: var(--radius-sm);\n}\n\n#bilibili-fav-float-btn.bilibili-fav-video-hidden {\n    opacity: 0;\n}\n\n#bilibili-fav-float-btn.bilibili-fav-video-visible {\n    opacity: 1;\n}\n\n/* ===== Shared panel base ===== */\n#bilibili-fav-panel,\n#bilibili-toolbox-settings-panel {\n    position: fixed;\n    bottom: 140px;\n    right: 20px;\n    width: 280px;\n    box-sizing: border-box;\n    display: flex;\n    flex-direction: column;\n    max-width: calc(100vw - 32px);\n    max-height: calc(100dvh - 152px);\n    overflow-y: auto;\n    overscroll-behavior: contain;\n    background: var(--bg-overlay);\n    border-radius: var(--radius-lg);\n    box-shadow: var(--shadow-heavy);\n    z-index: 1000000;\n    opacity: 0;\n    visibility: hidden;\n    transition: opacity 0.2s, transform 0.2s, visibility 0.2s;\n    font-family: var(--font);\n    transform: translateY(10px);\n    color: var(--text-primary);\n    border: 1px solid var(--border-subtle);\n}\n\n#bilibili-fav-panel {\n    --bilibili-fav-columns: 2;\n    --bilibili-fav-item-width: 130px;\n    --bilibili-fav-list-gap: 6px;\n    --bilibili-fav-list-padding-x: 10px;\n    width: calc(\n        var(--bilibili-fav-columns) * var(--bilibili-fav-item-width)\n        + (var(--bilibili-fav-columns) - 1) * var(--bilibili-fav-list-gap)\n        + var(--bilibili-fav-list-padding-x) * 2\n        + 2px\n    );\n}\n\n#bilibili-toolbox-settings-panel {\n    width: 320px;\n    z-index: 1000001;\n}\n\n#bilibili-fav-panel.show,\n#bilibili-toolbox-settings-panel.show {\n    opacity: 1;\n    visibility: visible;\n    transform: translateY(0);\n}\n\n/* ===== Panel header ===== */\n.bilibili-fav-header {\n    display: flex;\n    flex: none;\n    flex-wrap: wrap;\n    gap: 4px;\n    justify-content: space-between;\n    align-items: center;\n    padding: 10px 16px;\n    border-bottom: 1px solid var(--border-subtle);\n    background: var(--bg-elevated);\n    color: var(--text-primary);\n    border-radius: var(--radius-lg) var(--radius-lg) 0 0;\n    font-weight: 600;\n    font-size: 14px;\n    letter-spacing: 0.3px;\n}\n\n.bilibili-fav-header-actions {\n    display: flex;\n    align-items: center;\n    gap: 6px;\n}\n\n/* ===== Panel content ===== */\n.bilibili-fav-content { max-height: 400px; overflow: auto; }\n\n.bilibili-fav-list {\n    padding: 8px var(--bilibili-fav-list-padding-x);\n    display: grid;\n    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--bilibili-fav-item-width)), 1fr));\n    gap: var(--bilibili-fav-list-gap);\n}\n\n.bilibili-fav-content::-webkit-scrollbar { width: 5px; }\n.bilibili-fav-content::-webkit-scrollbar-track { background: transparent; }\n.bilibili-fav-content::-webkit-scrollbar-thumb { background: var(--border-subtle); border-radius: 3px; }\n.bilibili-fav-content::-webkit-scrollbar-thumb:hover { background: var(--border-strong); }\n\n/* ===== Toolbox settings content ===== */\n.bilibili-toolbox-control-content {\n    min-height: 0;\n    overflow-y: auto;\n    overscroll-behavior: contain;\n    padding: 14px;\n    display: flex;\n    flex-direction: column;\n    gap: 14px;\n}\n\n.bilibili-toolbox-control-section {\n    display: flex;\n    flex: none;\n    flex-direction: column;\n    gap: 10px;\n}\n\n.bilibili-toolbox-section-title {\n    display: flex;\n    align-items: center;\n    gap: 10px;\n    font: 600 13px/1.35 var(--font);\n    color: var(--text-secondary);\n}\n.bilibili-toolbox-section-title::after {\n    content: \"\";\n    flex: 1;\n    height: 1px;\n    background: var(--border-subtle);\n}\n\n.bilibili-toolbox-control-row {\n    display: flex;\n    align-items: center;\n    justify-content: space-between;\n    gap: 12px;\n    padding: 12px 14px;\n    border-radius: var(--radius-md);\n    background: var(--bg-surface);\n    cursor: pointer;\n    border: 1px solid var(--border-subtle);\n}\n\n.bilibili-toolbox-control-row-stack {\n    align-items: stretch;\n    cursor: default;\n    flex-direction: column;\n    gap: 10px;\n}\n\n.bilibili-toolbox-control-copy {\n    display: flex;\n    flex-direction: column;\n    gap: 4px;\n    min-width: 0;\n}\n\n.bilibili-toolbox-control-title {\n    font-size: 14px;\n    font-weight: 600;\n    color: var(--text-primary);\n}\n\n.bilibili-toolbox-control-desc {\n    font-size: 12px;\n    color: var(--text-secondary);\n    line-height: 1.4;\n}\n\n.bilibili-toolbox-segmented {\n    display: grid;\n    grid-template-columns: repeat(4, minmax(0, 1fr));\n    gap: 4px;\n    padding: 3px;\n    border-radius: var(--radius-md);\n    background: var(--bg-deepest);\n    border: 1px solid var(--border-subtle);\n}\n\n.bilibili-toolbox-segmented button {\n    min-height: 30px;\n    padding: 0;\n    color: var(--text-secondary);\n    background: transparent;\n    border: none;\n    border-radius: var(--radius-sm);\n    cursor: pointer;\n    font: 600 13px/1 var(--font);\n}\n\n.bilibili-toolbox-segmented button:hover {\n    color: var(--text-primary);\n    background: var(--tint);\n}\n\n.bilibili-toolbox-segmented button.active {\n    color: var(--acc-ink);\n    background: var(--acc);\n}\n\n.bilibili-toolbox-keyword-input {\n    width: 100%;\n    min-height: 38px;\n    padding: 0 12px;\n    box-sizing: border-box;\n    color: var(--text-primary);\n    background: var(--bg-deepest);\n    border: 1px solid var(--border-subtle);\n    border-radius: var(--radius-md);\n    font-family: var(--font);\n    font-size: 13px;\n    outline: none;\n    transition: border-color 0.2s, box-shadow 0.2s, opacity 0.2s;\n}\n\n.bilibili-toolbox-keyword-input::placeholder {\n    color: var(--text-muted);\n}\n\n.bilibili-toolbox-keyword-input:focus {\n    border-color: var(--acc);\n    box-shadow: 0 0 0 2px rgba(251, 114, 153, 0.18);\n}\n\n/* ===== Toggle switch ===== */\n.bilibili-toolbox-switch {\n    position: relative;\n    width: 46px;\n    height: 28px;\n    flex-shrink: 0;\n}\n\n.bilibili-toolbox-switch input {\n    position: absolute;\n    inset: 0;\n    opacity: 0;\n    cursor: pointer;\n    margin: 0;\n}\n\n.bilibili-toolbox-switch-slider {\n    position: absolute;\n    inset: 0;\n    border-radius: var(--radius-pill);\n    background: var(--border-strong);\n    transition: background 0.2s;\n}\n\n.bilibili-toolbox-switch-slider::before {\n    content: \"\";\n    position: absolute;\n    top: 3px;\n    left: 3px;\n    width: 22px;\n    height: 22px;\n    border-radius: 50%;\n    background: #fff;\n    transition: transform 0.2s;\n    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);\n}\n\n.bilibili-toolbox-switch input:checked + .bilibili-toolbox-switch-slider {\n    background: var(--acc);\n}\n\n.bilibili-toolbox-switch input:checked + .bilibili-toolbox-switch-slider::before {\n    transform: translateX(18px);\n}\n\n/* ===== Empty state ===== */\n.bilibili-fav-empty { grid-column: 1 / -1; text-align: center; color: var(--text-muted); padding: 40px 20px; font-size: 14px; }\n\n/* ===== Toast message ===== */\n.bilibili-fav-msg { padding: 8px; text-align: center; font-size: 12px; display: none; }\n\n/* ===== Pill buttons (global) ===== */\n.bilibili-fav-add-btn,\n.bilibili-fav-control-btn,\n.bilibili-toolbox-export-btn,\n.bilibili-toolbox-import-btn {\n    padding: 10px 0;\n    font-size: 13px;\n    font-weight: 600;\n    border: none;\n    border-radius: var(--radius-pill);\n    cursor: pointer;\n    transition: color .16s, background .16s;\n    color: var(--text-primary);\n    letter-spacing: 0.3px;\n    flex: 1;\n}\n\n.bilibili-fav-add-btn {\n    padding: 8px 16px;\n    flex: none;\n}\n\n.bilibili-fav-control-btn {\n    display: none;\n    padding: 8px 12px;\n    flex: none;\n}\n\n.bilibili-fav-manage {\n    padding: 8px;\n    border: 0;\n    border-radius: var(--radius-pill);\n    color: var(--text-primary);\n    background: transparent;\n    cursor: pointer;\n    font: 600 13px/1 var(--font);\n}\n.bilibili-fav-manage:hover, .bilibili-fav-manage[aria-pressed=\"true\"] { background: var(--tint); color: var(--acc); }\n\n/* Primary pill — accent fill */\n.bilibili-fav-add-btn,\n.bilibili-fav-control-btn,\n.bilibili-toolbox-export-btn {\n    background: var(--acc);\n    color: var(--acc-ink);\n}\n\n.bilibili-fav-add-btn:hover,\n.bilibili-fav-control-btn:hover,\n.bilibili-toolbox-export-btn:hover {\n    background: var(--acc-hover);\n}\n\n/* Secondary pill — dark fill */\n.bilibili-toolbox-import-btn {\n    background: var(--bg-elevated);\n    border: 1px solid var(--border-strong);\n}\n\n.bilibili-toolbox-import-btn:hover {\n    background: var(--tint);\n}\n\n/* ===== Button group layout ===== */\n.bilibili-toolbox-control-actions {\n    display: flex;\n    flex: none;\n    gap: 8px;\n    padding: 0 16px 16px;\n}\n\n/* ===== Export text document ===== */\n.bilibili-toolbox-export-dialog {\n    position: fixed;\n    inset: 0;\n    z-index: 1000002;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    padding: 16px;\n    background: rgba(0, 0, 0, 0.72);\n}\n\n.bilibili-toolbox-export-document {\n    display: flex;\n    width: min(640px, 100%);\n    max-height: min(720px, 86vh);\n    max-height: min(720px, calc(100dvh - 36px));\n    flex-direction: column;\n    overflow: hidden;\n    background: var(--bg-elevated);\n    border: 1px solid var(--border-subtle);\n    border-radius: var(--radius-md);\n    box-shadow: var(--shadow-heavy);\n}\n\n.bilibili-toolbox-export-header {\n    display: flex;\n    min-height: 44px;\n    align-items: center;\n    justify-content: space-between;\n    padding: 0 14px;\n    color: var(--text-primary);\n    font-size: 14px;\n    font-weight: 600;\n    border-bottom: 1px solid var(--border-subtle);\n}\n\n.bilibili-toolbox-export-close {\n    display: inline-flex;\n    width: 30px;\n    height: 30px;\n    align-items: center;\n    justify-content: center;\n    padding: 0;\n    color: var(--text-secondary);\n    background: transparent;\n    border: none;\n    border-radius: 50%;\n    cursor: pointer;\n    font-size: 22px;\n    line-height: 1;\n}\n\n.bilibili-toolbox-export-close:hover {\n    color: var(--text-primary);\n    background: var(--tint);\n}\n\n.bilibili-toolbox-export-text {\n    width: 100%;\n    height: min(560px, 72vh);\n    min-height: 0;\n    padding: 14px;\n    resize: vertical;\n    box-sizing: border-box;\n    color: var(--text-primary);\n    background: var(--bg-deepest);\n    border: none;\n    outline: none;\n    font-family: Consolas, \"Courier New\", monospace;\n    font-size: 13px;\n    line-height: 1.5;\n}\n\n.bilibili-toolbox-export-footer {\n    display: flex;\n    min-height: 52px;\n    align-items: center;\n    justify-content: space-between;\n    gap: 12px;\n    padding: 8px 12px;\n    border-top: 1px solid var(--border-subtle);\n}\n\n.bilibili-toolbox-export-status {\n    color: var(--text-secondary);\n    font-size: 12px;\n    line-height: 1.4;\n}\n\n.bilibili-toolbox-export-status.is-error {\n    color: var(--error);\n}\n\n.bilibili-toolbox-export-actions {\n    display: flex;\n    flex-shrink: 0;\n    align-items: center;\n    gap: 8px;\n}\n\n.bilibili-toolbox-export-clipboard,\n.bilibili-toolbox-export-confirm {\n    flex-shrink: 0;\n    padding: 8px 18px;\n    color: var(--acc-ink);\n    background: var(--acc);\n    border: none;\n    border-radius: var(--radius-pill);\n    cursor: pointer;\n    font-size: 13px;\n    font-weight: 600;\n}\n\n.bilibili-toolbox-export-clipboard:hover,\n.bilibili-toolbox-export-confirm:hover {\n    background: var(--acc-hover);\n}\n\n/* ===== Favorite list items ===== */\n.bilibili-fav-item-link {\n    display: block;\n    text-decoration: none;\n    color: inherit;\n    width: 100%;\n    min-width: 0;\n    position: relative;\n}\n\n.bilibili-fav-item {\n    display: flex;\n    flex-direction: column;\n    align-items: center;\n    padding: 8px 6px 10px;\n    border-radius: var(--radius-md);\n    transition: background .16s, transform .16s, box-shadow .16s;\n    text-align: center;\n    position: relative;\n    overflow: hidden;\n    height: 88px;\n    box-sizing: border-box;\n    background: var(--bg-surface);\n}\n\n.bilibili-fav-item[data-readlist=\"true\"] { padding: 0; }\n\n.bilibili-fav-item-link:is(:hover, :focus-visible) .bilibili-fav-item {\n    transform: translateY(-2px);\n    background: var(--tint);\n    box-shadow: var(--shadow-card);\n}\n\n.bilibili-fav-item-info {\n    display: flex;\n    flex-direction: column;\n    align-items: center;\n    width: 100%;\n    height: 100%;\n    position: relative;\n    z-index: 1;\n}\n\n.bilibili-fav-item[data-readlist=\"true\"] .bilibili-fav-item-info {\n    padding: 0;\n    overflow: hidden;\n    border-radius: inherit;\n}\n\n/* ===== Avatar — round, no border ===== */\n.bilibili-fav-avatar {\n    width: 44px;\n    height: 44px;\n    border-radius: 50%;\n    object-fit: cover;\n    position: relative;\n    z-index: 1;\n    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);\n}\n\n.bilibili-fav-avatar.square {\n    border-radius: var(--radius-md);\n}\n\n.bilibili-fav-avatar.cover {\n    display: block;\n    width: 100%;\n    height: 100%;\n    border-radius: var(--radius-md);\n    box-shadow: none;\n    position: absolute;\n    inset: 0;\n}\n\n/* ===== Name label ===== */\n.bilibili-fav-name {\n    font-size: 12px;\n    color: var(--text-primary);\n    font-weight: 500;\n    max-width: 100%;\n    overflow: hidden;\n    text-overflow: ellipsis;\n    white-space: nowrap;\n    position: relative;\n    z-index: 1;\n    margin-top: 6px;\n}\n\n.bilibili-fav-item[data-readlist=\"true\"] .bilibili-fav-name {\n    position: absolute;\n    bottom: 0;\n    left: 0;\n    right: 0;\n    color: #fff;\n    background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));\n    padding: 20px 8px 8px;\n    border-radius: 0 0 var(--radius-md) var(--radius-md);\n    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);\n    font-weight: 600;\n}\n\n/* The remove action exists only in management mode, outside the card link. */\n.bilibili-fav-managed-item { min-width: 0; }\n.bilibili-fav-delete {\n    width: 100%;\n    min-height: 44px;\n    font-size: 14px;\n    color: var(--error);\n    background: var(--bg-elevated);\n    border: none;\n    border-radius: var(--radius-md);\n    cursor: pointer;\n}\n.bilibili-fav-delete:hover { background: var(--bg-deepest); }\n\n.bilibili-fav-undo {\n    position: fixed;\n    z-index: 1000001;\n    bottom: max(12px, env(safe-area-inset-bottom));\n    right: max(88px, calc(env(safe-area-inset-right) + 76px));\n    max-width: calc(100vw - 126px);\n    display: flex;\n    align-items: center;\n    padding: 4px 8px 4px 14px;\n    color: var(--text-primary);\n    background: var(--bg-elevated);\n    border-radius: var(--radius-md);\n    box-shadow: var(--shadow-heavy);\n    font: 14px/1.4 var(--font);\n}\n.bilibili-fav-undo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.bilibili-fav-undo button {\n    flex: none;\n    min-width: 54px;\n    min-height: 44px;\n    color: var(--acc-hover);\n    border: none;\n    background: transparent;\n    font-weight: 600;\n    cursor: pointer;\n}\n\n/* ===== Dynamic filter visibility ===== */\n.bilibili-toolbox-dynamic-filter-active .bili-dyn-list__item:not(.bilibili-toolbox-dynamic-filter-ready),\n.bilibili-toolbox-dynamic-filter-active .bili-dyn-item:not(.bilibili-toolbox-dynamic-filter-ready),\n.bilibili-toolbox-dynamic-filter-active .bili-opus-view:not(.bilibili-toolbox-dynamic-filter-ready),\n.bilibili-toolbox-hide-forward-dynamic { display: none !important; }\n\n/* ══════════════════════════════════════ */\n\n/* ===== content-reader.css ===== */\n/* Reader chrome floats above the full-viewport image layer. */\n.comic-entry-btn {\n    position: fixed;\n    bottom: max(16px, env(safe-area-inset-bottom));\n    right: 20px;\n    z-index: 9999;\n    display: grid;\n    place-items: center;\n    width: 50px;\n    height: 50px;\n    padding: 0;\n    cursor: pointer;\n    background: var(--acc);\n    color: var(--acc-ink);\n    border: none;\n    border-radius: 16px;\n    box-shadow: var(--shadow-float);\n    transition: transform .16s ease;\n}\n.comic-entry-btn-touch { right: max(16px, env(safe-area-inset-right)); width: 54px; }\n.comic-entry-btn:hover { transform: translateY(-2px); }\n.comic-entry-btn .bpr-icon, #bilibili-fav-float-btn .bpr-icon { width: 24px; height: 24px; }\n\n#comic-reader-overlay {\n    position: fixed;\n    font: 14px/1.5 var(--font);\n    inset: 0;\n    background: var(--bg-deepest);\n    z-index: 10000;\n    display: flex;\n    flex-direction: column;\n    align-items: center;\n    justify-content: center;\n    overflow: hidden;\n    touch-action: none;\n    overscroll-behavior: none;\n    isolation: isolate;\n}\n\n.comic-page-stage {\n    position: absolute;\n    inset: 0;\n    overflow: hidden;\n    pointer-events: none;\n}\n.comic-page-current { pointer-events: auto; }\n.comic-page-neighbor { visibility: hidden; }\n.comic-page-loading {\n    position: absolute;\n    inset: 0;\n    display: grid;\n    place-items: center;\n    color: var(--text-primary);\n    font-size: 14px;\n}\n\n.comic-img-container,\n.comic-swipe-images {\n    position: absolute;\n    inset: 0;\n    z-index: 0;\n    display: flex;\n    width: 100%;\n    height: 100%;\n    align-items: center;\n    justify-content: center;\n    gap: 4px;\n    padding: 0;\n    margin: 0;\n    cursor: grab;\n    touch-action: none;\n    transform-origin: center center;\n    min-width: 0;\n    min-height: 0;\n}\n\n.comic-img-container.is-grabbing,\n.comic-img-container.is-grabbing img { cursor: grabbing; }\n\n.comic-img-container img,\n.comic-swipe-images img {\n    filter: var(--comic-image-filter, none);\n}\n\n/* Floating toolbars */\n.comic-controls, .comic-settings-controls, .comic-article-title {\n    box-sizing: border-box;\n    position: fixed;\n    display: flex;\n    align-items: center;\n    background: var(--bg-elevated);\n    padding: 5px;\n    border-radius: var(--radius-lg);\n    border: 1px solid var(--border-subtle);\n    color: var(--text-primary);\n    z-index: 10001;\n    transition: opacity .2s;\n    box-shadow: var(--shadow-heavy);\n}\n.comic-controls.is-hidden, .comic-settings-controls.is-hidden,\n#comic-reader-overlay:has(.comic-controls.is-hidden) .comic-article-title {\n    opacity: 0;\n    pointer-events: none;\n    visibility: hidden;\n    transition: opacity .2s, visibility 0s .2s;\n}\n.comic-settings-controls, .comic-article-title { top: max(16px, env(safe-area-inset-top)); }\n.comic-controls, .comic-settings-controls { right: max(16px, env(safe-area-inset-right)); }\n.comic-settings-controls { flex-direction: column; }\n.comic-article-title {\n    left: max(16px, env(safe-area-inset-left));\n    max-width: min(42vw, 520px);\n    padding: 12px 16px;\n    font: 600 14px/1.5 var(--font);\n    pointer-events: none;\n}\n.comic-article-title span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }\n.comic-controls {\n    bottom: max(16px, env(safe-area-inset-bottom));\n    width: max-content;\n}\n.comic-reader-row { display: flex; align-items: center; justify-content: center; }\n.comic-reader-row + .comic-reader-row::before {\n    content: \"\";\n    height: 22px;\n    margin: 0 7px;\n    border-left: 1px solid var(--border-subtle);\n}\n.comic-load-panel:not([hidden]) {\n    position: absolute;\n    top: 50%;\n    left: 50%;\n    transform: translate(-50%, -50%);\n    z-index: 10001;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    flex-wrap: wrap;\n    gap: 10px;\n    width: max-content;\n    max-width: calc(100% - 32px);\n    box-sizing: border-box;\n    padding: 16px;\n    border-radius: var(--radius-lg);\n    color: var(--text-primary);\n    background: var(--bg-overlay);\n    font: 14px/1.5 var(--font);\n    text-align: center;\n}\n.comic-load-panel span { width: 100%; }\n.comic-load-panel button:not([hidden]) { min-height: 44px; }\n.comic-load-panel button:first-of-type { background: var(--acc); color: var(--acc-ink); }\n#comic-reader-overlay .comic-load-panel [hidden],\n#comic-reader-overlay .comic-load-panel[hidden] { display: none; }\n#comic-reader-overlay:focus { outline: none; }\n\n.comic-settings-panel {\n    box-sizing: border-box;\n    position: fixed;\n    left: 50%;\n    top: 50%;\n    z-index: 10002;\n    width: min(426px, calc(100vw - 24px));\n    max-height: calc(100dvh - 24px);\n    overflow-y: auto;\n    overscroll-behavior: contain;\n    padding: 20px;\n    color: var(--text-primary);\n    background: var(--bg-overlay);\n    border: 1px solid var(--border-subtle);\n    border-radius: 22px;\n    box-shadow: var(--shadow-heavy);\n    transform: translate(-50%, -50%);\n    opacity: 0;\n    visibility: hidden;\n}\n.comic-settings-panel.show { opacity: 1; visibility: visible; }\n.comic-settings-header, .comic-themes {\n    display: flex;\n    align-items: center;\n    justify-content: space-between;\n    gap: 4px;\n}\n.comic-settings-heading { color: inherit; margin: 0; font: 600 18px/1.4 var(--font); }\n.comic-themes { background: var(--bg-deepest); padding: 3px; border-radius: 14px; }\n.comic-theme {\n    border: none;\n    border-radius: 11px;\n    min-width: 46px;\n    min-height: 44px;\n    background: transparent;\n    color: var(--text-secondary);\n    font: 500 13px/1 var(--font);\n    padding: 0 10px;\n    cursor: pointer;\n}\n.comic-theme[aria-pressed=\"true\"] { color: var(--acc-ink); background: var(--acc); font-weight: 600; }\n.comic-settings-group {\n    display: flex;\n    align-items: center;\n    gap: 8px;\n    font: 600 13px/1.35 var(--font);\n    margin: 17px 0 8px;\n    color: var(--text-primary);\n}\n.comic-settings-group::before { content: \"\"; width: 3px; height: 12px; border-radius: 3px; background: var(--acc); }\n.comic-settings-grid {\n    display: grid;\n    grid-template-columns: repeat(2, minmax(0, 1fr));\n    gap: 8px;\n}\n.comic-setting-btn, .comic-transition-toggle {\n    box-sizing: border-box;\n    min-width: 0;\n    min-height: 44px;\n    border: 1px solid var(--border-subtle);\n    border-radius: var(--radius-md);\n    background: var(--bg-surface);\n    color: var(--text-primary);\n    font-family: var(--font);\n    cursor: pointer;\n    touch-action: manipulation;\n    transition: border-color .15s;\n}\n.comic-setting-btn {\n    display: flex;\n    flex-direction: column;\n    align-items: flex-start;\n    justify-content: center;\n    gap: 3px;\n    padding: 11px 14px;\n    text-align: left;\n}\n.comic-setting-label { font-size: 12px; line-height: 1.3; opacity: .8; white-space: nowrap; }\n.comic-setting-value { font-size: 15px; font-weight: 600; line-height: 1.35; white-space: nowrap; }\n.comic-setting-value[data-mark]::before { content: attr(data-mark); margin-right: .4em; }\n.comic-setting-btn[data-value=\"black\"], .comic-setting-btn[data-value=\"darkGray\"] { color: #f5f5f6; }\n.comic-setting-btn[data-value=\"white\"], .comic-setting-btn[data-value=\"lightGray\"] { color: #202024; }\n.comic-setting-btn[data-value=\"warm\"] { background: #f3d9b6; color: #382a1b; }\n.comic-setting-btn[data-value=\"grayscale\"] { background: #595959; color: white; }\n.comic-animation-card { display: flex; gap: 2px; }\n.comic-animation-card \u003e .comic-setting-btn { flex: 1; border-radius: 12px 4px 4px 12px; }\n.comic-transition-toggle {\n    flex: 0 0 46px;\n    padding: 2px;\n    border-radius: 4px 12px 12px 4px;\n    font-size: 12px;\n    line-height: 1.55;\n    white-space: pre-line;\n}\n.comic-transition-toggle[aria-checked=\"true\"],\n.comic-setting-btn[data-preference-key=\"tapPageNavigation\"][aria-pressed=\"true\"] .comic-setting-value { color: var(--acc); }\n.comic-transition-toggle[aria-checked=\"true\"] { background: var(--tint); font-weight: 600; }\n@media (hover: hover) {\n    .comic-setting-btn:hover, .comic-transition-toggle:hover { border-color: var(--acc); }\n}\n#comic-reader-overlay :is(button, input):focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }\n@media (max-width: 420px), (max-height: 520px) {\n    .comic-settings-panel { padding: 12px; }\n    .comic-settings-grid { gap: 6px; }\n    .comic-setting-btn { padding: 7px 9px; }\n    .comic-settings-group { margin: 10px 0 6px; }\n    .comic-theme { padding: 0 7px; }\n}\n@media (max-height: 480px) and (min-width: 540px) {\n    .comic-settings-panel { width: min(720px, calc(100vw - 24px)); }\n    .comic-settings-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }\n    .comic-setting-btn { padding: 6px; }\n}\n\n/* Thumbnail navigation stays separate from the full-size image cache. */\n#comic-reader-overlay.thumbnails-open { touch-action: pan-y; }\n.comic-thumbnails-panel:not([open]) { display: none; }\n.comic-thumbnails-panel {\n    position: fixed;\n    inset: 0;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    width: 100%;\n    height: 100%;\n    max-width: none;\n    max-height: none;\n    margin: 0;\n    padding: 12px;\n    box-sizing: border-box;\n    border: 0;\n    background: transparent;\n    touch-action: pan-y;\n}\n.comic-thumbnails-panel::backdrop { background: rgba(0, 0, 0, .55); }\n.comic-thumbnails-dialog {\n    box-sizing: border-box;\n    display: flex;\n    flex-direction: column;\n    width: min(720px, 100%);\n    max-height: 80%;\n    padding: 18px;\n    border: 1px solid var(--border-subtle);\n    border-radius: var(--radius-lg);\n    background: var(--bg-elevated);\n    color: var(--text-primary);\n    box-shadow: var(--shadow-heavy);\n}\n.comic-thumbnails-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }\n.comic-thumbnails-header h2 { margin: 0 auto 0 0; font: 600 16px/1.4 var(--font); color: inherit; }\n.comic-thumbnails-grid {\n    position: relative;\n    display: grid;\n    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));\n    gap: 10px;\n    min-height: 0;\n    overflow-y: auto;\n    overscroll-behavior: contain;\n    touch-action: pan-y;\n    padding: 4px;\n    scrollbar-gutter: stable;\n}\n.comic-thumbnail {\n    display: flex;\n    flex-direction: column;\n    gap: 6px;\n    min-width: 0;\n    padding: 6px;\n    border: 2px solid transparent;\n    border-radius: 10px;\n    background: var(--bg-surface);\n    color: var(--text-primary);\n    cursor: pointer;\n    font: inherit;\n    touch-action: pan-y;\n}\n.comic-thumbnail-preview {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    width: 100%;\n    height: 132px;\n    overflow: hidden;\n    border-radius: 4px;\n    background: var(--bg-deepest);\n    color: var(--text-secondary);\n    font-size: 12px;\n}\n.comic-thumbnail-preview img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }\n.comic-thumbnail-number { font-size: 13px; line-height: 20px; }\n.comic-thumbnail:hover { background: var(--tint); }\n.comic-thumbnail.is-current { border-color: var(--acc); background: var(--tint); }\n.comic-thumbnail.is-current .comic-thumbnail-number { color: var(--acc-hover); font-weight: 700; }\n.comic-thumbnail:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 1px; }\n@media (max-width: 480px) {\n    .comic-thumbnails-dialog { padding: 12px; max-height: 90%; }\n    .comic-thumbnails-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }\n    .comic-thumbnail-preview { height: 110px; }\n}\n\n/* The dialog retains keyboard focus and the same on-demand cards in either layout. */\n#comic-reader-overlay.thumbnails-open:has(.is-film),\n.comic-thumbnails-panel.is-film, .is-film .comic-thumbnails-grid,\n.is-film .comic-thumbnail { touch-action: pan-x; }\n.comic-thumbnails-panel.is-film { align-items: flex-end; }\n.comic-thumbnails-panel.is-film::backdrop { background: linear-gradient(transparent 45%, #0c091b61); }\n.is-film .comic-thumbnails-dialog { width: min(900px, 100%); padding: 8px 14px 12px; max-height: 100%; }\n.is-film .comic-thumbnails-grid {\n    grid-template-columns: none;\n    grid-auto-flow: column;\n    grid-auto-columns: 96px;\n    gap: 8px;\n    overflow-x: auto;\n    overflow-y: hidden;\n    scrollbar-gutter: auto;\n    scrollbar-width: thin;\n    scrollbar-color: var(--border-strong) transparent;\n    padding-bottom: 8px;\n}\n.is-film .comic-thumbnail { padding: 3px; gap: 1px; }\n.is-film .comic-thumbnail-preview { height: clamp(60px, 14dvh, 108px); }\n#comic-reader-overlay .comic-thumbnail-preview img { cursor: inherit; box-shadow: none; }\n\n.comic-page-input {\n    box-sizing: border-box;\n    width: 54px;\n    height: 40px;\n    padding: 0 3px;\n    color: var(--text-primary);\n    background: var(--bg-deepest);\n    border: 1px solid var(--border-subtle);\n    border-radius: var(--radius-md);\n    font: 16px/1 var(--font);\n    text-align: center;\n}\n.comic-page-input:focus { outline: 2px solid var(--acc); }\n\n.comic-btn {\n    box-sizing: border-box;\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n    gap: 6px;\n    min-width: 44px;\n    min-height: 44px;\n    padding: 0 12px;\n    cursor: pointer;\n    background: transparent;\n    color: var(--text-primary);\n    border: none;\n    border-radius: 12px;\n    font: 500 14px/1.3 var(--font);\n    white-space: nowrap;\n    transition: background .15s, color .15s;\n}\n.comic-controls .comic-btn, .comic-settings-controls .comic-btn {\n    width: 44px;\n    padding: 0;\n}\n.comic-controls .bpr-icon, .comic-settings-controls .bpr-icon, .comic-selection-action .bpr-icon {\n    width: 20px;\n    height: 20px;\n}\n.comic-reader-row:first-child \u003e .comic-btn:is(:first-child, :last-child) { color: var(--acc); }\n@media (hover: hover) {\n    .comic-btn:enabled:hover, .comic-theme[aria-pressed=\"false\"]:hover { background: var(--tint); color: var(--acc); }\n}\n.comic-btn:disabled { opacity: .5; cursor: default; }\n.comic-btn.active { background: var(--tint); color: var(--acc); }\n.comic-btn:active { background: var(--border-subtle); }\n\n/* ===== Reader toast ===== */\n.comic-toast {\n    position: fixed;\n    left: 50%;\n    transform: translateX(-50%);\n    padding: 8px 16px;\n    border-radius: var(--radius-pill);\n    font-size: 13px;\n    font-weight: 500;\n    color: var(--text-primary);\n    z-index: 10004;\n    opacity: 0;\n    transition: opacity 0.2s;\n    pointer-events: none;\n    background: var(--bg-overlay);\n    border: 1px solid var(--border-subtle);\n    box-shadow: var(--shadow-card);\n    top: 18px;\n}\n\n.comic-toast.is-visible { opacity: 1; }\n\n.comic-toast.is-error { color: white; background: rgba(180, 40, 40, 0.94); }\n\n/* ===== Reader images ===== */\n#comic-reader-overlay img {\n    cursor: grab;\n    display: block;\n    max-width: none;\n    max-height: none;\n    object-fit: contain;\n    box-shadow: 0 0 18px #100f191a;\n    touch-action: none;\n    user-select: none;\n    -webkit-user-drag: none;\n    flex-shrink: 0;\n}\n\n/* Screenshot chrome stays outside the exported canvas. */\n.comic-selection-overlay {\n    position: fixed;\n    inset: 0;\n    z-index: 10003;\n    display: none;\n    overflow: hidden;\n    cursor: crosshair;\n    touch-action: none;\n    isolation: isolate;\n}\n.comic-selection-overlay:not(:has(.has-valid-selection)) { background: #08071226; }\n.comic-selection-hint, .comic-selection-toolbar {\n    position: absolute;\n    box-sizing: border-box;\n    display: flex;\n    background: var(--bg-elevated);\n    color: var(--text-primary);\n    border: 1px solid var(--border-subtle);\n    border-radius: var(--radius-lg);\n    box-shadow: var(--shadow-heavy);\n    z-index: 4;\n}\n.comic-selection-hint {\n    bottom: max(18px, env(safe-area-inset-bottom));\n    left: 50%;\n    transform: translateX(-50%);\n    width: max-content;\n    max-width: calc(100% - 24px);\n    align-items: center;\n    flex-wrap: wrap;\n    justify-content: center;\n    gap: 6px 10px;\n    padding: 12px 18px;\n    font: 500 13px/1.5 var(--font);\n    text-align: center;\n    pointer-events: none;\n}\n.comic-selection-hint .bpr-icon, .comic-selection-size { color: var(--acc); }\n.comic-selection-size {\n    font-weight: 600;\n    font-variant-numeric: tabular-nums;\n    padding-right: 10px;\n    border-right: 1px solid var(--border-strong);\n}\n.comic-selection-size:empty { display: none; }\n.comic-selection-hint.is-error [role=\"status\"] { color: var(--error); }\n.comic-selection-toolbar {\n    top: max(16px, env(safe-area-inset-top));\n    right: max(16px, env(safe-area-inset-right));\n    flex-direction: column;\n    max-height: calc(100dvh - 32px);\n    overflow-y: auto;\n    padding: 6px;\n    gap: 4px;\n    cursor: default;\n}\n.comic-selection-action {\n    box-sizing: border-box;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    width: 44px;\n    min-height: 44px;\n    flex-shrink: 0;\n    padding: 0;\n    border: none;\n    border-radius: var(--radius-md);\n    color: var(--text-primary);\n    background: transparent;\n    font: 500 14px/1.3 var(--font);\n    cursor: pointer;\n}\n.comic-selection-copy:enabled { background: var(--acc); color: var(--acc-ink); font-weight: 600; }\n.comic-selection-download:enabled { background: var(--tint); color: var(--acc); }\n.comic-selection-action:disabled { color: var(--text-muted); opacity: .68; cursor: not-allowed; }\n.comic-selection-action:enabled:hover { box-shadow: inset 0 0 0 1px var(--acc); }\n.comic-selection-toolbar[aria-busy=\"true\"] { cursor: progress; }\n.comic-selection-overlay.is-dragging .comic-selection-toolbar { opacity: .2; pointer-events: none; }\n.comic-selection-box {\n    position: absolute;\n    box-sizing: border-box;\n    z-index: 1;\n    display: none;\n    outline: 2px solid var(--acc);\n    cursor: move;\n    pointer-events: auto;\n}\n.comic-selection-box.has-valid-selection { box-shadow: 0 0 0 100vmax #08071399; }\n/* Rule of thirds while dragging, unobstructed preview on release. */\n.is-dragging .comic-selection-box.has-valid-selection::before {\n    content: \"\";\n    position: absolute;\n    inset: 0;\n    pointer-events: none;\n    background:\n        linear-gradient(to right, transparent calc(100% - 1px), #ffffff85 0) 0 0 / 33.333% 100%,\n        linear-gradient(to bottom, transparent calc(100% - 1px), #ffffff85 0) 0 0 / 100% 33.333%;\n}\n@media (max-width: 520px), (max-height: 420px) {\n    .comic-selection-toolbar { top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); padding: 4px; gap: 2px; }\n    .comic-selection-hint { bottom: max(10px, env(safe-area-inset-bottom)); font-size: 12px; padding: 10px 12px; }\n}\n@media (max-height: 284px) {\n    .comic-selection-hint { left: 8px; transform: none; max-width: calc(100% - 112px); }\n}\n\n.comic-sel-handle {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    pointer-events: auto;\n    display: none;\n    z-index: 2;\n    transform: translate(-50%,-50%);\n    touch-action: none;\n}\n.comic-selection-box.has-valid-selection .comic-sel-handle { display: block; }\n\n.comic-sel-handle::after {\n    content: \"\";\n    position: absolute;\n    left: 50%;\n    top: 50%;\n    box-sizing: border-box;\n    width: 13px;\n    height: 13px;\n    background: var(--acc);\n    border: 2px solid #fff;\n    border-radius: 50%;\n    box-shadow: 0 1px 4px rgba(0,0,0,0.4);\n    transform: translate(-50%,-50%);\n}\n\n.comic-sel-handle:is([data-dir=\"n\"], [data-dir=\"s\"])::after { width: 24px; height: 8px; border-radius: 5px; }\n.comic-sel-handle:is([data-dir=\"e\"], [data-dir=\"w\"])::after { height: 24px; width: 8px; border-radius: 5px; }\n\n.comic-sel-handle[data-dir=\"n\"],\n.comic-sel-handle[data-dir=\"s\"] {\n    width: max(28px, calc(100% - 40px));\n}\n\n.comic-sel-handle[data-dir=\"e\"],\n.comic-sel-handle[data-dir=\"w\"] {\n    height: max(28px, calc(100% - 40px));\n}\n\n.comic-sel-handle[data-dir=\"nw\"],\n.comic-sel-handle[data-dir=\"ne\"],\n.comic-sel-handle[data-dir=\"se\"],\n.comic-sel-handle[data-dir=\"sw\"] {\n    width: 34px;\n    height: 34px;\n    z-index: 3;\n}\n\n@media (hover: none), (pointer: coarse) {\n    .comic-sel-handle { width: 36px; height: 36px; }\n    .comic-sel-handle[data-dir=\"n\"], .comic-sel-handle[data-dir=\"s\"] {\n        width: max(36px, calc(100% - 48px));\n    }\n    .comic-sel-handle[data-dir=\"e\"], .comic-sel-handle[data-dir=\"w\"] {\n        height: max(36px, calc(100% - 48px));\n    }\n    .comic-sel-handle[data-dir=\"nw\"], .comic-sel-handle[data-dir=\"ne\"],\n    .comic-sel-handle[data-dir=\"se\"], .comic-sel-handle[data-dir=\"sw\"] {\n        width: 44px;\n        height: 44px;\n    }\n}\n\n@media (max-width: 799px) {\n    .comic-article-title { display: none; }\n    .comic-controls { bottom: max(8px, env(safe-area-inset-bottom)); }\n    .comic-settings-controls { top: max(8px, env(safe-area-inset-top)); }\n    .comic-controls, .comic-settings-controls { right: max(8px, env(safe-area-inset-right)); }\n}\n@media (max-width: 400px) {\n    .comic-controls { padding: 4px; }\n    .comic-reader-row + .comic-reader-row::before { margin: 0 4px; }\n}\n@media (max-width: 346px) {\n    .comic-controls { flex-direction: column; }\n    .comic-reader-row + .comic-reader-row { width: 100%; border-top: 1px solid var(--border-subtle); }\n    .comic-reader-row + .comic-reader-row::before { display: none; }\n    .comic-reader-row + .comic-reader-row button { flex: 1; }\n}\n@media (max-width: 370px) {\n    .comic-btn { padding-inline: 5px; font-size: 13px; }\n    .comic-thumbnails-header { gap: 4px; }\n    .comic-thumbnails-dialog { padding: 12px; }\n}\n@media (max-height: 320px) {\n    .comic-settings-controls {\n        max-height: calc(100dvh - max(16px, env(safe-area-inset-top)) - max(16px, env(safe-area-inset-bottom)) - 64px);\n        overflow-y: auto;\n    }\n}\n@media (max-height: 320px) and (max-width: 346px) {\n    .comic-settings-controls { max-height: calc(100dvh - 132px); }\n}\n\n@media (prefers-reduced-motion: reduce) {\n    #comic-reader-overlay :is(.comic-controls, .comic-settings-controls, .comic-article-title, .comic-btn),\n    .comic-entry-btn, #bilibili-fav-float-btn, .bilibili-fav-item { transition: none; }\n}\n\n#comic-reader-overlay.reader-compact .comic-toast {\n    top: 12px;\n    max-width: calc(100vw - 24px);\n}\n\n/* ===== content-responsive.css ===== */\n@media (hover: none), (pointer: coarse) {\r\n    #bilibili-fav-float-btn.bilibili-fav-touch {\r\n        bottom: max(76px, env(safe-area-inset-bottom));\r\n        right: max(16px, env(safe-area-inset-right));\r\n        width: 54px;\r\n        height: 54px;\r\n        font-size: 24px;\r\n        opacity: 1 !important;\r\n        visibility: visible !important;\r\n    }\r\n\r\n    #bilibili-fav-panel,\r\n    #bilibili-toolbox-settings-panel {\r\n        right: max(12px, env(safe-area-inset-right));\r\n        bottom: max(140px, calc(env(safe-area-inset-bottom) + 84px));\r\n        max-width: calc(100vw - 24px);\r\n        max-height: min(calc(100dvh - 152px), 560px);\r\n    }\r\n\r\n    .bilibili-fav-header {\r\n        gap: 4px;\r\n        padding: 8px;\r\n    }\r\n\r\n    .bilibili-fav-header-actions {\r\n        gap: 4px;\r\n        flex-shrink: 0;\r\n    }\r\n    .bilibili-fav-manage, .bilibili-fav-add-btn, .bilibili-fav-control-btn {\r\n        min-width: 44px;\r\n        min-height: 44px;\r\n        padding-inline: 7px;\r\n    }\r\n\r\n    .bilibili-fav-control-btn {\r\n        display: inline-flex;\r\n        align-items: center;\r\n        justify-content: center;\r\n    }\r\n\r\n    .bilibili-toolbox-export-btn,\r\n    .bilibili-toolbox-import-btn {\r\n        min-height: 44px;\r\n    }\r\n\r\n    .bilibili-fav-content {\r\n        max-height: min(52vh, 420px);\r\n    }\r\n\r\n    .bilibili-fav-item-link {\r\n        touch-action: manipulation;\r\n    }\r\n}\r\n\r\n@media (max-height: 560px) {\r\n    #bilibili-fav-panel, #bilibili-toolbox-settings-panel {\r\n        bottom: max(10px, env(safe-area-inset-bottom));\r\n        right: calc(84px + env(safe-area-inset-right));\r\n        max-height: calc(100dvh - 20px - env(safe-area-inset-bottom) - env(safe-area-inset-top));\r\n        max-width: calc(100vw - 96px - env(safe-area-inset-right) - env(safe-area-inset-left));\r\n    }\r\n    .bilibili-toolbox-control-actions { padding: 8px 12px; }\r\n    .bilibili-toolbox-control-content { padding: 10px 12px; }\r\n    .bilibili-fav-content { max-height: none; }\r\n    .bilibili-fav-header-actions { flex-wrap: wrap; max-width: 100%; }\r\n    .bilibili-fav-undo { bottom: auto; top: 10px; }\r\n    body:has(.bilibili-fav-undo) #bilibili-fav-panel {\r\n        max-height: calc(100dvh - 80px - env(safe-area-inset-bottom));\r\n    }\r\n}\r\n\r\n@media (max-height: 560px) and (min-width: 568px) {\r\n    #bilibili-toolbox-settings-panel { width: 544px; }\r\n    .bilibili-toolbox-control-content {\r\n        display: grid;\r\n        grid-template-columns: repeat(2, minmax(0, 1fr));\r\n    }\r\n    .bilibili-toolbox-control-section { min-width: 0; }\r\n    .bilibili-toolbox-keyword-input { min-width: 0; }\r\n}\r\n\n";
     function injectStyle() {
         if (document.getElementById('bilibili-toolbox-userscript-style')) return;
         const style = document.createElement('style');
@@ -289,14 +289,17 @@
         book: 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14M6 9l2 .4M18 9l-2 .4',
         star: 'M12 2l3.1 6.4 7 1-5.1 5 1.2 7L12 18l-6.2 3.4 1.2-7-5.1-5 7-1Z',
         exit: 'M18 6 6 18M6 6l12 12',
-        settings: 'M3 7h3m6 0h9M3 17h9m6 0h3M6 7a3 3 0 1 1 6 0 3 3 0 1 1-6 0m6 10a3 3 0 1 1 6 0 3 3 0 1 1-6 0',
+        settings: 'M10.3 2h3.4l.6 2.4 1.5.6 2.2-1.2 2.2 2.2L19 8.2l.6 1.5 2.4.6v3.4l-2.4.6-.6 1.5 1.2 2.2-2.2 2.2-2.2-1.2-1.5.6-.6 2.4h-3.4l-.6-2.4-1.5-.6L6 20.2 3.8 18 5 15.8l-.6-1.5-2.4-.6v-3.4l2.4-.6L5 8.2 3.8 6 6 3.8 8.2 5l1.5-.6ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0Z',
         grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
         film: 'M2 5h20v14H2zM7 5v14M17 5v14M2 10h5m10 0h5M2 14h5m10 0h5',
         expand: 'M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5',
         collapse: 'M9 4v5H3m18 0h-6V4M3 15h6v5m6 0v-5h6',
         rotate: 'M20 4v6h-6m6 0a8 8 0 1 0-1 7',
-        reset: 'M4 4v6h6m-6 0a8 8 0 1 1 1 7M12 12h.1',
+        reset: 'M8 3H6a3 3 0 0 0-3 3v2M16 3h2a3 3 0 0 1 3 3v2M21 16v2a3 3 0 0 1-3 3h-2M8 21H6a3 3 0 0 1-3-3v-2M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0Z',
         capture: 'M3 7h4l2-3h6l2 3h4v13H3zM8 13a4 4 0 1 1 8 0 4 4 0 1 1-8 0',
+        crop: 'M6 3v15h15M3 6h15v15',
+        copy: 'M9 9h12v12H9zM5 15H3V3h12v2',
+        download: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
         left: 'M11 5l-7 7 7 7M4 12h16',
         right: 'M13 5l7 7-7 7M20 12H4',
         back: 'M15 6l-6 6 6 6',
@@ -767,9 +770,11 @@
 (function() {
     'use strict';
 
-    const FADE_ANIMATION_DURATION = 200;
-    const FADE_SETTLE_DURATION = 300;
-    const FADE_SHIFT_DISTANCE = 60;
+    const FADE_ANIMATION_DURATION = 140;
+    const FADE_SETTLE_DURATION = 210;
+    const FADE_SHIFT_DISTANCE = 48;
+    const EXIT_EASING = 'cubic-bezier(.35,0,.75,.55)';
+    const ENTER_EASING = 'cubic-bezier(.2,.6,.35,1)';
     const SMOOTH_SCALE_START = 0.95;
     const DEFAULT_ANIMATION_MODE = 'smooth';
     const ANIMATION_MODES = Object.freeze(['smooth', 'fade', 'parallel']);
@@ -778,94 +783,92 @@
 
     function cancelTransition(container, settle = false) {
         if (!container) return;
-        activeTransitions.get(container)?.(settle);
-        activeTransitions.delete(container);
+        const active = activeTransitions.get(container);
+        if (active) {
+            activeTransitions.delete(container);
+            active.player.onfinish = null;
+            active.player.cancel();
+        }
         Object.assign(container.style, { transition: 'none', opacity: '1' });
+        if (settle) active?.commit?.(IMMEDIATE_RENDER_MODE);
     }
 
-    function scheduleCommit(container, commit) {
-        const timer = window.setTimeout(() => {
-            activeTransitions.delete(container);
-            commit();
-        }, FADE_ANIMATION_DURATION);
-        activeTransitions.set(container, settle => {
-            window.clearTimeout(timer);
-            if (settle) commit();
-        });
+    // A newer request can take time to decode. Restore the outgoing page
+    // smoothly while waiting, or let an existing entrance finish as usual.
+    function prepareTransition(container) {
+        const active = activeTransitions.get(container);
+        if (!active) return cancelTransition(container);
+        if (active.commit) {
+            active.commit = null;
+            if (active.player.currentTime > 0) active.player.reverse();
+            else cancelTransition(container);
+        }
+    }
+
+    function play(container, frames, duration, easing, mode, commit) {
+        const player = container.animate(frames, { duration, easing, fill: 'both' });
+        const active = { player, commit };
+        activeTransitions.set(container, active);
+        player.onfinish = () => {
+            if (activeTransitions.get(container) !== active) return;
+            cancelTransition(container);
+            active.commit?.(mode);
+        };
     }
 
     function normalizeMode(animationMode) {
         return ANIMATION_MODES.includes(animationMode) ? animationMode : DEFAULT_ANIMATION_MODE;
     }
 
-    function resolveRenderMode(animate, hasExistingImage, animationMode) {
-        return animate && hasExistingImage ? normalizeMode(animationMode) : IMMEDIATE_RENDER_MODE;
+    function edgeFrame(mode, direction, getShiftedTransform) {
+        const frame = { opacity: 0 };
+        if (mode === 'smooth') {
+            const x = direction * FADE_SHIFT_DISTANCE;
+            const transform = getShiftedTransform ? getShiftedTransform(x) : `translateX(${x}px)`;
+            frame.transform = `${transform} scale(${SMOOTH_SCALE_START})`;
+        }
+        return frame;
     }
 
-    function getBaseTransform(getTransform) {
-        return typeof getTransform === 'function' ? getTransform() : 'scale(1) translate(0px,0px)';
-    }
-
-    function getShiftedTransform(getShiftedTransformFn, getTransform, screenTranslateX) {
-        return typeof getShiftedTransformFn === 'function'
-            ? getShiftedTransformFn(screenTranslateX)
-            : `translateX(${screenTranslateX}px) ${getBaseTransform(getTransform)}`;
-    }
-
-    function withSubtleScale(transform, scale = SMOOTH_SCALE_START) {
-        return `${transform} scale(${scale})`;
-    }
-
-    function playTransition(mode, imgContainer, direction, getTransform, getShiftedTransformFn, commit) {
-        const smooth = mode === 'smooth';
-        Object.assign(imgContainer.style, {
-            transition: `${smooth ? `transform ${FADE_ANIMATION_DURATION}ms, ` : ''}opacity ${FADE_ANIMATION_DURATION}ms`,
-            opacity: '0',
-            filter: 'none'
-        });
-        if (smooth) imgContainer.style.transform = withSubtleScale(getShiftedTransform(getShiftedTransformFn, getTransform, direction * FADE_SHIFT_DISTANCE));
-        scheduleCommit(imgContainer, () => commit(mode));
-    }
-
-    function runTransitionFlow(options) {
-        const {
-            animate, imgContainer, animationMode, direction, getTransform, getShiftedTransform, commit
-        } = options;
-        cancelTransition(imgContainer);
-        const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        const renderMode = resolveRenderMode(animate && !reduceMotion, Boolean(imgContainer.firstChild), animationMode);
-
-        if (renderMode === 'smooth' || renderMode === 'fade') {
-            playTransition(renderMode, imgContainer, direction, getTransform, getShiftedTransform, commit);
+    function runTransitionFlow({ animate, imgContainer, animationMode, direction, getTransform, getShiftedTransform, commit }) {
+        const mode = normalizeMode(animationMode);
+        if (!animate || !imgContainer.firstChild || !imgContainer.animate || mode === 'parallel' ||
+            window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            cancelTransition(imgContainer);
+            commit(IMMEDIATE_RENDER_MODE);
             return;
         }
-        commit(IMMEDIATE_RENDER_MODE);
+
+        const start = { opacity: 1 };
+        if (mode === 'smooth') start.transform = getTransform?.() || 'none';
+        // Only sample computed styles on interruption, never on a normal turn.
+        if (activeTransitions.has(imgContainer)) {
+            const current = getComputedStyle(imgContainer);
+            start.opacity = Number(current.opacity);
+            if (mode === 'smooth') start.transform = current.transform;
+        }
+        cancelTransition(imgContainer);
+        const end = edgeFrame(mode, direction, getShiftedTransform);
+        play(imgContainer, [start, end], FADE_ANIMATION_DURATION * start.opacity, EXIT_EASING, mode, commit);
     }
 
-    function finishAnimatedRender(imgContainer, animationMode, transitionDirection, applyTransform, getTransform, getShiftedTransformFn) {
-        const smooth = animationMode === 'smooth';
-        const animated = smooth || animationMode === 'fade';
-        Object.assign(imgContainer.style, {
-            transition: 'none', opacity: animated ? '0' : '1', filter: 'none',
-            transform: smooth
-                ? withSubtleScale(getShiftedTransform(getShiftedTransformFn, getTransform, -transitionDirection * FADE_SHIFT_DISTANCE))
-                : getBaseTransform(getTransform)
-        });
-        if (animated) {
-            imgContainer.getBoundingClientRect();
-            Object.assign(imgContainer.style, {
-                transition: (smooth ? 'transform ' + FADE_SETTLE_DURATION + 'ms ease-out, ' : '')
-                    + 'opacity ' + FADE_SETTLE_DURATION + 'ms ease-out',
-                opacity: '1', transform: getBaseTransform(getTransform)
-            });
-        }
+    function finishAnimatedRender(imgContainer, mode, direction, applyTransform, getTransform, getShiftedTransform) {
+        cancelTransition(imgContainer);
         applyTransform();
+        if (!imgContainer.animate || (mode !== 'smooth' && mode !== 'fade')) return;
+        const start = edgeFrame(mode, -direction, getShiftedTransform);
+        const end = { opacity: 1 };
+        if (mode === 'smooth') end.transform = getTransform();
+        play(imgContainer, [start, end], FADE_SETTLE_DURATION, ENTER_EASING, mode);
     }
 
     const animationsApi = {
         FADE_ANIMATION_DURATION,
         FADE_SETTLE_DURATION,
         FADE_SHIFT_DISTANCE,
+        EXIT_EASING,
+        ENTER_EASING,
+        prepare: prepareTransition,
         DEFAULT_ANIMATION_MODE,
         ANIMATION_MODES,
         IMMEDIATE_RENDER_MODE,
@@ -1105,6 +1108,17 @@
     const READER_BACKGROUND = '#0a0a0a';
     const MAX_OUTPUT_PIXELS = 16e6;
 
+    function getOutputSize({ width, height }) {
+        const scale = Math.min(window.devicePixelRatio || 1,
+            Math.sqrt(MAX_OUTPUT_PIXELS / (width * height)), 8192 / Math.max(width, height));
+        return { width: Math.max(1, Math.floor(width * scale)), height: Math.max(1, Math.floor(height * scale)) };
+    }
+
+    function intersects(rect, image) {
+        return rect.x < image.x + image.width && rect.x + rect.width > image.x &&
+            rect.y < image.y + image.height && rect.y + rect.height > image.y;
+    }
+
     async function loadExportImage(reader, src, task) {
         const signal = task.controller.signal;
         try {
@@ -1210,7 +1224,11 @@
             return false;
         }
 
-        reader.showReaderMessage('\u6b63\u5728\u751f\u6210\u622a\u56fe...', false, 3000);
+        const notify = (message, error = false) => {
+            if (reader.isSelectingScreenshot) reader.setSelectionHint(message, error);
+            else reader.showReaderMessage(message, error, 3000);
+        };
+        notify(action === 'copy' ? '正在复制…' : '正在生成 PNG…');
 
         const task = {
             controller: new AbortController(), cleanups: new Set(),
@@ -1233,17 +1251,15 @@
                 || selectionRect.width <= 0 || selectionRect.height <= 0) throw new Error('INVALID_BOUNDS');
             if (action !== 'copy' && action !== 'download') throw new Error('INVALID_ACTION');
             const blobPromise = (async () => {
-                const dpr = Math.min(window.devicePixelRatio || 1,
-                    Math.sqrt(MAX_OUTPUT_PIXELS / (selectionRect.width * selectionRect.height)),
-                    8192 / Math.max(selectionRect.width, selectionRect.height));
+                const images = descriptors.filter(image => intersects(selectionRect, image));
+                if (!images.length) throw new Error('EMPTY_SELECTION');
                 const outputCanvas = document.createElement('canvas');
                 const releaseCanvas = () => {
                     outputCanvas.width = outputCanvas.height = 0;
                     task.cleanups.delete(releaseCanvas);
                 };
                 task.cleanups.add(releaseCanvas);
-                outputCanvas.width = Math.max(1, Math.floor(selectionRect.width * dpr));
-                outputCanvas.height = Math.max(1, Math.floor(selectionRect.height * dpr));
+                Object.assign(outputCanvas, getOutputSize(selectionRect));
 
                 const ctx = outputCanvas.getContext('2d');
                 if (!ctx) throw new Error('CANVAS_CONTEXT_FAILED');
@@ -1252,7 +1268,7 @@
                 ctx.fillRect(0, 0, selectionRect.width, selectionRect.height);
 
                 // Export copies are decoded, drawn and released one at a time.
-                for (const descriptor of descriptors) {
+                for (const descriptor of images) {
                     const loaded = await loadExportImage(reader, descriptor.src, task);
                     if (signal.aborted) throw new Error('CANCELED');
                     if (!loaded) throw new Error('LOAD_FAILED');
@@ -1275,16 +1291,18 @@
                 download(blob, filename);
             }
             if (signal.aborted) return false;
-            reader.showReaderMessage(action === 'copy' ? '截图已复制到剪贴板' : '截图已下载');
+            notify(action === 'copy' ? '已复制到剪贴板' : '已开始下载 PNG');
             return true;
         } catch (_) {
             if (signal.aborted) return false;
             if (action === 'copy' && !renderError) {
-                reader.showReaderMessage('无法复制到剪贴板，请检查浏览器权限或点击下载', true, 3000);
+                notify('无法复制，请检查剪贴板权限或点击下载', true);
+            } else if (renderError?.message === 'EMPTY_SELECTION') {
+                notify('选区没有覆盖图片，请重新框选', true);
             } else if (renderError?.name === 'SecurityError' || renderError?.message === 'EMPTY_BLOB') {
-                reader.showReaderMessage('\u56fe\u7247\u53d7\u8de8\u57df\u9650\u5236\uff0c\u65e0\u6cd5\u5408\u6210\u622a\u56fe', true, 3000);
+                notify('图片受跨域限制，无法合成截图', true);
             } else {
-                reader.showReaderMessage('\u622a\u56fe\u5931\u8d25\uff0c\u8bf7\u91cd\u8bd5', true, 2800);
+                notify('截图失败，请重试', true);
             }
             return false;
         } finally {
@@ -1295,6 +1313,8 @@
     }
 
     Toolbox.readerScreenshot = {
+        getOutputSize,
+        intersects,
         getBounds,
         capture
     };
@@ -1540,9 +1560,13 @@
     const readerScreenshot = Toolbox.readerScreenshot;
     const MIN_SELECTION_SIZE = 8;
 
+    const START_HINT = '拖动框选，或点击「全图」';
+    const READY_HINT = '拖动选区或边角调整';
+
     const methods = {
-        setSelectionHint(text) {
-            this.el.selectionHint.textContent = text;
+        setSelectionHint(text, error = false) {
+            this.el.selectionHint.classList.toggle('is-error', error);
+            this.el.selectionStatus.textContent = text;
         },
 
         getReaderPoint(clientX, clientY) {
@@ -1562,18 +1586,36 @@
             return Boolean(rect && rect.width >= MIN_SELECTION_SIZE && rect.height >= MIN_SELECTION_SIZE);
         },
 
+        overlapsImage(rect) {
+            return this.selectionImages.some(image => readerScreenshot.intersects(rect, image));
+        },
+
         updateSelectionActions() {
-            const enabled = this.hasValidSelection() && !this.screenshotTask;
-            for (const button of [this.el.selectionCopyBtn, this.el.selectionDownloadBtn]) {
-                if (!button) continue;
-                button.disabled = !enabled;
-            }
+            if (!this.isSelectingScreenshot) return;
+            const rect = this.normalizeSelectionRect();
+            const locked = Boolean(this.screenshotTask || this.selectionDrag);
+            const enabled = !locked && this.hasValidSelection(rect) && this.overlapsImage(rect);
+            this.el.selectionCopyBtn.disabled = this.el.selectionDownloadBtn.disabled = !enabled;
+            this.el.selectionFullBtn.disabled = locked;
+            this.el.selectionToolbar.setAttribute('aria-busy', String(Boolean(this.screenshotTask)));
+        },
+
+        setSelectionRect(rect) {
+            this.selectionStart = rect ? { x: rect.x, y: rect.y } : null;
+            this.selectionCurrent = rect ? { x: rect.x + rect.width, y: rect.y + rect.height } : null;
+            this.updateSelectionBox();
+            this.updateSelectionActions();
         },
 
         updateSelectionBox() {
             const rect = this.normalizeSelectionRect();
             const box = this.el.selectionBox;
-            box.classList.toggle('has-valid-selection', this.hasValidSelection(rect));
+            const valid = this.hasValidSelection(rect);
+            box.classList.toggle('has-valid-selection', valid);
+            if (valid) {
+                const { width, height } = readerScreenshot.getOutputSize(rect);
+                this.el.selectionSize.textContent = `${width} × ${height} px`;
+            } else this.el.selectionSize.textContent = '';
             if (!rect) {
                 box.style.display = 'none';
                 return;
@@ -1584,18 +1626,48 @@
             });
         },
 
-        clearSelectionBox() {
+        // Map a crop to the same part of the image after a viewport resize.
+        realignSelection() {
+            const old = readerScreenshot.getBounds(this.selectionImages);
+            const rect = this.selectionDrag ? this.selectionDrag.previous : this.normalizeSelectionRect();
             this.endSelectionDrag();
-            this.selectionStart = null;
-            this.selectionCurrent = null;
-            this.updateSelectionBox();
-            this.updateSelectionActions();
+            this.selectionImages = this.getVisibleImageDescriptors();
+            const next = readerScreenshot.getBounds(this.selectionImages);
+            if (!rect || !old || !next) {
+                this.setSelectionRect(null);
+                this.setSelectionHint(START_HINT);
+                return;
+            }
+            const sx = next.width / old.width, sy = next.height / old.height;
+            const adjusted = {
+                x: next.x + (rect.x - old.x) * sx, y: next.y + (rect.y - old.y) * sy,
+                width: rect.width * sx, height: rect.height * sy
+            };
+            this.setSelectionRect(this.hasValidSelection(adjusted) ? adjusted : null);
+            if (!this.screenshotTask) {
+                if (this.hasValidSelection()) this.showSelectionState();
+                else this.setSelectionHint(START_HINT);
+            }
+        },
+
+        moveSelection(rect, dx, dy) {
+            const bounds = this.el.reader.getBoundingClientRect();
+            const clamp = (value, space) => Math.max(Math.min(0, space), Math.min(Math.max(0, space), value));
+            const x = clamp(rect.x + dx, bounds.width - rect.width);
+            const y = clamp(rect.y + dy, bounds.height - rect.height);
+            this.setSelectionRect({ ...rect, x, y });
+        },
+
+        showSelectionState() {
+            if (this.overlapsImage(this.normalizeSelectionRect())) this.setSelectionHint(READY_HINT);
+            else this.setSelectionHint('选区未覆盖图片', true);
         },
 
         endSelectionDrag() {
             if (!this.selectionDrag) return;
             const { pointerId } = this.selectionDrag;
             this.selectionDrag = null;
+            this.el.selectionOverlay.classList.remove('is-dragging');
             if (this.el.selectionOverlay.hasPointerCapture?.(pointerId)) {
                 this.el.selectionOverlay.releasePointerCapture(pointerId);
             }
@@ -1604,64 +1676,76 @@
         startScreenshotSelection() {
             if (this.isSelectingScreenshot) return;
             this.swipe?.reset();
-            Toolbox.animations?.cancel(this.el.imgContainer, true);
+            this.setTransformTransition('none');
+            this.clearPendingTap();
             this.currentIndex = this.displayedIndex ?? this.currentIndex;
             this.applyTransform();
+            this.selectionImages = this.getVisibleImageDescriptors();
             this.isSelectingScreenshot = true;
             this.pageFlipToken += 1;
             this.selectionWasControlsVisible = this.controlsVisible;
-            this.clearSelectionBox();
+            this.setSelectionRect(null);
             this.hideSettingsPanel();
+            this.el.toast.classList.remove('is-visible');
             this.el.selectionOverlay.style.display = 'block';
-            this.setSelectionHint('\u62d6\u52a8\u9009\u62e9\u622a\u56fe\u8303\u56f4\uff0c\u5b8c\u6210\u540e\u70b9\u51fb\u590d\u5236\u6216\u4e0b\u8f7d');
+            this.setSelectionHint(START_HINT);
             this.hideControls();
             if (this.hideTimer) clearTimeout(this.hideTimer);
         },
 
         cancelScreenshotSelection(restoreControls = true) {
-            this.screenshotTask?.cancel();
             if (!this.isSelectingScreenshot) return;
             this.isSelectingScreenshot = false;
-            this.clearSelectionBox();
+            this.screenshotTask?.cancel();
+            this.screenshotTask = null;
+            this.endSelectionDrag();
+            this.setSelectionRect(null);
+            this.selectionImages = null;
             this.el.selectionOverlay.style.display = 'none';
-            this.setSelectionHint('\u62d6\u52a8\u9009\u62e9\u622a\u56fe\u8303\u56f4\uff0c\u5b8c\u6210\u540e\u70b9\u51fb\u590d\u5236\u6216\u4e0b\u8f7d');
             if (restoreControls) {
                 this.selectionWasControlsVisible ? this.showControls() : this.hideControls();
+                this.el.reader.focus({ preventScroll: true });
                 if (this.viewMode === 'adaptive' && this.renderViewMode !== this.effectiveViewMode) this.render(false);
             }
         },
 
         handleSelectionPointerDown(e) {
-            if (!this.isSelectingScreenshot || this.selectionDrag || e.button === 2 || e.target.closest?.('button')) return;
+            if (!this.isSelectingScreenshot || this.screenshotTask || this.selectionDrag || e.button !== 0 ||
+                e.target.closest?.('.comic-selection-toolbar')) return;
             const handle = e.target.closest?.('.comic-sel-handle');
             const rect = this.normalizeSelectionRect();
             const valid = this.hasValidSelection(rect);
             if (handle && !valid) return;
             e.preventDefault();
 
-            const drag = { pointerId: e.pointerId, mode: 'create' };
+            const drag = { pointerId: e.pointerId, mode: 'create', previous: rect };
+            this.el.reader.focus({ preventScroll: true });
             if (handle || (valid && e.target === this.el.selectionBox)) {
                 this.selectionStart = { x: rect.x, y: rect.y };
                 this.selectionCurrent = { x: rect.x + rect.width, y: rect.y + rect.height };
                 if (handle) {
                     drag.mode = 'resize';
                     drag.direction = handle.dataset.dir;
+                    // Keep the grabbed edge anchored even when a finger lands off-centre.
+                    const pt = this.getReaderPoint(e.clientX, e.clientY);
+                    drag.offsetX = pt.x - (drag.direction.includes('w') ? rect.x : rect.x + rect.width);
+                    drag.offsetY = pt.y - (drag.direction.includes('n') ? rect.y : rect.y + rect.height);
                     this.setSelectionHint('拖动边角调整选区范围');
                 } else {
                     drag.mode = 'move';
                     drag.start = this.getReaderPoint(e.clientX, e.clientY);
-                    drag.rect = rect;
                     this.setSelectionHint('拖动选区移动截图范围');
                 }
             } else {
                 this.selectionStart = this.getReaderPoint(e.clientX, e.clientY);
                 this.selectionCurrent = this.selectionStart;
                 this.updateSelectionBox();
-                this.updateSelectionActions();
-                this.setSelectionHint('拖动选择截图范围，完成后拖动边角微调');
+                this.setSelectionHint('正在框选');
             }
 
             this.selectionDrag = drag;
+            this.el.selectionOverlay.classList.add('is-dragging');
+            this.updateSelectionActions();
             this.el.selectionOverlay.setPointerCapture?.(e.pointerId);
         },
 
@@ -1670,16 +1754,10 @@
             if (!this.isSelectingScreenshot || !drag || e.pointerId !== drag.pointerId) return;
             e.preventDefault();
 
-            const pt = this.getReaderPoint(e.clientX, e.clientY);
+            const pt = this.getReaderPoint(e.clientX - (drag.offsetX || 0), e.clientY - (drag.offsetY || 0));
             if (drag.mode === 'move') {
-                const readerRect = this.el.reader.getBoundingClientRect();
-                const dx = pt.x - drag.start.x;
-                const dy = pt.y - drag.start.y;
-                const rect = drag.rect;
-                const x = Math.max(0, Math.min(readerRect.width - rect.width, rect.x + dx));
-                const y = Math.max(0, Math.min(readerRect.height - rect.height, rect.y + dy));
-                this.selectionStart = { x, y };
-                this.selectionCurrent = { x: x + rect.width, y: y + rect.height };
+                this.moveSelection(drag.previous, pt.x - drag.start.x, pt.y - drag.start.y);
+                return;
             } else if (drag.mode === 'resize') {
                 const direction = drag.direction;
                 if (direction.includes('w')) this.selectionStart.x = Math.min(pt.x, this.selectionCurrent.x - MIN_SELECTION_SIZE);
@@ -1691,60 +1769,39 @@
             }
 
             this.updateSelectionBox();
-            this.updateSelectionActions();
         },
 
         handleSelectionPointerUp(e) {
             if (!this.isSelectingScreenshot || !this.selectionDrag || e.pointerId !== this.selectionDrag.pointerId) return;
-            e.preventDefault();
+            const { previous } = this.selectionDrag;
+            const cancelled = e.type === 'pointercancel' || e.type === 'lostpointercapture';
+            if (!cancelled) this.handleSelectionPointerMove(e);
             this.endSelectionDrag();
-
-            if (this.hasValidSelection()) {
-                this.updateSelectionBox();
-                this.updateSelectionActions();
-                this.setSelectionHint('\u9009\u533a\u5df2\u5c31\u7eea\uff0c\u62d6\u52a8\u8fb9\u89d2\u5fae\u8c03\uff0c\u6216\u70b9\u51fb\u590d\u5236\u6216\u4e0b\u8f7d');
-            } else {
-                this.clearSelectionBox();
-                this.setSelectionHint('\u9009\u533a\u592a\u5c0f\uff0c\u8bf7\u91cd\u65b0\u62d6\u52a8\u9009\u62e9');
+            if (cancelled || !this.hasValidSelection()) {
+                this.setSelectionRect(previous);
+                if (previous) this.showSelectionState();
+                else this.setSelectionHint(cancelled ? START_HINT : '选区太小，请重新框选', !cancelled);
+                return;
             }
+            this.updateSelectionActions();
+            this.showSelectionState();
         },
 
         async saveSelectionScreenshot(action = 'download') {
-            if (this.screenshotTask) return;
-            if (!this.hasValidSelection()) {
-                this.showReaderMessage('\u8bf7\u5148\u62d6\u52a8\u9009\u51fa\u622a\u56fe\u8303\u56f4', true);
-                return;
-            }
-
-            let success;
-            try {
-                const capture = this.captureScreenshot(this.normalizeSelectionRect(), action);
-                this.updateSelectionActions();
-                success = await capture;
-            } finally {
-                this.updateSelectionActions();
-            }
-            if (success && this.isSelectingScreenshot) {
-                this.updateSelectionBox();
-                const result = action === 'copy' ? '\u5df2\u590d\u5236' : '\u5df2\u4e0b\u8f7d';
-                this.setSelectionHint(`\u622a\u56fe${result}\uff0c\u53ef\u7ee7\u7eed\u8c03\u6574\u9009\u533a\u6216\u70b9\u51fb\u53d6\u6d88\u622a\u56fe\u9000\u51fa`);
-            }
+            if (this.screenshotTask || this.selectionDrag || !this.isSelectingScreenshot) return;
+            const rect = this.normalizeSelectionRect();
+            if (!this.hasValidSelection(rect)) return this.setSelectionHint(START_HINT);
+            if (!this.overlapsImage(rect)) return this.showSelectionState();
+            await this.captureScreenshot(rect, action);
         },
 
         selectFullScreenshot() {
-            const descriptors = this.getVisibleImageDescriptors();
-            const rect = readerScreenshot.getBounds(descriptors);
-            if (!rect) {
-                this.showReaderMessage('\u5f53\u524d\u6ca1\u6709\u53ef\u622a\u56fe\u7684\u9875\u9762', true);
-                return;
-            }
-
-            this.clearSelectionBox();
-            this.selectionStart = { x: rect.x, y: rect.y };
-            this.selectionCurrent = { x: rect.x + rect.width, y: rect.y + rect.height };
-            this.updateSelectionBox();
-            this.updateSelectionActions();
-            this.setSelectionHint('\u5df2\u9009\u62e9\u6574\u5f20\u56fe\u7247\uff0c\u53ef\u8c03\u6574\u9009\u533a\u6216\u70b9\u51fb\u590d\u5236\u6216\u4e0b\u8f7d');
+            if (this.screenshotTask || this.selectionDrag || !this.isSelectingScreenshot) return;
+            this.selectionImages = this.getVisibleImageDescriptors();
+            const rect = readerScreenshot.getBounds(this.selectionImages);
+            if (!rect) return this.setSelectionHint('当前没有可截图的页面', true);
+            this.setSelectionRect(rect);
+            this.setSelectionHint('已选中全图');
         }
     };
 
@@ -1814,6 +1871,14 @@
         return btn;
     }
 
+    function createIconButton(label, icon, tooltip = label, className = 'comic-btn') {
+        const button = createButton('', tooltip, className);
+        button.type = 'button';
+        button.setAttribute('aria-label', label);
+        button.appendChild(Toolbox.icon(icon));
+        return button;
+    }
+
     function createSettingsButton(title, preferenceKey) {
         const button = createButton('', '', 'comic-setting-btn');
         button.type = 'button';
@@ -1863,25 +1928,23 @@
         article.appendChild(title);
         reader.el.reader.appendChild(article);
 
-        for (const [key, text, tooltip, icon] of [
-            ['leftBtn', '', '向左翻页', 'left'],
-            ['rightBtn', '', '向右翻页', 'right'],
-            ['offsetIncBtn', '', '左移一页', 'back'],
-            ['offsetDecBtn', '', '右移一页', 'forward'],
-            ['resetViewBtn', '重置', '重置视图', 'reset'],
-            ['screenshotBtn', '截图', '拖动选择截图范围', 'capture'],
-            ['fullScreenBtn', '', '', null],
-            ['rotateBtn', '', '', null],
-            ['settingsBtn', '设置', '打开阅读器设置', 'settings'],
-            ['thumbnailsBtn', '缩略图', '预览所有页面并跳转', 'grid'],
-            ['closeBtn', '退出', '退出', 'exit']
+        for (const [key, label, icon, tooltip] of [
+            ['leftBtn', '向左翻页', 'left'],
+            ['rightBtn', '向右翻页', 'right'],
+            ['offsetIncBtn', '左移一页', 'back'],
+            ['offsetDecBtn', '右移一页', 'forward'],
+            ['resetViewBtn', '重置', 'reset', '重置视图'],
+            ['screenshotBtn', '截图', 'capture', '截图（S）'],
+            ['fullScreenBtn', '全屏', 'expand'],
+            ['rotateBtn', '旋转', 'rotate'],
+            ['settingsBtn', '设置', 'settings', '阅读设置'],
+            ['thumbnailsBtn', '缩略图', 'grid', '缩略图导航'],
+            ['closeBtn', '退出', 'exit', '退出阅读器（Esc）']
         ]) {
-            const button = createButton(text, tooltip);
-            if (icon) button.appendChild(Toolbox.icon(icon));
-            if (!text && tooltip) button.setAttribute('aria-label', tooltip);
-            reader.el[key] = button;
+            reader.el[key] = createIconButton(label, icon, tooltip);
         }
         reader.el.screenshotBtn.disabled = true;
+        reader.el.settingsBtn.setAttribute('aria-expanded', 'false');
         const settingsHeader = document.createElement('div');
         settingsHeader.className = 'comic-settings-header';
         const settingsTitle = document.createElement('h2');
@@ -1930,35 +1993,6 @@
             } else picture.appendChild(control);
         }
 
-        const slider = document.createElement('input');
-        slider.type = 'range';
-        slider.className = 'comic-page-slider';
-        slider.min = '1';
-        slider.max = String(reader.imgList.length);
-        slider.value = String(reader.currentIndex + 1);
-        slider.setAttribute('aria-label', '阅读进度');
-        reader.el.pageSlider = slider;
-
-        reader.el.pageInfo = document.createElement('span');
-        reader.el.pageInfo.className = 'comic-page-info';
-        reader.el.pageInfo.title = '\u70b9\u51fb\u8f93\u5165\u9875\u7801';
-
-        reader.el.pageDisplay = document.createElement('span');
-        reader.el.pageDisplay.className = 'comic-page-display';
-
-        reader.el.pageInput = document.createElement('input');
-        reader.el.pageInput.className = 'comic-page-input';
-        reader.el.pageInput.type = 'text';
-        reader.el.pageInput.inputMode = 'numeric';
-        reader.el.pageInput.pattern = '[0-9]*';
-        reader.el.pageInput.autocomplete = 'off';
-        reader.el.pageInput.spellcheck = false;
-        reader.el.pageInput.title = '\u8f93\u5165\u9875\u7801\u540e\u56de\u8f66\u8df3\u8f6c';
-
-        reader.el.pageRange = document.createElement('span');
-        reader.el.pageRange.className = 'comic-page-range';
-        reader.el.pageInfo.append(reader.el.pageDisplay, reader.el.pageInput, reader.el.pageRange);
-        reader.el.thumbnailsBtn.type = 'button';
         reader.el.thumbnailsBtn.setAttribute('aria-expanded', 'false');
         reader.el.thumbnailsBtn.setAttribute('aria-controls', 'comic-thumbnails-panel');
         reader.el.thumbnailsBtn.setAttribute('aria-haspopup', 'dialog');
@@ -1982,19 +2016,24 @@
 
         reader.el.selectionHint = document.createElement('div');
         reader.el.selectionHint.className = 'comic-selection-hint';
-        reader.el.selectionHint.textContent = '拖动选择截图范围，再选择复制或下载；“全图”可扩展选区。';
+        reader.el.selectionSize = document.createElement('span');
+        reader.el.selectionSize.className = 'comic-selection-size';
+        reader.el.selectionStatus = document.createElement('span');
+        reader.el.selectionStatus.setAttribute('role', 'status');
+        reader.el.selectionHint.append(Toolbox.icon('crop'), reader.el.selectionSize, reader.el.selectionStatus);
 
         reader.el.selectionToolbar = document.createElement('div');
         reader.el.selectionToolbar.className = 'comic-selection-toolbar';
+        reader.el.selectionToolbar.setAttribute('role', 'group');
+        reader.el.selectionToolbar.setAttribute('aria-label', '截图操作');
 
         [
-            ['selectionCancelBtn', '取消', '取消截图并返回阅读', 'comic-selection-cancel'],
-            ['selectionCopyBtn', '复制', '将当前选区复制到剪贴板', 'comic-selection-copy'],
-            ['selectionDownloadBtn', '下载', '将当前选区保存为图片文件', 'comic-selection-download'],
-            ['selectionFullBtn', '全图', '将选区扩展为当前漫画全图，然后选择复制或下载', 'comic-selection-full']
-        ].forEach(([key, text, title, style]) => {
-            reader.el[key] = createButton(text, title, `comic-selection-action ${style}`);
-            reader.el[key].type = 'button';
+            ['selectionCancelBtn', '取消', '退出截图（Esc）', 'exit'],
+            ['selectionCopyBtn', '复制', '复制选区到剪贴板', 'copy'],
+            ['selectionDownloadBtn', '下载', '将选区保存为 PNG', 'download'],
+            ['selectionFullBtn', '全图', '选中当前图片的完整范围', 'expand']
+        ].forEach(([key, label, title, icon]) => {
+            reader.el[key] = createIconButton(label, icon, title, `comic-selection-action comic-selection-${icon}`);
         });
 
         reader.el.selectionBox = document.createElement('div');
@@ -2018,7 +2057,7 @@
         reader.el.selectionToolbar.append(reader.el.selectionCancelBtn, reader.el.selectionCopyBtn, reader.el.selectionDownloadBtn, reader.el.selectionFullBtn);
         reader.el.selectionOverlay.append(reader.el.selectionHint, reader.el.selectionToolbar, reader.el.selectionBox);
 
-        row.append(reader.el.leftBtn, reader.el.offsetIncBtn, reader.el.pageInfo, slider, reader.el.offsetDecBtn, reader.el.rightBtn);
+        row.append(reader.el.leftBtn, reader.el.offsetIncBtn, reader.el.offsetDecBtn, reader.el.rightBtn);
         secondRow.append(reader.el.thumbnailsBtn, reader.el.resetViewBtn, reader.el.fullScreenBtn);
         reader.el.controls.append(row, secondRow);
 
@@ -2110,12 +2149,37 @@
             const switchView = document.createElement('button');
             switchView.type = 'button';
             switchView.className = 'comic-btn comic-thumbnail-switch';
-            header.append(title, switchView, close);
+            // Opening the dialog must not summon the on-screen keyboard.
+            switchView.autofocus = true;
+            const pageInput = document.createElement('input');
+            pageInput.className = 'comic-page-input';
+            pageInput.inputMode = 'numeric';
+            pageInput.enterKeyHint = 'go';
+            pageInput.autocomplete = 'off';
+            pageInput.placeholder = '页码';
+            pageInput.title = '输入页码后回车跳转';
+            pageInput.setAttribute('aria-label', '输入页码');
+            header.append(title, pageInput, switchView, close);
             dialog.append(header, grid);
             panel.appendChild(dialog);
             this.el.reader.appendChild(panel);
-            Object.assign(this.el, { thumbnailPanel: panel, thumbnailGrid: grid });
+            Object.assign(this.el, { thumbnailPanel: panel, thumbnailGrid: grid, pageInput });
             const on = (...args) => this.eventBag.on(...args);
+            on(pageInput, 'focus', () => pageInput.select());
+            on(pageInput, 'input', () => pageInput.setCustomValidity(''));
+            on(pageInput, 'keydown', event => {
+                if (event.key !== 'Enter' || event.isComposing) return;
+                event.preventDefault();
+                const raw = pageInput.value.trim();
+                const page = Number(raw);
+                if (!/^[1-9]\d*$/.test(raw) || page > this.imgList.length) {
+                    pageInput.setCustomValidity(`请输入 1 到 ${this.imgList.length} 之间的页码`);
+                    pageInput.reportValidity();
+                    return;
+                }
+                this.hideThumbnails(true);
+                this.jumpToImage(page - 1);
+            });
             const setFilm = enabled => {
                 this.thumbnailFilm = enabled;
                 panel.classList.toggle('is-film', enabled);
@@ -2188,7 +2252,10 @@
             this.clearPendingTap();
             this.showControls();
             if (!this.el.thumbnailPanel) this.createThumbnailPanel();
-            const { thumbnailPanel: panel, thumbnailGrid: grid } = this.el;
+            const { thumbnailPanel: panel, thumbnailGrid: grid, pageInput } = this.el;
+            pageInput.value = '';
+            pageInput.setCustomValidity('');
+            pageInput.setAttribute('aria-label', `输入页码，共 ${this.imgList.length} 页`);
             const fragment = document.createDocumentFragment();
             this.imgList.forEach((_src, index) => {
                 const card = document.createElement('button');
@@ -2362,8 +2429,10 @@
 
         syncDirectionButton() {
             const dir = preferenceValue(this, 'isRightToLeft');
-            this.el.leftBtn.dataset.caption = dir ? '下一页' : '上一页';
-            this.el.rightBtn.dataset.caption = dir ? '上一页' : '下一页';
+            this.el.leftBtn.title = dir ? '下一页' : '上一页';
+            this.el.rightBtn.title = dir ? '上一页' : '下一页';
+            this.el.leftBtn.setAttribute('aria-label', this.el.leftBtn.title);
+            this.el.rightBtn.setAttribute('aria-label', this.el.rightBtn.title);
             const text = dir ? '从右往左' : '从左往右';
             syncSettingButton(this, this.el.directionBtn, text, `阅读方向：${text}。`, dir ? '←' : '→');
         },
@@ -2434,18 +2503,16 @@
         },
 
         syncRotateButton() {
-            const rot = this.rotation;
-            this.el.rotateBtn.innerText = rot === 0 ? '\u65cb\u8f6c' : `${rot}\u5ea6`;
-            this.el.rotateBtn.appendChild(Toolbox.icon('rotate'));
-            this.el.rotateBtn.title = rot === 0 ? '\u65cb\u8f6c90\u5ea6' : `\u5f53\u524d\u65cb\u8f6c\uff1a${rot}\u5ea6`;
+            this.el.rotateBtn.title = this.rotation ? `旋转 90°（当前 ${this.rotation}°）` : '旋转 90°';
         },
 
         syncFullscreenButton() {
-            if (this.el.fullScreenBtn) {
-                this.el.fullScreenBtn.innerText = document.fullscreenElement ? '\u9000\u51fa\u5168\u5c4f' : '\u5168\u5c4f';
-                this.el.fullScreenBtn.title = this.el.fullScreenBtn.innerText;
-                this.el.fullScreenBtn.appendChild(Toolbox.icon(document.fullscreenElement ? 'collapse' : 'expand'));
-            }
+            const button = this.el.fullScreenBtn;
+            if (!button) return;
+            const fullscreen = Boolean(document.fullscreenElement);
+            button.title = fullscreen ? '退出全屏' : '全屏';
+            button.setAttribute('aria-label', button.title);
+            button.replaceChildren(Toolbox.icon(fullscreen ? 'collapse' : 'expand'));
         },
 
         isSettingsPanelVisible() {
@@ -2461,6 +2528,7 @@
             this.el.settingsPanel.classList.add('show');
             this.el.settingsPanel.setAttribute('aria-hidden', 'false');
             this.el.settingsBtn.classList.add('active');
+            this.el.settingsBtn.setAttribute('aria-expanded', 'true');
         },
 
         hideSettingsPanel() {
@@ -2468,6 +2536,10 @@
             this.el.settingsPanel.classList.remove('show');
             this.el.settingsPanel.setAttribute('aria-hidden', 'true');
             this.el.settingsBtn?.classList.remove('active');
+            this.el.settingsBtn?.setAttribute('aria-expanded', 'false');
+            if (this.el.settingsPanel.contains(document.activeElement) && this.controlsVisible) {
+                this.el.settingsBtn.focus({ preventScroll: true });
+            }
         },
 
         handleSettingsOutsidePointerDown(e) {
@@ -2718,7 +2790,7 @@
                     return;
                 }
 
-                if (e.target !== this.el.pageSlider && deltaX > 10 && deltaX > deltaY) e.preventDefault();
+                if (deltaX > 10 && deltaX > deltaY) e.preventDefault();
             }
         },
 
@@ -2834,7 +2906,7 @@
             this.slots = new Map();
             this.offset = 0;
             this.frame = null;
-            this.timer = null;
+            this.players = [];
             this.prepareTimer = null;
             this.preparing = false;
             this.gesture = null;
@@ -2863,9 +2935,13 @@
 
         cancelMotion() {
             ++this.motion;
-            clearTimeout(this.timer);
+            for (const player of this.players) {
+                player.onfinish = null;
+                player.cancel();
+            }
+            this.players.length = 0;
             if (this.frame !== null) cancelAnimationFrame(this.frame);
-            this.frame = this.timer = null;
+            this.frame = null;
             this.animating = this.waiting = false;
         }
 
@@ -3056,7 +3132,7 @@
             // both stages are transparent and the selected reader background shows.
             const outgoing = Math.min(1, progress * 2);
             const incoming = Math.max(0, progress * 2 - 1);
-            const shift = 48;
+            const shift = Toolbox.animations.FADE_SHIFT_DISTANCE;
             const active = this.gesture?.axis === 'x' || this.animating || this.waiting;
             stage.style.opacity = String(blend ? 1 - outgoing : 1);
             stage.style.transform = !blend ? `translate3d(${offset}px,0,0)`
@@ -3109,6 +3185,8 @@
                 distance: this.offset, offset: this.offset,
                 deadZone: interrupted ? 0 : DRAG_THRESHOLD, axis: interrupted ? 'x' : null,
                 samples: [{ x: touch.clientX, time: now() }] };
+            // Keep the caught neighbor visible even while the finger is still.
+            if (interrupted) this.write(this.offset);
             this.schedule(0);
         }
 
@@ -3170,51 +3248,62 @@
 
         animateTo(target, velocity, done) {
             this.stopMotion();
-            const distance = Math.abs(target - this.offset);
-            if (!this.hasVisuals || !distance ||
+            const start = this.offset;
+            const distance = Math.abs(target - start);
+            const stage = this.reader.el.pageStage;
+            if (!this.hasVisuals || !distance || !stage?.animate ||
                 matchMedia('(prefers-reduced-motion: reduce)').matches) {
                 this.write(target);
                 done();
                 return;
             }
+
+            const sign = Math.sign(start || target);
+            const neighbor = this.slots.get(this.direction(sign))?.stage;
+            const blend = animationMode(this.reader) !== 'parallel' && neighbor;
+            const middle = sign * BLEND_DISTANCE / 2;
+            const crosses = blend && (start - middle) * (target - middle) < 0;
+            const speed = 1 + Math.min(.35, Math.abs(velocity) * .15);
+            const { FADE_ANIMATION_DURATION, FADE_SETTLE_DURATION, EXIT_EASING, ENTER_EASING } = Toolbox.animations;
             const motion = this.motion;
-            const mode = animationMode(this.reader);
-            const gentle = mode !== 'parallel' && this.slots.has(this.direction(this.visualSign));
-            const speed = gentle ? Math.max(1, Math.abs(velocity) * 0.6) : Math.max(1.6, Math.abs(velocity));
-            const duration = clamp(distance / speed, gentle ? 280 : 120, gentle ? 420 : 220);
             this.animating = true;
-            const finish = () => { this.animating = false; done(); };
-            const phase = (offset, milliseconds, complete) => {
-                if (motion !== this.motion) return;
-                this.reader.el.pageStage.getBoundingClientRect();
-                this.setStageStyle('transition', `transform ${milliseconds}ms cubic-bezier(.2,.7,.25,1), opacity ${milliseconds}ms cubic-bezier(.2,.7,.25,1)`);
-                this.write(offset);
-                this.timer = setTimeout(() => {
-                    if (motion !== this.motion) return;
-                    this.timer = null;
-                    complete();
-                }, milliseconds);
+            this.visualSign = sign;
+
+            // Reuse the drag geometry for both tracks. Only read inline values,
+            // so the browser can composite the entire release without a layout
+            // flush, JS timers or a second animation at the midpoint.
+            const tracks = [stage, neighbor].filter(Boolean).map(element => ({ element, frames: [] }));
+            const sample = (position, offset, easing = 'linear') => {
+                this.write(position);
+                for (const { element, frames } of tracks) {
+                    const { opacity, transform } = element.style;
+                    frames.push({ opacity, transform, offset, easing });
+                }
             };
-            const middle = this.visualSign * this.travelDistance / 2;
-            const crossesBackground = gentle
-                && (this.offset - middle) * (target - middle) < 0;
-            if (crossesBackground) {
-                const firstShare = duration * Math.abs(middle - this.offset) / distance;
-                // Keep both phases perceptible even when release is close to
-                // the background midpoint; a flick must not compress either one.
-                const firstDuration = clamp(firstShare, 160, 220);
-                const secondDuration = clamp(duration - firstShare, 220, 280);
-                phase(middle, firstDuration, () => {
-                    // Paint the fully transparent midpoint before starting the
-                    // next phase. Cancel/reset can still stop either frame.
-                    this.frame = requestAnimationFrame(() => {
-                        this.frame = requestAnimationFrame(() => {
-                            this.frame = null;
-                            phase(target, secondDuration, finish);
-                        });
-                    });
-                });
-            } else phase(target, duration, finish);
+
+            let duration;
+            if (crosses) {
+                const exit = Math.max(30, FADE_ANIMATION_DURATION * Math.abs(start - middle) / Math.abs(middle) / speed);
+                const hold = 17;
+                duration = exit + hold + FADE_SETTLE_DURATION / speed;
+                sample(start, 0, EXIT_EASING);
+                sample(middle, exit / duration);
+                sample(middle, (exit + hold) / duration, ENTER_EASING);
+            } else {
+                const fraction = Math.min(1, distance / (blend ? Math.abs(middle) : this.width));
+                const full = blend ? FADE_SETTLE_DURATION : 220;
+                duration = Math.max(80, full * Math.sqrt(fraction) / speed);
+                sample(start, 0, this.programmatic ? 'cubic-bezier(.3,0,.25,1)' : ENTER_EASING);
+            }
+            sample(target, 1);
+            for (const { element, frames } of tracks) {
+                this.players.push(element.animate(frames, { duration, fill: 'both' }));
+            }
+            this.players[0].onfinish = () => {
+                if (motion !== this.motion) return;
+                this.cancelMotion();
+                done();
+            };
         }
 
         end(e) {
@@ -3410,54 +3499,18 @@
         el.returnBtn.onclick = () => reader.close();
         el.retryBtn.onclick = () => reader.retryLoad();
 
-        // Preview locally while scrubbing. Only a committed value starts an image load.
-        on(el.pageSlider, 'input', () => {
-            el.pageInfo.dataset.preview = '第 ' + el.pageSlider.value + ' 页';
-            reader.paintPageSlider();
-        });
-        on(el.pageSlider, 'change', () => {
-            delete el.pageInfo.dataset.preview;
-            reader.jumpToImage(Number(el.pageSlider.value) - 1);
-        });
-        // Dragging back to the initial value does not fire change.
-        on(el.pageSlider, 'pointerup', () => { delete el.pageInfo.dataset.preview; });
-        on(el.pageSlider, 'pointercancel', () => reader.syncPageSlider(reader.displayedIndex, true));
-        on(el.pageSlider, 'pointerdown', () => reader.showControls());
-        on(el.pageSlider, 'keydown', event => {
-            if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key)) {
-                event.stopPropagation();
-            }
-        });
-        on(el.pageInfo, 'click', (event) => {
-            event.stopPropagation();
-            reader.showPageInput();
-        });
-        on(el.pageInput, 'focus', () => el.pageInput.select());
-        on(el.pageInput, 'keydown', (event) => {
-            event.stopPropagation();
-            if (event.key === 'Enter') {
-                event.preventDefault();
-                reader.jumpToPageFromInput();
-                el.pageInput.blur();
-            } else if (event.key === 'Escape') {
-                event.preventDefault();
-                reader.hidePageInput();
-                el.pageInput.blur();
-            }
-        });
-        on(el.pageInput, 'blur', () => reader.jumpToPageFromInput());
-
         el.selectionCancelBtn.onclick = () => reader.cancelScreenshotSelection();
         el.selectionFullBtn.onclick = () => reader.selectFullScreenshot();
         el.selectionCopyBtn.onclick = () => { void reader.saveSelectionScreenshot('copy'); };
         el.selectionDownloadBtn.onclick = () => { void reader.saveSelectionScreenshot('download'); };
         on(el.selectionToolbar, 'keydown', event => {
-            if (event.key !== 'Escape') event.stopPropagation();
+            if (event.key !== 'Escape' && event.key !== 'Tab') event.stopPropagation();
         });
         on(el.selectionOverlay, 'pointerdown', reader.handleSelectionPointerDown);
         on(el.selectionOverlay, 'pointermove', reader.handleSelectionPointerMove);
         on(el.selectionOverlay, 'pointerup', reader.handleSelectionPointerUp);
         on(el.selectionOverlay, 'pointercancel', reader.handleSelectionPointerUp);
+        on(el.selectionOverlay, 'lostpointercapture', reader.handleSelectionPointerUp);
         on(el.reader, 'pointerdown', reader.handleSettingsOutsidePointerDown, true);
 
         on(el.imgContainer, 'wheel', (event) => {
@@ -3724,7 +3777,6 @@
             this.entryImageTimer = null;
             this.entryButton = null;
             this.screenshotTask = null;
-            this.focusTimer = null;
             this.resizeFrame = null;
 
             // 拖拽状态
@@ -3902,8 +3954,7 @@
             if (this.isSettingsPanelVisible() || this.isThumbnailsVisible()) return;
             if (this.hideTimer) clearTimeout(this.hideTimer);
             this.hideTimer = setTimeout(() => {
-                if (this.el.pageInfo.classList.contains('is-editing') ||
-                    this.el.reader.querySelector('button:focus-visible, .comic-page-slider:is(:active, :focus-visible)') ||
+                if (this.el.reader.querySelector('button:focus-visible') ||
                     this.isSettingsPanelVisible() || this.isThumbnailsVisible()) return;
                 this.hideControls();
             }, this.isTouchDevice ? 1000 : 500);
@@ -3926,8 +3977,11 @@
                 animations.cancel(this.el.imgContainer, true);
                 this.swipe?.reset();
                 this.applyResponsiveLayout();
-                if (this.viewMode === 'adaptive' && this.renderViewMode !== this.effectiveViewMode &&
-                    !this.isSelectingScreenshot) {
+                if (this.isSelectingScreenshot) {
+                    this.realignSelection();
+                    return;
+                }
+                if (this.viewMode === 'adaptive' && this.renderViewMode !== this.effectiveViewMode) {
                     this.render(false);
                     return;
                 }
@@ -3984,7 +4038,8 @@
             const isCurrent = () => transitionToken === this.pageFlipToken &&
                 container === this.el.imgContainer && renderIndex === this.currentIndex;
             this.cancelPreload();
-            animations.cancel(container);
+            if (animate && this.animationMode !== 'parallel') animations.prepare(container);
+            else animations.cancel(container);
             this.applyTransform();
             this.renderViewMode = this.effectiveViewMode;
             this.clearLoadPanel();
@@ -4001,7 +4056,6 @@
             if (!isCurrent()) return;
             this.clearLoadPanel();
             if (!result) {
-                this.syncPageSlider(this.displayedIndex);
                 if (container.firstChild) {
                     this.currentIndex = this.displayedIndex;
                     this.showReaderMessage('图片加载失败，请重试', true);
@@ -4077,7 +4131,7 @@
             if (reopening) this.showReaderMessage(`已回到第 ${this.displayedIndex + 1} 页`);
             this.syncThumbnailSelection();
             this.preloadImages();
-            this.swipe?.schedule(animationMode === 'immediate' ? 120 : 550);
+            this.swipe?.schedule(animationMode === 'immediate' ? 120 : animations.FADE_SETTLE_DURATION + 50);
         }
 
         // 辅助：设置图片样式
@@ -4121,42 +4175,6 @@
             this.jumpToImage(this.currentIndex + step);
         }
 
-        showPageInput() {
-            if (!this.el.pageInfo || this.el.pageInfo.classList.contains('is-editing')) return;
-            this.el.pageInfo.classList.add('is-editing');
-            this.el.pageInput.value = '';
-            this.el.pageRange.textContent = ` / ${this.imgList.length}`;
-            clearTimeout(this.focusTimer);
-            this.focusTimer = window.setTimeout(() => {
-                this.focusTimer = null;
-                this.el.pageInput?.focus();
-            }, 0);
-        }
-
-        hidePageInput() {
-            if (!this.el.pageInfo) return;
-            this.el.pageInfo.classList.remove('is-editing');
-            this.updatePageInfo(this.activePageCount);
-        }
-
-        jumpToPageFromInput() {
-            if (!this.el.pageInfo?.classList.contains('is-editing')) return;
-            const raw = this.el.pageInput?.value?.trim() || '';
-            const total = this.imgList.length;
-            const page = parseInt(raw, 10);
-            if (!raw || !Number.isInteger(page) || String(page) !== raw || page < 1 || page > total) {
-                if (raw) this.showReaderMessage(`\u8bf7\u8f93\u5165 1-${total} \u4e4b\u95f4\u7684\u6709\u6548\u6570\u5b57`, true);
-                this.hidePageInput();
-                return;
-            }
-            if (page === this.currentIndex + 1) {
-                this.hidePageInput();
-                return;
-            }
-            this.el.pageInfo.classList.remove('is-editing');
-            this.jumpToImage(page - 1);
-        }
-
         jumpToImage(index) {
             if (!this.isOpen || !Number.isInteger(index) || index < 0 || index >= this.imgList.length) return;
             if (index === this.currentIndex && this.el.imgContainer?.firstChild) return;
@@ -4189,31 +4207,14 @@
             return false;
         }
 
-        paintPageSlider() {
-            const { pageSlider } = this.el;
-            const progress = (pageSlider.value - 1) / Math.max(1, pageSlider.max - 1);
-            pageSlider.style.setProperty('--bpr-progress', progress * 100 + '%');
-        }
-
-        syncPageSlider(index, force = false) {
-            const { pageSlider, pageInfo } = this.el;
-            if (!pageSlider || (!force && pageSlider.matches(':active'))) return;
-            delete pageInfo.dataset.preview;
-            pageSlider.max = String(this.imgList.length);
-            pageSlider.value = String(index + 1);
-            this.paintPageSlider();
-        }
-
         updatePageInfo(step) {
             this.activePageCount = step;
-            this.syncPageSlider(this.currentIndex);
             const total = this.imgList.length;
-            this.el.pageDisplay.textContent = step === 1
+            const range = step === 1
                 ? `${this.currentIndex + 1} / ${total}`
                 : `${this.currentIndex + 1}-${this.currentIndex + step} / ${total}`;
-            this.el.pageInput.value = '';
-            this.el.pageInput.max = String(total);
-            this.el.pageRange.textContent = '';
+            this.el.thumbnailsBtn.title = `缩略图导航（${range}）`;
+            this.el.thumbnailsBtn.setAttribute('aria-description', range);
         }
 
         updateDirection() {
@@ -4272,8 +4273,7 @@
             this.resizeFrame = null;
             if (this.hideTimer) clearTimeout(this.hideTimer);
             if (this.messageTimer) clearTimeout(this.messageTimer);
-            clearTimeout(this.focusTimer);
-            this.hideTimer = this.messageTimer = this.focusTimer = null;
+            this.hideTimer = this.messageTimer = null;
             this.clearPendingTap();
             this.pageFlipToken += 1;
             animations.cancel(this.el.imgContainer);

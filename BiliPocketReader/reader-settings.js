@@ -102,8 +102,10 @@
 
         syncDirectionButton() {
             const dir = preferenceValue(this, 'isRightToLeft');
-            this.el.leftBtn.dataset.caption = dir ? '下一页' : '上一页';
-            this.el.rightBtn.dataset.caption = dir ? '上一页' : '下一页';
+            this.el.leftBtn.title = dir ? '下一页' : '上一页';
+            this.el.rightBtn.title = dir ? '上一页' : '下一页';
+            this.el.leftBtn.setAttribute('aria-label', this.el.leftBtn.title);
+            this.el.rightBtn.setAttribute('aria-label', this.el.rightBtn.title);
             const text = dir ? '从右往左' : '从左往右';
             syncSettingButton(this, this.el.directionBtn, text, `阅读方向：${text}。`, dir ? '←' : '→');
         },
@@ -174,18 +176,16 @@
         },
 
         syncRotateButton() {
-            const rot = this.rotation;
-            this.el.rotateBtn.innerText = rot === 0 ? '\u65cb\u8f6c' : `${rot}\u5ea6`;
-            this.el.rotateBtn.appendChild(Toolbox.icon('rotate'));
-            this.el.rotateBtn.title = rot === 0 ? '\u65cb\u8f6c90\u5ea6' : `\u5f53\u524d\u65cb\u8f6c\uff1a${rot}\u5ea6`;
+            this.el.rotateBtn.title = this.rotation ? `旋转 90°（当前 ${this.rotation}°）` : '旋转 90°';
         },
 
         syncFullscreenButton() {
-            if (this.el.fullScreenBtn) {
-                this.el.fullScreenBtn.innerText = document.fullscreenElement ? '\u9000\u51fa\u5168\u5c4f' : '\u5168\u5c4f';
-                this.el.fullScreenBtn.title = this.el.fullScreenBtn.innerText;
-                this.el.fullScreenBtn.appendChild(Toolbox.icon(document.fullscreenElement ? 'collapse' : 'expand'));
-            }
+            const button = this.el.fullScreenBtn;
+            if (!button) return;
+            const fullscreen = Boolean(document.fullscreenElement);
+            button.title = fullscreen ? '退出全屏' : '全屏';
+            button.setAttribute('aria-label', button.title);
+            button.replaceChildren(Toolbox.icon(fullscreen ? 'collapse' : 'expand'));
         },
 
         isSettingsPanelVisible() {
@@ -201,6 +201,7 @@
             this.el.settingsPanel.classList.add('show');
             this.el.settingsPanel.setAttribute('aria-hidden', 'false');
             this.el.settingsBtn.classList.add('active');
+            this.el.settingsBtn.setAttribute('aria-expanded', 'true');
         },
 
         hideSettingsPanel() {
@@ -208,6 +209,10 @@
             this.el.settingsPanel.classList.remove('show');
             this.el.settingsPanel.setAttribute('aria-hidden', 'true');
             this.el.settingsBtn?.classList.remove('active');
+            this.el.settingsBtn?.setAttribute('aria-expanded', 'false');
+            if (this.el.settingsPanel.contains(document.activeElement) && this.controlsVisible) {
+                this.el.settingsBtn.focus({ preventScroll: true });
+            }
         },
 
         handleSettingsOutsidePointerDown(e) {

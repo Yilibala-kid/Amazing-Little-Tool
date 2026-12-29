@@ -149,10 +149,17 @@
 }
 
 .bilibili-toolbox-section-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font: 600 13px/1.35 var(--font);
     color: var(--text-secondary);
-    font-size: 12px;
-    font-weight: 700;
-    line-height: 1;
+}
+.bilibili-toolbox-section-title::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--border-subtle);
 }
 
 .bilibili-toolbox-control-row {
@@ -198,7 +205,7 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 4px;
     padding: 3px;
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius-md);
     background: var(--bg-deepest);
     border: 1px solid var(--border-subtle);
 }
@@ -209,7 +216,7 @@
     color: var(--text-secondary);
     background: transparent;
     border: none;
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius-sm);
     cursor: pointer;
     font: 600 13px/1 var(--font);
 }

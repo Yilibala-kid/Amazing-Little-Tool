@@ -8,9 +8,13 @@
     const readerScreenshot = Toolbox.readerScreenshot;
     const MIN_SELECTION_SIZE = 8;
 
+    const START_HINT = '拖动框选，或点击「全图」';
+    const READY_HINT = '拖动选区或边角调整';
+
     const methods = {
-        setSelectionHint(text) {
-            this.el.selectionHint.textContent = text;
+        setSelectionHint(text, error = false) {
+            this.el.selectionHint.classList.toggle('is-error', error);
+            this.el.selectionStatus.textContent = text;
         },
 
         getReaderPoint(clientX, clientY) {
@@ -30,18 +34,36 @@
             return Boolean(rect && rect.width >= MIN_SELECTION_SIZE && rect.height >= MIN_SELECTION_SIZE);
         },
 
+        overlapsImage(rect) {
+            return this.selectionImages.some(image => readerScreenshot.intersects(rect, image));
+        },
+
         updateSelectionActions() {
-            const enabled = this.hasValidSelection() && !this.screenshotTask;
-            for (const button of [this.el.selectionCopyBtn, this.el.selectionDownloadBtn]) {
-                if (!button) continue;
-                button.disabled = !enabled;
-            }
+            if (!this.isSelectingScreenshot) return;
+            const rect = this.normalizeSelectionRect();
+            const locked = Boolean(this.screenshotTask || this.selectionDrag);
+            const enabled = !locked && this.hasValidSelection(rect) && this.overlapsImage(rect);
+            this.el.selectionCopyBtn.disabled = this.el.selectionDownloadBtn.disabled = !enabled;
+            this.el.selectionFullBtn.disabled = locked;
+            this.el.selectionToolbar.setAttribute('aria-busy', String(Boolean(this.screenshotTask)));
+        },
+
+        setSelectionRect(rect) {
+            this.selectionStart = rect ? { x: rect.x, y: rect.y } : null;
+            this.selectionCurrent = rect ? { x: rect.x + rect.width, y: rect.y + rect.height } : null;
+            this.updateSelectionBox();
+            this.updateSelectionActions();
         },
 
         updateSelectionBox() {
             const rect = this.normalizeSelectionRect();
             const box = this.el.selectionBox;
-            box.classList.toggle('has-valid-selection', this.hasValidSelection(rect));
+            const valid = this.hasValidSelection(rect);
+            box.classList.toggle('has-valid-selection', valid);
+            if (valid) {
+                const { width, height } = readerScreenshot.getOutputSize(rect);
+                this.el.selectionSize.textContent = `${width} × ${height} px`;
+            } else this.el.selectionSize.textContent = '';
             if (!rect) {
                 box.style.display = 'none';
                 return;
@@ -52,18 +74,48 @@
             });
         },
 
-        clearSelectionBox() {
+        // Map a crop to the same part of the image after a viewport resize.
+        realignSelection() {
+            const old = readerScreenshot.getBounds(this.selectionImages);
+            const rect = this.selectionDrag ? this.selectionDrag.previous : this.normalizeSelectionRect();
             this.endSelectionDrag();
-            this.selectionStart = null;
-            this.selectionCurrent = null;
-            this.updateSelectionBox();
-            this.updateSelectionActions();
+            this.selectionImages = this.getVisibleImageDescriptors();
+            const next = readerScreenshot.getBounds(this.selectionImages);
+            if (!rect || !old || !next) {
+                this.setSelectionRect(null);
+                this.setSelectionHint(START_HINT);
+                return;
+            }
+            const sx = next.width / old.width, sy = next.height / old.height;
+            const adjusted = {
+                x: next.x + (rect.x - old.x) * sx, y: next.y + (rect.y - old.y) * sy,
+                width: rect.width * sx, height: rect.height * sy
+            };
+            this.setSelectionRect(this.hasValidSelection(adjusted) ? adjusted : null);
+            if (!this.screenshotTask) {
+                if (this.hasValidSelection()) this.showSelectionState();
+                else this.setSelectionHint(START_HINT);
+            }
+        },
+
+        moveSelection(rect, dx, dy) {
+            const bounds = this.el.reader.getBoundingClientRect();
+            const clamp = (value, space) => Math.max(Math.min(0, space), Math.min(Math.max(0, space), value));
+            const x = clamp(rect.x + dx, bounds.width - rect.width);
+            const y = clamp(rect.y + dy, bounds.height - rect.height);
+            this.setSelectionRect({ ...rect, x, y });
+        },
+
+        showSelectionState() {
+            if (this.overlapsImage(this.normalizeSelectionRect())) this.setSelectionHint(READY_HINT);
+            else this.setSelectionHint('选区未覆盖图片', true);
         },
 
         endSelectionDrag() {
             if (!this.selectionDrag) return;
             const { pointerId } = this.selectionDrag;
             this.selectionDrag = null;
+            this.el.selectionOverlay.classList.remove('is-dragging');
             if (this.el.selectionOverlay.hasPointerCapture?.(pointerId)) {
                 this.el.selectionOverlay.releasePointerCapture(pointerId);
             }
@@ -72,64 +124,76 @@
         startScreenshotSelection() {
             if (this.isSelectingScreenshot) return;
             this.swipe?.reset();
-            Toolbox.animations?.cancel(this.el.imgContainer, true);
+            this.setTransformTransition('none');
+            this.clearPendingTap();
             this.currentIndex = this.displayedIndex ?? this.currentIndex;
             this.applyTransform();
+            this.selectionImages = this.getVisibleImageDescriptors();
             this.isSelectingScreenshot = true;
             this.pageFlipToken += 1;
             this.selectionWasControlsVisible = this.controlsVisible;
-            this.clearSelectionBox();
+            this.setSelectionRect(null);
             this.hideSettingsPanel();
+            this.el.toast.classList.remove('is-visible');
             this.el.selectionOverlay.style.display = 'block';
-            this.setSelectionHint('\u62d6\u52a8\u9009\u62e9\u622a\u56fe\u8303\u56f4\uff0c\u5b8c\u6210\u540e\u70b9\u51fb\u590d\u5236\u6216\u4e0b\u8f7d');
+            this.setSelectionHint(START_HINT);
             this.hideControls();
             if (this.hideTimer) clearTimeout(this.hideTimer);
         },
 
         cancelScreenshotSelection(restoreControls = true) {
-            this.screenshotTask?.cancel();
             if (!this.isSelectingScreenshot) return;
             this.isSelectingScreenshot = false;
-            this.clearSelectionBox();
+            this.screenshotTask?.cancel();
+            this.screenshotTask = null;
+            this.endSelectionDrag();
+            this.setSelectionRect(null);
+            this.selectionImages = null;
             this.el.selectionOverlay.style.display = 'none';
-            this.setSelectionHint('\u62d6\u52a8\u9009\u62e9\u622a\u56fe\u8303\u56f4\uff0c\u5b8c\u6210\u540e\u70b9\u51fb\u590d\u5236\u6216\u4e0b\u8f7d');
             if (restoreControls) {
                 this.selectionWasControlsVisible ? this.showControls() : this.hideControls();
+                this.el.reader.focus({ preventScroll: true });
                 if (this.viewMode === 'adaptive' && this.renderViewMode !== this.effectiveViewMode) this.render(false);
             }
         },
 
         handleSelectionPointerDown(e) {
-            if (!this.isSelectingScreenshot || this.selectionDrag || e.button === 2 || e.target.closest?.('button')) return;
+            if (!this.isSelectingScreenshot || this.screenshotTask || this.selectionDrag || e.button !== 0 ||
+                e.target.closest?.('.comic-selection-toolbar')) return;
             const handle = e.target.closest?.('.comic-sel-handle');
             const rect = this.normalizeSelectionRect();
             const valid = this.hasValidSelection(rect);
             if (handle && !valid) return;
             e.preventDefault();
 
-            const drag = { pointerId: e.pointerId, mode: 'create' };
+            const drag = { pointerId: e.pointerId, mode: 'create', previous: rect };
+            this.el.reader.focus({ preventScroll: true });
             if (handle || (valid && e.target === this.el.selectionBox)) {
                 this.selectionStart = { x: rect.x, y: rect.y };
                 this.selectionCurrent = { x: rect.x + rect.width, y: rect.y + rect.height };
                 if (handle) {
                     drag.mode = 'resize';
                     drag.direction = handle.dataset.dir;
+                    // Keep the grabbed edge anchored even when a finger lands off-centre.
+                    const pt = this.getReaderPoint(e.clientX, e.clientY);
+                    drag.offsetX = pt.x - (drag.direction.includes('w') ? rect.x : rect.x + rect.width);
+                    drag.offsetY = pt.y - (drag.direction.includes('n') ? rect.y : rect.y + rect.height);
                     this.setSelectionHint('拖动边角调整选区范围');
                 } else {
                     drag.mode = 'move';
                     drag.start = this.getReaderPoint(e.clientX, e.clientY);
-                    drag.rect = rect;
                     this.setSelectionHint('拖动选区移动截图范围');
                 }
             } else {
                 this.selectionStart = this.getReaderPoint(e.clientX, e.clientY);
                 this.selectionCurrent = this.selectionStart;
                 this.updateSelectionBox();
-                this.updateSelectionActions();
-                this.setSelectionHint('拖动选择截图范围，完成后拖动边角微调');
+                this.setSelectionHint('正在框选');
             }
 
             this.selectionDrag = drag;
+            this.el.selectionOverlay.classList.add('is-dragging');
+            this.updateSelectionActions();
             this.el.selectionOverlay.setPointerCapture?.(e.pointerId);
         },
 
@@ -138,16 +202,10 @@
             if (!this.isSelectingScreenshot || !drag || e.pointerId !== drag.pointerId) return;
             e.preventDefault();
 
-            const pt = this.getReaderPoint(e.clientX, e.clientY);
+            const pt = this.getReaderPoint(e.clientX - (drag.offsetX || 0), e.clientY - (drag.offsetY || 0));
             if (drag.mode === 'move') {
-                const readerRect = this.el.reader.getBoundingClientRect();
-                const dx = pt.x - drag.start.x;
-                const dy = pt.y - drag.start.y;
-                const rect = drag.rect;
-                const x = Math.max(0, Math.min(readerRect.width - rect.width, rect.x + dx));
-                const y = Math.max(0, Math.min(readerRect.height - rect.height, rect.y + dy));
-                this.selectionStart = { x, y };
-                this.selectionCurrent = { x: x + rect.width, y: y + rect.height };
+                this.moveSelection(drag.previous, pt.x - drag.start.x, pt.y - drag.start.y);
+                return;
             } else if (drag.mode === 'resize') {
                 const direction = drag.direction;
                 if (direction.includes('w')) this.selectionStart.x = Math.min(pt.x, this.selectionCurrent.x - MIN_SELECTION_SIZE);
@@ -159,60 +217,39 @@
             }
 
             this.updateSelectionBox();
-            this.updateSelectionActions();
         },
 
         handleSelectionPointerUp(e) {
             if (!this.isSelectingScreenshot || !this.selectionDrag || e.pointerId !== this.selectionDrag.pointerId) return;
-            e.preventDefault();
+            const { previous } = this.selectionDrag;
+            const cancelled = e.type === 'pointercancel' || e.type === 'lostpointercapture';
+            if (!cancelled) this.handleSelectionPointerMove(e);
             this.endSelectionDrag();
-
-            if (this.hasValidSelection()) {
-                this.updateSelectionBox();
-                this.updateSelectionActions();
-                this.setSelectionHint('\u9009\u533a\u5df2\u5c31\u7eea\uff0c\u62d6\u52a8\u8fb9\u89d2\u5fae\u8c03\uff0c\u6216\u70b9\u51fb\u590d\u5236\u6216\u4e0b\u8f7d');
-            } else {
-                this.clearSelectionBox();
-                this.setSelectionHint('\u9009\u533a\u592a\u5c0f\uff0c\u8bf7\u91cd\u65b0\u62d6\u52a8\u9009\u62e9');
+            if (cancelled || !this.hasValidSelection()) {
+                this.setSelectionRect(previous);
+                if (previous) this.showSelectionState();
+                else this.setSelectionHint(cancelled ? START_HINT : '选区太小，请重新框选', !cancelled);
+                return;
             }
+            this.updateSelectionActions();
+            this.showSelectionState();
         },
 
         async saveSelectionScreenshot(action = 'download') {
-            if (this.screenshotTask) return;
-            if (!this.hasValidSelection()) {
-                this.showReaderMessage('\u8bf7\u5148\u62d6\u52a8\u9009\u51fa\u622a\u56fe\u8303\u56f4', true);
-                return;
-            }
-
-            let success;
-            try {
-                const capture = this.captureScreenshot(this.normalizeSelectionRect(), action);
-                this.updateSelectionActions();
-                success = await capture;
-            } finally {
-                this.updateSelectionActions();
-            }
-            if (success && this.isSelectingScreenshot) {
-                this.updateSelectionBox();
-                const result = action === 'copy' ? '\u5df2\u590d\u5236' : '\u5df2\u4e0b\u8f7d';
-                this.setSelectionHint(`\u622a\u56fe${result}\uff0c\u53ef\u7ee7\u7eed\u8c03\u6574\u9009\u533a\u6216\u70b9\u51fb\u53d6\u6d88\u622a\u56fe\u9000\u51fa`);
-            }
+            if (this.screenshotTask || this.selectionDrag || !this.isSelectingScreenshot) return;
+            const rect = this.normalizeSelectionRect();
+            if (!this.hasValidSelection(rect)) return this.setSelectionHint(START_HINT);
+            if (!this.overlapsImage(rect)) return this.showSelectionState();
+            await this.captureScreenshot(rect, action);
         },
 
         selectFullScreenshot() {
-            const descriptors = this.getVisibleImageDescriptors();
-            const rect = readerScreenshot.getBounds(descriptors);
-            if (!rect) {
-                this.showReaderMessage('\u5f53\u524d\u6ca1\u6709\u53ef\u622a\u56fe\u7684\u9875\u9762', true);
-                return;
-            }
-
-            this.clearSelectionBox();
-            this.selectionStart = { x: rect.x, y: rect.y };
-            this.selectionCurrent = { x: rect.x + rect.width, y: rect.y + rect.height };
-            this.updateSelectionBox();
-            this.updateSelectionActions();
-            this.setSelectionHint('\u5df2\u9009\u62e9\u6574\u5f20\u56fe\u7247\uff0c\u53ef\u8c03\u6574\u9009\u533a\u6216\u70b9\u51fb\u590d\u5236\u6216\u4e0b\u8f7d');
+            if (this.screenshotTask || this.selectionDrag || !this.isSelectingScreenshot) return;
+            this.selectionImages = this.getVisibleImageDescriptors();
+            const rect = readerScreenshot.getBounds(this.selectionImages);
+            if (!rect) return this.setSelectionHint('当前没有可截图的页面', true);
+            this.setSelectionRect(rect);
+            this.setSelectionHint('已选中全图');
         }
     };
 

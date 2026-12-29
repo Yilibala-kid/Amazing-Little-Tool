@@ -2,9 +2,11 @@
 (function() {
     'use strict';
 
-    const FADE_ANIMATION_DURATION = 200;
-    const FADE_SETTLE_DURATION = 300;
-    const FADE_SHIFT_DISTANCE = 60;
+    const FADE_ANIMATION_DURATION = 140;
+    const FADE_SETTLE_DURATION = 210;
+    const FADE_SHIFT_DISTANCE = 48;
+    const EXIT_EASING = 'cubic-bezier(.35,0,.75,.55)';
+    const ENTER_EASING = 'cubic-bezier(.2,.6,.35,1)';
     const SMOOTH_SCALE_START = 0.95;
     const DEFAULT_ANIMATION_MODE = 'smooth';
     const ANIMATION_MODES = Object.freeze(['smooth', 'fade', 'parallel']);
@@ -13,94 +15,92 @@
 
     function cancelTransition(container, settle = false) {
         if (!container) return;
-        activeTransitions.get(container)?.(settle);
-        activeTransitions.delete(container);
+        const active = activeTransitions.get(container);
+        if (active) {
+            activeTransitions.delete(container);
+            active.player.onfinish = null;
+            active.player.cancel();
+        }
         Object.assign(container.style, { transition: 'none', opacity: '1' });
+        if (settle) active?.commit?.(IMMEDIATE_RENDER_MODE);
     }
 
-    function scheduleCommit(container, commit) {
-        const timer = window.setTimeout(() => {
-            activeTransitions.delete(container);
-            commit();
-        }, FADE_ANIMATION_DURATION);
-        activeTransitions.set(container, settle => {
-            window.clearTimeout(timer);
-            if (settle) commit();
-        });
+    // A newer request can take time to decode. Restore the outgoing page
+    // smoothly while waiting, or let an existing entrance finish as usual.
+    function prepareTransition(container) {
+        const active = activeTransitions.get(container);
+        if (!active) return cancelTransition(container);
+        if (active.commit) {
+            active.commit = null;
+            if (active.player.currentTime > 0) active.player.reverse();
+            else cancelTransition(container);
+        }
+    }
+
+    function play(container, frames, duration, easing, mode, commit) {
+        const player = container.animate(frames, { duration, easing, fill: 'both' });
+        const active = { player, commit };
+        activeTransitions.set(container, active);
+        player.onfinish = () => {
+            if (activeTransitions.get(container) !== active) return;
+            cancelTransition(container);
+            active.commit?.(mode);
+        };
     }
 
     function normalizeMode(animationMode) {
         return ANIMATION_MODES.includes(animationMode) ? animationMode : DEFAULT_ANIMATION_MODE;
     }
 
-    function resolveRenderMode(animate, hasExistingImage, animationMode) {
-        return animate && hasExistingImage ? normalizeMode(animationMode) : IMMEDIATE_RENDER_MODE;
+    function edgeFrame(mode, direction, getShiftedTransform) {
+        const frame = { opacity: 0 };
+        if (mode === 'smooth') {
+            const x = direction * FADE_SHIFT_DISTANCE;
+            const transform = getShiftedTransform ? getShiftedTransform(x) : `translateX(${x}px)`;
+            frame.transform = `${transform} scale(${SMOOTH_SCALE_START})`;
+        }
+        return frame;
     }
 
-    function getBaseTransform(getTransform) {
-        return typeof getTransform === 'function' ? getTransform() : 'scale(1) translate(0px,0px)';
-    }
-
-    function getShiftedTransform(getShiftedTransformFn, getTransform, screenTranslateX) {
-        return typeof getShiftedTransformFn === 'function'
-            ? getShiftedTransformFn(screenTranslateX)
-            : `translateX(${screenTranslateX}px) ${getBaseTransform(getTransform)}`;
-    }
-
-    function withSubtleScale(transform, scale = SMOOTH_SCALE_START) {
-        return `${transform} scale(${scale})`;
-    }
-
-    function playTransition(mode, imgContainer, direction, getTransform, getShiftedTransformFn, commit) {
-        const smooth = mode === 'smooth';
-        Object.assign(imgContainer.style, {
-            transition: `${smooth ? `transform ${FADE_ANIMATION_DURATION}ms, ` : ''}opacity ${FADE_ANIMATION_DURATION}ms`,
-            opacity: '0',
-            filter: 'none'
-        });
-        if (smooth) imgContainer.style.transform = withSubtleScale(getShiftedTransform(getShiftedTransformFn, getTransform, direction * FADE_SHIFT_DISTANCE));
-        scheduleCommit(imgContainer, () => commit(mode));
-    }
-
-    function runTransitionFlow(options) {
-        const {
-            animate, imgContainer, animationMode, direction, getTransform, getShiftedTransform, commit
-        } = options;
-        cancelTransition(imgContainer);
-        const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        const renderMode = resolveRenderMode(animate && !reduceMotion, Boolean(imgContainer.firstChild), animationMode);
-
-        if (renderMode === 'smooth' || renderMode === 'fade') {
-            playTransition(renderMode, imgContainer, direction, getTransform, getShiftedTransform, commit);
+    function runTransitionFlow({ animate, imgContainer, animationMode, direction, getTransform, getShiftedTransform, commit }) {
+        const mode = normalizeMode(animationMode);
+        if (!animate || !imgContainer.firstChild || !imgContainer.animate || mode === 'parallel' ||
+            window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            cancelTransition(imgContainer);
+            commit(IMMEDIATE_RENDER_MODE);
             return;
         }
-        commit(IMMEDIATE_RENDER_MODE);
+
+        const start = { opacity: 1 };
+        if (mode === 'smooth') start.transform = getTransform?.() || 'none';
+        // Only sample computed styles on interruption, never on a normal turn.
+        if (activeTransitions.has(imgContainer)) {
+            const current = getComputedStyle(imgContainer);
+            start.opacity = Number(current.opacity);
+            if (mode === 'smooth') start.transform = current.transform;
+        }
+        cancelTransition(imgContainer);
+        const end = edgeFrame(mode, direction, getShiftedTransform);
+        play(imgContainer, [start, end], FADE_ANIMATION_DURATION * start.opacity, EXIT_EASING, mode, commit);
     }
 
-    function finishAnimatedRender(imgContainer, animationMode, transitionDirection, applyTransform, getTransform, getShiftedTransformFn) {
-        const smooth = animationMode === 'smooth';
-        const animated = smooth || animationMode === 'fade';
-        Object.assign(imgContainer.style, {
-            transition: 'none', opacity: animated ? '0' : '1', filter: 'none',
-            transform: smooth
-                ? withSubtleScale(getShiftedTransform(getShiftedTransformFn, getTransform, -transitionDirection * FADE_SHIFT_DISTANCE))
-                : getBaseTransform(getTransform)
-        });
-        if (animated) {
-            imgContainer.getBoundingClientRect();
-            Object.assign(imgContainer.style, {
-                transition: (smooth ? 'transform ' + FADE_SETTLE_DURATION + 'ms ease-out, ' : '')
-                    + 'opacity ' + FADE_SETTLE_DURATION + 'ms ease-out',
-                opacity: '1', transform: getBaseTransform(getTransform)
-            });
-        }
+    function finishAnimatedRender(imgContainer, mode, direction, applyTransform, getTransform, getShiftedTransform) {
+        cancelTransition(imgContainer);
         applyTransform();
+        if (!imgContainer.animate || (mode !== 'smooth' && mode !== 'fade')) return;
+        const start = edgeFrame(mode, -direction, getShiftedTransform);
+        const end = { opacity: 1 };
+        if (mode === 'smooth') end.transform = getTransform();
+        play(imgContainer, [start, end], FADE_SETTLE_DURATION, ENTER_EASING, mode);
     }
 
     const animationsApi = {
         FADE_ANIMATION_DURATION,
         FADE_SETTLE_DURATION,
         FADE_SHIFT_DISTANCE,
+        EXIT_EASING,
+        ENTER_EASING,
+        prepare: prepareTransition,
         DEFAULT_ANIMATION_MODE,
         ANIMATION_MODES,
         IMMEDIATE_RENDER_MODE,

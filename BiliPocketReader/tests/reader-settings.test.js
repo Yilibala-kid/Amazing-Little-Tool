@@ -45,6 +45,7 @@ function createReaderDocument() {
                 style: { setProperty(key, value) { this[key] = value; } },
                 setAttribute(key, value) { this[key] = String(value); },
                 getAttribute(key) { return this[key] ?? null; },
+                replaceChildren(...children) { this.children = children; },
                 append(...children) { this.children.push(...children); },
                 appendChild(child) { this.children.push(child); },
                 addEventListener(type, handler) { this[type] = handler; },

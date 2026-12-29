@@ -3,6 +3,20 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { launchBrowser, createArtifacts, loadReader } = require('./helpers.cjs');
 const artifacts = createArtifacts('thumbnails');
+// A tap during inertial scrolling stops the fling instead of activating a button.
+async function waitForScrollEnd(page) {
+    await page.locator('.comic-thumbnails-grid').evaluate(grid => new Promise(resolve => {
+        let previous, stable = 0;
+        const check = () => {
+            const offset = grid.scrollLeft + grid.scrollTop;
+            stable = previous === offset ? stable + 1 : 0;
+            previous = offset;
+            if (stable >= 5) resolve();
+            else requestAnimationFrame(check);
+        };
+        check();
+    }));
+}
 const svg = number => `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900">
     <rect width="600" height="900" fill="${number % 2 ? '#e3edf5' : '#fcf3db'}"/>
     <rect x="30" y="30" width="540" height="840" fill="none" stroke="#243346" stroke-width="5"/>
@@ -99,6 +113,7 @@ const html = '<!doctype html><meta name="viewport" content="width=device-width,i
                 await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
                 await page.waitForFunction(before => document.querySelector('.comic-thumbnails-grid').scrollTop > before + 20, before);
                 assert.equal(await page.evaluate(() => reader.displayedIndex), 40, 'touch scrolling does not turn pages');
+                await waitForScrollEnd(page);
                 await page.locator('.comic-thumbnail-switch').tap();
                 const strip = page.locator('.is-film .comic-thumbnails-grid');
                 const area = await strip.boundingBox();
@@ -112,6 +127,7 @@ const html = '<!doctype html><meta name="viewport" content="width=device-width,i
                 await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
                 await page.waitForFunction(start => reader.el.thumbnailGrid.scrollLeft > start + 20, start);
                 assert.equal(await page.evaluate(() => reader.displayedIndex), 40, 'film scrolling does not turn pages');
+                await waitForScrollEnd(page);
                 await page.locator('.comic-thumbnail-switch').tap();
             }
             await page.keyboard.press('Escape');
@@ -126,7 +142,7 @@ const html = '<!doctype html><meta name="viewport" content="width=device-width,i
             await page.locator('.comic-thumbnail[data-index="69"]').click();
             await page.waitForFunction(() => reader.el.toast.textContent.includes('图片加载失败'));
             assert.equal(await page.evaluate(() => reader.displayedIndex), 42, 'failed jumps retain the old spread');
-            assert.equal(await page.locator('.comic-page-slider').inputValue(), '43');
+            assert.equal(await page.locator('[aria-controls="comic-thumbnails-panel"]').getAttribute('aria-description'), '43-44 / 80');
             await open();
             assert.equal(await page.locator('.comic-thumbnail.is-current').first().getAttribute('data-index'), '42');
             await page.evaluate(() => reader.close(true));

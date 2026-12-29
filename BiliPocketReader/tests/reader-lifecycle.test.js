@@ -228,16 +228,21 @@ function screenshotOutputFixture({ mobile = false, copyFailure = false, clipboar
     const descriptors = [{ src: 'original', ...rect }];
     const reader = {
         isOpen: true, isSelectingScreenshot: true, isTouchDevice: mobile,
+        selectionImages: descriptors,
         rotation: 0, currentIndex: 0, activePageCount: 1,
         selectionStart: { x: rect.x, y: rect.y }, selectionCurrent: { x: rect.x + rect.width, y: rect.y + rect.height },
         el: { selectionCopyBtn: actionButton(), selectionDownloadBtn: actionButton(), selectionFullBtn: actionButton(),
-            selectionBox: { style: {}, classList: { toggle() {} } }, selectionOverlay: { style: {} }, selectionHint: { textContent: '' } },
+            reader: { focus() {} }, selectionBox: { style: {}, classList: { toggle() {} } }, selectionOverlay: { style: {} },
+            selectionToolbar: { setAttribute() {} }, selectionSize: {}, selectionStatus: {},
+            selectionHint: { classList: { toggle() {} } } },
         getVisibleImageDescriptors: () => descriptors,
         showReaderMessage(text, isError) { messages.push({ text, isError }); },
         showControls() {}, hideControls() {},
         loadImage() { assert.fail('successful export fetches must not fall back to the reader cache'); }
     };
     context.BilibiliToolbox.readerSelection.attach(reader);
+    const setHint = reader.setSelectionHint;
+    reader.setSelectionHint = (text, isError) => { setHint(text, isError); messages.push({ text, isError }); };
     const capture = context.BilibiliToolbox.readerScreenshot.capture;
     reader.captureScreenshot = (selectionRect, action) => capture(reader, selectionRect, reader.getVisibleImageDescriptors(), action);
     return { reader, capture, rect, descriptors, canvases, images, downloads, clipboardWrites, messages, activeUrls,
@@ -262,6 +267,22 @@ test('copy and download export only the explicitly chosen destination on desktop
         h.flushTimers();
         assert.equal(h.activeUrls.size, 0, 'temporary source and download URLs are released');
     }
+});
+
+test('crop dimensions reflect PNG scaling and off-crop pages are not decoded', async () => {
+    const h = screenshotOutputFixture({ holdBlob: true });
+    h.descriptors.push({ ...h.rect, x: h.rect.x + h.rect.width, src: 'other-page' });
+    h.reader.setSelectionRect(h.rect);
+    const output = h.reader.saveSelectionScreenshot('download');
+    await tick();
+    assert.equal(h.images.length, 1);
+    assert.equal(h.reader.el.selectionSize.textContent, '120 × 160 px');
+    assert.deepEqual([h.canvases[0].width, h.canvases[0].height], [120, 160]);
+    assert.equal(h.reader.el.selectionFullBtn.disabled, true);
+    h.canvases[0].finishBlob();
+    await output;
+    assert.equal(h.reader.el.selectionFullBtn.disabled, false);
+    h.flushTimers();
 });
 
 test('unavailable or rejected clipboard output preserves the selection and never downloads instead', async () => {

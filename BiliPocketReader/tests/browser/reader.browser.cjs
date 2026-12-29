@@ -270,7 +270,10 @@ const html = '<!doctype html><meta charset="utf-8"><title>Reader regression</tit
             await page.waitForFunction(() => reader.resizeFrame === null);
             await page.evaluate(() => reader.startScreenshotSelection());
             const toolbar = page.locator('.comic-selection-toolbar');
-            assert.deepEqual(await toolbar.getByRole('button').allTextContents(), ['取消', '复制', '下载', '全图']);
+            const actions = toolbar.getByRole('button');
+            assert.deepEqual(await actions.allTextContents(), ['', '', '', '']);
+            assert.deepEqual(await actions.evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label'))),
+                ['取消', '复制', '下载', '全图']);
             assert.equal(await toolbar.getByRole('button', { name: '复制', exact: true }).isDisabled(), true);
             assert.equal(await toolbar.getByRole('button', { name: '下载', exact: true }).isDisabled(), true);
             const outputCounts = [await page.evaluate(() => copiedScreenshots.length), downloads.length];

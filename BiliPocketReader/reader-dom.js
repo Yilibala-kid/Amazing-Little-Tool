@@ -53,6 +53,14 @@
         return btn;
     }
 
+    function createIconButton(label, icon, tooltip = label, className = 'comic-btn') {
+        const button = createButton('', tooltip, className);
+        button.type = 'button';
+        button.setAttribute('aria-label', label);
+        button.appendChild(Toolbox.icon(icon));
+        return button;
+    }
+
     function createSettingsButton(title, preferenceKey) {
         const button = createButton('', '', 'comic-setting-btn');
         button.type = 'button';
@@ -102,25 +110,23 @@
         article.appendChild(title);
         reader.el.reader.appendChild(article);
 
-        for (const [key, text, tooltip, icon] of [
-            ['leftBtn', '', '向左翻页', 'left'],
-            ['rightBtn', '', '向右翻页', 'right'],
-            ['offsetIncBtn', '', '左移一页', 'back'],
-            ['offsetDecBtn', '', '右移一页', 'forward'],
-            ['resetViewBtn', '重置', '重置视图', 'reset'],
-            ['screenshotBtn', '截图', '拖动选择截图范围', 'capture'],
-            ['fullScreenBtn', '', '', null],
-            ['rotateBtn', '', '', null],
-            ['settingsBtn', '设置', '打开阅读器设置', 'settings'],
-            ['thumbnailsBtn', '缩略图', '预览所有页面并跳转', 'grid'],
-            ['closeBtn', '退出', '退出', 'exit']
+        for (const [key, label, icon, tooltip] of [
+            ['leftBtn', '向左翻页', 'left'],
+            ['rightBtn', '向右翻页', 'right'],
+            ['offsetIncBtn', '左移一页', 'back'],
+            ['offsetDecBtn', '右移一页', 'forward'],
+            ['resetViewBtn', '重置', 'reset', '重置视图'],
+            ['screenshotBtn', '截图', 'capture', '截图（S）'],
+            ['fullScreenBtn', '全屏', 'expand'],
+            ['rotateBtn', '旋转', 'rotate'],
+            ['settingsBtn', '设置', 'settings', '阅读设置'],
+            ['thumbnailsBtn', '缩略图', 'grid', '缩略图导航'],
+            ['closeBtn', '退出', 'exit', '退出阅读器（Esc）']
         ]) {
-            const button = createButton(text, tooltip);
-            if (icon) button.appendChild(Toolbox.icon(icon));
-            if (!text && tooltip) button.setAttribute('aria-label', tooltip);
-            reader.el[key] = button;
+            reader.el[key] = createIconButton(label, icon, tooltip);
         }
         reader.el.screenshotBtn.disabled = true;
+        reader.el.settingsBtn.setAttribute('aria-expanded', 'false');
         const settingsHeader = document.createElement('div');
         settingsHeader.className = 'comic-settings-header';
         const settingsTitle = document.createElement('h2');
@@ -169,35 +175,6 @@
             } else picture.appendChild(control);
         }
 
-        const slider = document.createElement('input');
-        slider.type = 'range';
-        slider.className = 'comic-page-slider';
-        slider.min = '1';
-        slider.max = String(reader.imgList.length);
-        slider.value = String(reader.currentIndex + 1);
-        slider.setAttribute('aria-label', '阅读进度');
-        reader.el.pageSlider = slider;
-
-        reader.el.pageInfo = document.createElement('span');
-        reader.el.pageInfo.className = 'comic-page-info';
-        reader.el.pageInfo.title = '\u70b9\u51fb\u8f93\u5165\u9875\u7801';
-
-        reader.el.pageDisplay = document.createElement('span');
-        reader.el.pageDisplay.className = 'comic-page-display';
-
-        reader.el.pageInput = document.createElement('input');
-        reader.el.pageInput.className = 'comic-page-input';
-        reader.el.pageInput.type = 'text';
-        reader.el.pageInput.inputMode = 'numeric';
-        reader.el.pageInput.pattern = '[0-9]*';
-        reader.el.pageInput.autocomplete = 'off';
-        reader.el.pageInput.spellcheck = false;
-        reader.el.pageInput.title = '\u8f93\u5165\u9875\u7801\u540e\u56de\u8f66\u8df3\u8f6c';
-
-        reader.el.pageRange = document.createElement('span');
-        reader.el.pageRange.className = 'comic-page-range';
-        reader.el.pageInfo.append(reader.el.pageDisplay, reader.el.pageInput, reader.el.pageRange);
-        reader.el.thumbnailsBtn.type = 'button';
         reader.el.thumbnailsBtn.setAttribute('aria-expanded', 'false');
         reader.el.thumbnailsBtn.setAttribute('aria-controls', 'comic-thumbnails-panel');
         reader.el.thumbnailsBtn.setAttribute('aria-haspopup', 'dialog');
@@ -221,19 +198,24 @@
 
         reader.el.selectionHint = document.createElement('div');
         reader.el.selectionHint.className = 'comic-selection-hint';
-        reader.el.selectionHint.textContent = '拖动选择截图范围，再选择复制或下载；“全图”可扩展选区。';
+        reader.el.selectionSize = document.createElement('span');
+        reader.el.selectionSize.className = 'comic-selection-size';
+        reader.el.selectionStatus = document.createElement('span');
+        reader.el.selectionStatus.setAttribute('role', 'status');
+        reader.el.selectionHint.append(Toolbox.icon('crop'), reader.el.selectionSize, reader.el.selectionStatus);
 
         reader.el.selectionToolbar = document.createElement('div');
         reader.el.selectionToolbar.className = 'comic-selection-toolbar';
+        reader.el.selectionToolbar.setAttribute('role', 'group');
+        reader.el.selectionToolbar.setAttribute('aria-label', '截图操作');
 
         [
-            ['selectionCancelBtn', '取消', '取消截图并返回阅读', 'comic-selection-cancel'],
-            ['selectionCopyBtn', '复制', '将当前选区复制到剪贴板', 'comic-selection-copy'],
-            ['selectionDownloadBtn', '下载', '将当前选区保存为图片文件', 'comic-selection-download'],
-            ['selectionFullBtn', '全图', '将选区扩展为当前漫画全图，然后选择复制或下载', 'comic-selection-full']
-        ].forEach(([key, text, title, style]) => {
-            reader.el[key] = createButton(text, title, `comic-selection-action ${style}`);
-            reader.el[key].type = 'button';
+            ['selectionCancelBtn', '取消', '退出截图（Esc）', 'exit'],
+            ['selectionCopyBtn', '复制', '复制选区到剪贴板', 'copy'],
+            ['selectionDownloadBtn', '下载', '将选区保存为 PNG', 'download'],
+            ['selectionFullBtn', '全图', '选中当前图片的完整范围', 'expand']
+        ].forEach(([key, label, title, icon]) => {
+            reader.el[key] = createIconButton(label, icon, title, `comic-selection-action comic-selection-${icon}`);
         });
 
         reader.el.selectionBox = document.createElement('div');
@@ -257,7 +239,7 @@
         reader.el.selectionToolbar.append(reader.el.selectionCancelBtn, reader.el.selectionCopyBtn, reader.el.selectionDownloadBtn, reader.el.selectionFullBtn);
         reader.el.selectionOverlay.append(reader.el.selectionHint, reader.el.selectionToolbar, reader.el.selectionBox);
 
-        row.append(reader.el.leftBtn, reader.el.offsetIncBtn, reader.el.pageInfo, slider, reader.el.offsetDecBtn, reader.el.rightBtn);
+        row.append(reader.el.leftBtn, reader.el.offsetIncBtn, reader.el.offsetDecBtn, reader.el.rightBtn);
         secondRow.append(reader.el.thumbnailsBtn, reader.el.resetViewBtn, reader.el.fullScreenBtn);
         reader.el.controls.append(row, secondRow);
 

@@ -65,54 +65,18 @@
         el.returnBtn.onclick = () => reader.close();
         el.retryBtn.onclick = () => reader.retryLoad();
 
-        // Preview locally while scrubbing. Only a committed value starts an image load.
-        on(el.pageSlider, 'input', () => {
-            el.pageInfo.dataset.preview = '第 ' + el.pageSlider.value + ' 页';
-            reader.paintPageSlider();
-        });
-        on(el.pageSlider, 'change', () => {
-            delete el.pageInfo.dataset.preview;
-            reader.jumpToImage(Number(el.pageSlider.value) - 1);
-        });
-        // Dragging back to the initial value does not fire change.
-        on(el.pageSlider, 'pointerup', () => { delete el.pageInfo.dataset.preview; });
-        on(el.pageSlider, 'pointercancel', () => reader.syncPageSlider(reader.displayedIndex, true));
-        on(el.pageSlider, 'pointerdown', () => reader.showControls());
-        on(el.pageSlider, 'keydown', event => {
-            if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key)) {
-                event.stopPropagation();
-            }
-        });
-        on(el.pageInfo, 'click', (event) => {
-            event.stopPropagation();
-            reader.showPageInput();
-        });
-        on(el.pageInput, 'focus', () => el.pageInput.select());
-        on(el.pageInput, 'keydown', (event) => {
-            event.stopPropagation();
-            if (event.key === 'Enter') {
-                event.preventDefault();
-                reader.jumpToPageFromInput();
-                el.pageInput.blur();
-            } else if (event.key === 'Escape') {
-                event.preventDefault();
-                reader.hidePageInput();
-                el.pageInput.blur();
-            }
-        });
-        on(el.pageInput, 'blur', () => reader.jumpToPageFromInput());
-
         el.selectionCancelBtn.onclick = () => reader.cancelScreenshotSelection();
         el.selectionFullBtn.onclick = () => reader.selectFullScreenshot();
         el.selectionCopyBtn.onclick = () => { void reader.saveSelectionScreenshot('copy'); };
         el.selectionDownloadBtn.onclick = () => { void reader.saveSelectionScreenshot('download'); };
         on(el.selectionToolbar, 'keydown', event => {
-            if (event.key !== 'Escape') event.stopPropagation();
+            if (event.key !== 'Escape' && event.key !== 'Tab') event.stopPropagation();
         });
         on(el.selectionOverlay, 'pointerdown', reader.handleSelectionPointerDown);
         on(el.selectionOverlay, 'pointermove', reader.handleSelectionPointerMove);
         on(el.selectionOverlay, 'pointerup', reader.handleSelectionPointerUp);
         on(el.selectionOverlay, 'pointercancel', reader.handleSelectionPointerUp);
+        on(el.selectionOverlay, 'lostpointercapture', reader.handleSelectionPointerUp);
         on(el.reader, 'pointerdown', reader.handleSettingsOutsidePointerDown, true);
 
         on(el.imgContainer, 'wheel', (event) => {
