@@ -88,7 +88,7 @@
         const msgEl = document.querySelector('.bilibili-fav-msg');
         if (!msgEl) return;
         if (messageTimer) clearTimeout(messageTimer);
-        Object.assign(msgEl.style, { color: isError ? '#ff4757' : '#4cd964', display: 'block' });
+        Object.assign(msgEl.style, { color: isError ? 'var(--error)' : 'var(--success)', display: 'block' });
         msgEl.textContent = text;
         messageTimer = setTimeout(() => { msgEl.style.display = 'none'; messageTimer = 0; }, duration);
     }
@@ -172,7 +172,7 @@
 
         const btn = document.createElement('div');
         btn.id = 'bilibili-fav-float-btn';
-        btn.innerHTML = '&#11088;';
+        btn.appendChild(Toolbox.icon('star'));
         btn.title = useHoverInteractions
             ? '\u60ac\u505c\u67e5\u770b\u6536\u85cf\uff0c\u53f3\u952e\u6253\u5f00\u8bbe\u7f6e'
             : '\u70b9\u51fb\u6253\u5f00\u6536\u85cf\uff0c\u957f\u6309\u6253\u5f00\u8bbe\u7f6e';

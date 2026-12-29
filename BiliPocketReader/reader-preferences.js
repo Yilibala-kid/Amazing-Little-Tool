@@ -11,6 +11,10 @@
     const storage = Toolbox.storage;
     const MILD_CLARITY_STRENGTH = 40;
     const definitions = Object.freeze({
+        interfaceTheme: {
+            title: '界面主题', defaultValue: 'dark', choices: ['dark', 'light', 'paper'],
+            sync: ['syncInterfaceTheme', 'syncBackgroundButton', 'applyReaderBackground']
+        },
         imageRenderMode: {
             button: 'imageRenderBtn', title: '显示质量', defaultValue: 'sharp',
             choices: ['sharp', 'smooth'], sync: ['syncImageRenderButton'],

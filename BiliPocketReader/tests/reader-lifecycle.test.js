@@ -30,7 +30,7 @@ test('storage updates refresh only affected UI services', async () => {
     const noop = () => {};
     const service = () => new Proxy({}, { get: () => noop });
     const context = vm.createContext({ console, URL, location: { href: 'https://www.bilibili.com/' },
-        document: { readyState: 'loading', addEventListener() {} },
+        document: { readyState: 'loading', documentElement: { dataset: {} }, addEventListener() {} },
         chrome: { storage: {
             local: { async get() { return structuredClone(saved); }, async set(value) { saved = structuredClone(value); } },
             onChanged: { addListener() {}, removeListener() {} }
@@ -72,7 +72,7 @@ test('reader follows article navigation, closes on pagehide, and destroys entry 
     const noop = () => {};
     const service = () => new Proxy({}, { get: () => noop });
     const context = vm.createContext({ console, URL, location: { href: 'https://www.bilibili.com/video/BV123' },
-        document: { readyState: 'loading', addEventListener() {} },
+        document: { readyState: 'loading', documentElement: { dataset: {} }, addEventListener() {} },
         addEventListener: (name, fn) => listeners.set(name, fn), removeEventListener: name => listeners.delete(name) });
     context.window = context;
     run(context, 'shared.js');

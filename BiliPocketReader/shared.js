@@ -213,6 +213,34 @@
 
     window.BilibiliToolbox = Toolbox;
     Toolbox.settings = TOOLBOX_SETTINGS;
+    // Static paths only. Keep article titles and other page data out of icon markup.
+    const iconPaths = {
+        book: 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14M6 9l2 .4M18 9l-2 .4',
+        star: 'M12 2l3.1 6.4 7 1-5.1 5 1.2 7L12 18l-6.2 3.4 1.2-7-5.1-5 7-1Z',
+        exit: 'M18 6 6 18M6 6l12 12',
+        settings: 'M3 7h3m6 0h9M3 17h9m6 0h3M6 7a3 3 0 1 1 6 0 3 3 0 1 1-6 0m6 10a3 3 0 1 1 6 0 3 3 0 1 1-6 0',
+        grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+        film: 'M2 5h20v14H2zM7 5v14M17 5v14M2 10h5m10 0h5M2 14h5m10 0h5',
+        expand: 'M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5',
+        collapse: 'M9 4v5H3m18 0h-6V4M3 15h6v5m6 0v-5h6',
+        rotate: 'M20 4v6h-6m6 0a8 8 0 1 0-1 7',
+        reset: 'M4 4v6h6m-6 0a8 8 0 1 1 1 7M12 12h.1',
+        capture: 'M3 7h4l2-3h6l2 3h4v13H3zM8 13a4 4 0 1 1 8 0 4 4 0 1 1-8 0',
+        left: 'M11 5l-7 7 7 7M4 12h16',
+        right: 'M13 5l7 7-7 7M20 12H4',
+        back: 'M15 6l-6 6 6 6',
+        forward: 'M9 6l6 6-6 6'
+    };
+    Toolbox.icon = name => {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('class', 'bpr-icon');
+        svg.setAttribute('aria-hidden', 'true');
+        const path = document.createElementNS(svg.namespaceURI, 'path');
+        path.setAttribute('d', iconPaths[name]);
+        svg.appendChild(path);
+        return svg;
+    };
     Toolbox.createEventBag = createEventBag;
     Toolbox.attachMethods = (target, methods) => {
         Object.entries(methods).forEach(([name, method]) => {

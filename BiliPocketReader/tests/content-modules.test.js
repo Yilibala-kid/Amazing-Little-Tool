@@ -167,6 +167,9 @@ function createFakeDocument() {
         elementsById: {},
         listeners: {},
         body: null,
+        createElementNS(namespaceURI, tagName) {
+            return Object.assign(this.createElement(tagName), { namespaceURI });
+        },
         createElement(tagName) {
             return new FakeElement(tagName, document);
         },
@@ -1466,7 +1469,7 @@ function loadComicReaderCoreContext(ImageClass, overrides = {}) {
         tapPageNavigation: true
     };
     await preferences.save(custom);
-    assert.deepEqual(plain(preferences.load()), { ...custom, clarityStrength: 0, transitionEnabled: true });
+    assert.deepEqual(plain(preferences.load()), { ...custom, interfaceTheme: 'dark', clarityStrength: 0, transitionEnabled: true });
 
     assert.deepEqual(
         plain(preferences.normalize({

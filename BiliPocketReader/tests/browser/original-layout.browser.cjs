@@ -49,6 +49,14 @@ const artifacts = createArtifacts('original-layout');
                     if (!inside(img.getBoundingClientRect(), bounds)) issues.push('image outside viewport');
                 }
                 const rects = images.map(img => img.getBoundingClientRect()).sort((a, b) => a.left - b.left);
+                const width = rects.at(-1).right - rects[0].left;
+                const height = Math.max(...rects.map(rect => rect.height));
+                if (Math.abs(width - innerWidth) > 1 && Math.abs(height - innerHeight) > 1)
+                    issues.push('images must reach the full viewport width or height');
+                for (const rect of rects) {
+                    const aspect = reader.rotation % 180 ? 16000 / 2400 : 2400 / 16000;
+                    if (Math.abs(rect.width - rect.height * aspect) > 1) issues.push('image aspect ratio changed');
+                }
                 if (rects.length === 2 && rects[0].right > rects[1].left) issues.push('rotated pages overlap');
                 reader.showControls();
                 for (const panel of [reader.el.controls, reader.el.settingsControls]) {
@@ -82,6 +90,7 @@ const artifacts = createArtifacts('original-layout');
         }
         await page.setViewportSize({ width: 1360, height: 900 });
         await page.evaluate(async () => { reader.rotation = 0; reader.viewMode = 'single'; await reader.render(false); });
+        await checkLayout();
         const zoom = await page.evaluate(() => {
             reader.zoomAt(innerWidth / 2, innerHeight / 2, reader.getDoubleClickScale());
             return reader.el.imgContainer.querySelector('img').getBoundingClientRect().height;

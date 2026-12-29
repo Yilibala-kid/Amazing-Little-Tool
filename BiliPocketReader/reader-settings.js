@@ -76,6 +76,13 @@
             this.swipe?.schedule();
         },
 
+        syncInterfaceTheme() {
+            this.el.reader.dataset.bprTheme = this.interfaceTheme;
+            for (const button of this.el.themes.children) {
+                button.setAttribute('aria-pressed', String(button.dataset.theme === this.interfaceTheme));
+            }
+        },
+
         syncAnimationButton() {
             const mode = animations.normalizeAnimationMode(this.animationMode);
             const [text, title] = {
@@ -95,6 +102,8 @@
 
         syncDirectionButton() {
             const dir = preferenceValue(this, 'isRightToLeft');
+            this.el.leftBtn.dataset.caption = dir ? '下一页' : '上一页';
+            this.el.rightBtn.dataset.caption = dir ? '上一页' : '下一页';
             const text = dir ? '从右往左' : '从左往右';
             syncSettingButton(this, this.el.directionBtn, text, `阅读方向：${text}。`, dir ? '←' : '→');
         },
@@ -120,7 +129,7 @@
 
         syncBackgroundButton() {
             const mode = preferenceValue(this, 'backgroundMode');
-            const label = READER_BACKGROUND_LABELS[mode];
+            const label = this.usesPaperBackground() ? '暖纸' : READER_BACKGROUND_LABELS[mode];
             const button = this.el.backgroundBtn;
             if (button) button.style.backgroundColor = this.getReaderBackgroundColor();
             syncSettingButton(this, button, label, `背景颜色：${label}。`);
@@ -167,6 +176,7 @@
         syncRotateButton() {
             const rot = this.rotation;
             this.el.rotateBtn.innerText = rot === 0 ? '\u65cb\u8f6c' : `${rot}\u5ea6`;
+            this.el.rotateBtn.appendChild(Toolbox.icon('rotate'));
             this.el.rotateBtn.title = rot === 0 ? '\u65cb\u8f6c90\u5ea6' : `\u5f53\u524d\u65cb\u8f6c\uff1a${rot}\u5ea6`;
         },
 
@@ -174,6 +184,7 @@
             if (this.el.fullScreenBtn) {
                 this.el.fullScreenBtn.innerText = document.fullscreenElement ? '\u9000\u51fa\u5168\u5c4f' : '\u5168\u5c4f';
                 this.el.fullScreenBtn.title = this.el.fullScreenBtn.innerText;
+                this.el.fullScreenBtn.appendChild(Toolbox.icon(document.fullscreenElement ? 'collapse' : 'expand'));
             }
         },
 
@@ -206,7 +217,12 @@
             this.hideSettingsPanel();
         },
 
+        usesPaperBackground() {
+            return this.interfaceTheme === 'paper' && this.backgroundMode === 'white';
+        },
+
         getReaderBackgroundColor() {
+            if (this.usesPaperBackground()) return '#efe6d5';
             return READER_BACKGROUND_COLORS[this.backgroundMode] || READER_BACKGROUND_COLORS.black;
         },
 

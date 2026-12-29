@@ -56,16 +56,35 @@
             close.className = 'comic-btn';
             close.textContent = '关闭';
             close.setAttribute('aria-label', '关闭缩略图导航');
-            const hint = document.createElement('p');
-            hint.className = 'comic-thumbnails-hint';
             const grid = document.createElement('div');
             grid.className = 'comic-thumbnails-grid';
-            header.append(title, close);
-            dialog.append(header, hint, grid);
+            const switchView = document.createElement('button');
+            switchView.type = 'button';
+            switchView.className = 'comic-btn comic-thumbnail-switch';
+            header.append(title, switchView, close);
+            dialog.append(header, grid);
             panel.appendChild(dialog);
             this.el.reader.appendChild(panel);
-            Object.assign(this.el, { thumbnailPanel: panel, thumbnailGrid: grid, thumbnailHint: hint });
+            Object.assign(this.el, { thumbnailPanel: panel, thumbnailGrid: grid });
             const on = (...args) => this.eventBag.on(...args);
+            const setFilm = enabled => {
+                this.thumbnailFilm = enabled;
+                panel.classList.toggle('is-film', enabled);
+                switchView.textContent = enabled ? '网格' : '胶片';
+                switchView.title = enabled ? '切换到纵向网格' : '切换到横向胶片';
+                switchView.appendChild(Toolbox.icon(enabled ? 'grid' : 'film'));
+            };
+            setFilm(this.thumbnailFilm ?? window.innerWidth >= 768);
+            on(switchView, 'click', () => {
+                setFilm(!this.thumbnailFilm);
+                this.centerThumbnail();
+            });
+            on(grid, 'wheel', event => {
+                if (!this.thumbnailFilm || event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+                event.preventDefault();
+                const unit = event.deltaMode === 1 ? 24 : event.deltaMode === 2 ? grid.clientWidth : 1;
+                grid.scrollLeft += event.deltaY * unit;
+            }, { passive: false });
             on(close, 'click', () => this.hideThumbnails(true));
             on(panel, 'cancel', event => {
                 event.preventDefault();
@@ -104,6 +123,15 @@
             });
         },
 
+        centerThumbnail(focus = false) {
+            const grid = this.el.thumbnailGrid;
+            const current = grid.children[this.displayedIndex] || grid.firstElementChild;
+            if (!current) return;
+            if (focus) current.focus({ preventScroll: true });
+            grid.scrollLeft = current.offsetLeft - (grid.clientWidth - current.offsetWidth) / 2;
+            grid.scrollTop = current.offsetTop - (grid.clientHeight - current.offsetHeight) / 2;
+        },
+
         toggleThumbnails() {
             if (this.isThumbnailsVisible()) { this.hideThumbnails(true); return; }
             if (!this.isOpen || this.isSelectingScreenshot || !this.imgList.length) return;
@@ -112,7 +140,6 @@
             this.showControls();
             if (!this.el.thumbnailPanel) this.createThumbnailPanel();
             const { thumbnailPanel: panel, thumbnailGrid: grid } = this.el;
-            this.el.thumbnailHint.textContent = `共 ${this.imgList.length} 页 · 点击跳转，粉色标记当前页`;
             const fragment = document.createDocumentFragment();
             this.imgList.forEach((_src, index) => {
                 const card = document.createElement('button');
@@ -133,11 +160,7 @@
             panel.showModal();
             this.el.thumbnailsBtn.setAttribute('aria-expanded', 'true');
             this.syncThumbnailSelection();
-            const current = grid.children[this.displayedIndex] || grid.firstElementChild;
-            if (current) {
-                current.focus({ preventScroll: true });
-                grid.scrollTop = current.offsetTop - (grid.clientHeight - current.offsetHeight) / 2;
-            }
+            this.centerThumbnail(true);
             if (typeof IntersectionObserver === 'function') {
                 this.thumbnailObserver = new IntersectionObserver(entries => {
                     if (!this.isThumbnailsVisible()) return;
@@ -146,7 +169,7 @@
                         if (entry.isIntersecting) loadThumbnail(entry.target, this.imgList[Number(entry.target.dataset.index)]);
                         else releaseThumbnail(entry.target);
                     }
-                }, { root: grid, rootMargin: '160px 0px' });
+                }, { root: grid, rootMargin: '160px 96px' });
                 for (const card of grid.children) this.thumbnailObserver.observe(card);
             } else {
                 // Native lazy loading is the fallback for browsers without observers.

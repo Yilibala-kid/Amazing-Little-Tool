@@ -95,32 +95,63 @@
         const secondRow = document.createElement('div');
         secondRow.className = 'comic-reader-row';
 
-        [
-            ['rightBtn', '\u2192', '\u5411\u53f3\u7ffb\u9875', 'comic-btn'],
-            ['leftBtn', '\u2190', '\u5411\u5de6\u7ffb\u9875', 'comic-btn'],
-            ['offsetIncBtn', '<', '\u5de6\u79fb\u4e00\u9875', 'comic-btn comic-btn-alt'],
-            ['offsetDecBtn', '>', '\u53f3\u79fb\u4e00\u9875', 'comic-btn comic-btn-alt'],
-            ['resetViewBtn', '\u91cd\u7f6e', '\u91cd\u7f6e\u89c6\u56fe', 'comic-btn comic-btn-alt'],
-            ['screenshotBtn', '\u622a\u56fe', '\u62d6\u52a8\u9009\u62e9\u622a\u56fe\u8303\u56f4', 'comic-btn comic-btn-alt'],
-            ['fullScreenBtn', '', '', 'comic-btn comic-btn-alt'],
-            ['rotateBtn', '', '', 'comic-btn comic-btn-alt'],
-            ['settingsBtn', '\u8bbe\u7f6e', '\u6253\u5f00\u9605\u8bfb\u5668\u8bbe\u7f6e', 'comic-btn comic-btn-alt'],
-            ['thumbnailsBtn', '缩略图', '预览所有页面并跳转', 'comic-btn comic-btn-alt'],
-            ['closeBtn', '\u9000\u51fa', '\u9000\u51fa', 'comic-btn']
-        ].forEach(([key, text, title, style]) => {
-            reader.el[key] = createButton(text, title, style);
-        });
+        const article = document.createElement('div');
+        article.className = 'comic-article-title';
+        const title = document.createElement('span');
+        title.textContent = document.title?.replace(/\s*[-_–—]\s*哔哩哔哩.*$/, '') || 'BiliPocketReader';
+        article.appendChild(title);
+        reader.el.reader.appendChild(article);
+
+        for (const [key, text, tooltip, icon] of [
+            ['leftBtn', '', '向左翻页', 'left'],
+            ['rightBtn', '', '向右翻页', 'right'],
+            ['offsetIncBtn', '', '左移一页', 'back'],
+            ['offsetDecBtn', '', '右移一页', 'forward'],
+            ['resetViewBtn', '重置', '重置视图', 'reset'],
+            ['screenshotBtn', '截图', '拖动选择截图范围', 'capture'],
+            ['fullScreenBtn', '', '', null],
+            ['rotateBtn', '', '', null],
+            ['settingsBtn', '设置', '打开阅读器设置', 'settings'],
+            ['thumbnailsBtn', '缩略图', '预览所有页面并跳转', 'grid'],
+            ['closeBtn', '退出', '退出', 'exit']
+        ]) {
+            const button = createButton(text, tooltip);
+            if (icon) button.appendChild(Toolbox.icon(icon));
+            if (!text && tooltip) button.setAttribute('aria-label', tooltip);
+            reader.el[key] = button;
+        }
         reader.el.screenshotBtn.disabled = true;
         const settingsHeader = document.createElement('div');
         settingsHeader.className = 'comic-settings-header';
         const settingsTitle = document.createElement('h2');
         settingsTitle.className = 'comic-settings-heading';
         settingsTitle.textContent = '阅读设置';
-        settingsHeader.append(settingsTitle);
-        const settingsGrid = document.createElement('div');
-        settingsGrid.className = 'comic-settings-grid';
+        const themes = document.createElement('div');
+        themes.className = 'comic-themes';
+        themes.setAttribute('role', 'group');
+        themes.setAttribute('aria-label', definitions.interfaceTheme.title);
+        const themeNames = { dark: '深色', light: '浅色', paper: '暖纸' };
+        for (const theme of definitions.interfaceTheme.choices) {
+            const button = createButton(themeNames[theme], theme === 'paper' ? '白色背景随主题变为暖纸色' : themeNames[theme], 'comic-theme');
+            button.dataset.theme = theme;
+            themes.appendChild(button);
+        }
+        reader.el.themes = themes;
+        settingsHeader.append(settingsTitle, themes);
+        reader.el.settingsPanel.appendChild(settingsHeader);
+        const createGroup = caption => {
+            const label = document.createElement('h3');
+            label.className = 'comic-settings-group';
+            label.textContent = caption;
+            const group = document.createElement('div');
+            group.className = 'comic-settings-grid';
+            reader.el.settingsPanel.append(label, group);
+            return group;
+        };
+        const layout = createGroup('阅读与翻页');
+        const picture = createGroup('画面与色彩');
         for (const [preferenceKey, { button, title }] of Object.entries(definitions)) {
-            if (preferenceKey === 'transitionEnabled') continue;
+            if (!button || preferenceKey === 'transitionEnabled') continue;
             const control = createSettingsButton(title, preferenceKey);
             reader.el[button] = control;
             if (preferenceKey === 'animationMode') {
@@ -132,10 +163,20 @@
                 toggle.setAttribute('aria-label', definitions.transitionEnabled.title);
                 reader.el[definitions.transitionEnabled.button] = toggle;
                 card.append(control, toggle);
-                settingsGrid.appendChild(card);
-            } else settingsGrid.appendChild(control);
+                layout.appendChild(card);
+            } else if (['viewMode', 'tapPageNavigation', 'isRightToLeft'].includes(preferenceKey)) {
+                layout.appendChild(control);
+            } else picture.appendChild(control);
         }
-        reader.el.settingsPanel.append(settingsHeader, settingsGrid);
+
+        const slider = document.createElement('input');
+        slider.type = 'range';
+        slider.className = 'comic-page-slider';
+        slider.min = '1';
+        slider.max = String(reader.imgList.length);
+        slider.value = String(reader.currentIndex + 1);
+        slider.setAttribute('aria-label', '阅读进度');
+        reader.el.pageSlider = slider;
 
         reader.el.pageInfo = document.createElement('span');
         reader.el.pageInfo.className = 'comic-page-info';
@@ -216,11 +257,11 @@
         reader.el.selectionToolbar.append(reader.el.selectionCancelBtn, reader.el.selectionCopyBtn, reader.el.selectionDownloadBtn, reader.el.selectionFullBtn);
         reader.el.selectionOverlay.append(reader.el.selectionHint, reader.el.selectionToolbar, reader.el.selectionBox);
 
-        row.append(reader.el.leftBtn, reader.el.offsetIncBtn, reader.el.pageInfo, reader.el.offsetDecBtn, reader.el.rightBtn);
+        row.append(reader.el.leftBtn, reader.el.offsetIncBtn, reader.el.pageInfo, slider, reader.el.offsetDecBtn, reader.el.rightBtn);
         secondRow.append(reader.el.thumbnailsBtn, reader.el.resetViewBtn, reader.el.fullScreenBtn);
         reader.el.controls.append(row, secondRow);
 
-        reader.el.settingsControls.append(reader.el.closeBtn, reader.el.screenshotBtn, reader.el.rotateBtn, reader.el.settingsBtn);
+        reader.el.settingsControls.append(reader.el.screenshotBtn, reader.el.rotateBtn, reader.el.settingsBtn, reader.el.closeBtn);
 
         reader.el.reader.append(reader.el.imgContainer, loadPanel, reader.el.controls, reader.el.settingsControls, reader.el.settingsPanel, reader.el.toast, reader.el.selectionOverlay);
 

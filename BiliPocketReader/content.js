@@ -16,8 +16,14 @@
     let readerPage = null;
     const getData = () => toolboxData;
 
+    function applyTheme(data) {
+        const theme = data.settings?.readerPreferences?.interfaceTheme;
+        document.documentElement.dataset.bprTheme = ['paper', 'light'].includes(theme) ? theme : 'dark';
+    }
+
     function syncAll(data, { favoritesChanged, changedSettings }) {
         toolboxData = data;
+        if (changedSettings.has(settingKeys.readerPreferences)) applyTheme(data);
         const columnsChanged = changedSettings.has(settingKeys.favoriteColumns);
         if (columnsChanged || favoritesChanged) {
             Toolbox.favoritesUi.sync({ favoritesChanged, columnsChanged });
@@ -36,6 +42,7 @@
         const data = await storage.init();
         if (events !== lifetime) return;
         toolboxData = data;
+        applyTheme(data);
         lifetime.add(storage.onChanged(syncAll));
 
         Toolbox.url.init();
@@ -96,6 +103,7 @@
     }
 
     function destroy() {
+        delete document.documentElement.dataset.bprTheme;
         events?.cleanup();
         events = null;
         readerInstance?.destroy();

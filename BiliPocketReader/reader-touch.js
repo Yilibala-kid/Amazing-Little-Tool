@@ -205,7 +205,7 @@
                     return;
                 }
 
-                if (deltaX > 10 && deltaX > deltaY) e.preventDefault();
+                if (e.target !== this.el.pageSlider && deltaX > 10 && deltaX > deltaY) e.preventDefault();
             }
         },
 

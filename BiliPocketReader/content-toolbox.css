@@ -5,14 +5,17 @@
     right: 20px;
     width: 50px;
     height: 50px;
-    background: var(--acc);
-    border-radius: 50%;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    box-sizing: border-box;
+    color: var(--acc);
+    border-radius: 16px;
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 24px;
     cursor: pointer;
-    box-shadow: var(--shadow-float);
+    box-shadow: var(--shadow-heavy);
     z-index: 999999;
     transition: transform 0.2s, box-shadow 0.2s, opacity 0.3s, visibility 0.3s;
     line-height: 1;
@@ -20,8 +23,8 @@
 }
 
 #bilibili-fav-float-btn:hover {
-    transform: scale(1.1);
-    box-shadow: 0 6px 20px rgba(251, 114, 153, 0.4);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-float);
 }
 
 #bilibili-fav-float-btn.dynamic-filter-active {
@@ -51,8 +54,6 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     background: var(--bg-overlay);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-heavy);
     z-index: 1000000;
@@ -68,7 +69,7 @@
 #bilibili-fav-panel {
     --bilibili-fav-columns: 2;
     --bilibili-fav-item-width: 130px;
-    --bilibili-fav-list-gap: 4px;
+    --bilibili-fav-list-gap: 6px;
     --bilibili-fav-list-padding-x: 10px;
     width: calc(
         var(--bilibili-fav-columns) * var(--bilibili-fav-item-width)
@@ -126,8 +127,8 @@
 
 .bilibili-fav-content::-webkit-scrollbar { width: 5px; }
 .bilibili-fav-content::-webkit-scrollbar-track { background: transparent; }
-.bilibili-fav-content::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 3px; }
-.bilibili-fav-content::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.25); }
+.bilibili-fav-content::-webkit-scrollbar-thumb { background: var(--border-subtle); border-radius: 3px; }
+.bilibili-fav-content::-webkit-scrollbar-thumb:hover { background: var(--border-strong); }
 
 /* ===== Toolbox settings content ===== */
 .bilibili-toolbox-control-content {
@@ -215,11 +216,11 @@
 
 .bilibili-toolbox-segmented button:hover {
     color: var(--text-primary);
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--tint);
 }
 
 .bilibili-toolbox-segmented button.active {
-    color: #fff;
+    color: var(--acc-ink);
     background: var(--acc);
 }
 
@@ -267,7 +268,7 @@
     position: absolute;
     inset: 0;
     border-radius: var(--radius-pill);
-    background: rgba(255, 255, 255, 0.2);
+    background: var(--border-strong);
     transition: background 0.2s;
 }
 
@@ -309,7 +310,7 @@
     border: none;
     border-radius: var(--radius-pill);
     cursor: pointer;
-    transition: all 0.2s;
+    transition: color .16s, background .16s;
     color: var(--text-primary);
     letter-spacing: 0.3px;
     flex: 1;
@@ -335,14 +336,14 @@
     cursor: pointer;
     font: 600 13px/1 var(--font);
 }
-.bilibili-fav-manage:hover, .bilibili-fav-manage[aria-pressed="true"] { background: var(--border-strong); }
+.bilibili-fav-manage:hover, .bilibili-fav-manage[aria-pressed="true"] { background: var(--tint); color: var(--acc); }
 
 /* Primary pill — accent fill */
 .bilibili-fav-add-btn,
 .bilibili-fav-control-btn,
 .bilibili-toolbox-export-btn {
     background: var(--acc);
-    color: #fff;
+    color: var(--acc-ink);
 }
 
 .bilibili-fav-add-btn:hover,
@@ -358,7 +359,7 @@
 }
 
 .bilibili-toolbox-import-btn:hover {
-    background: #2a2a2a;
+    background: var(--tint);
 }
 
 /* ===== Button group layout ===== */
@@ -424,7 +425,7 @@
 
 .bilibili-toolbox-export-close:hover {
     color: var(--text-primary);
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--tint);
 }
 
 .bilibili-toolbox-export-text {
@@ -474,7 +475,7 @@
 .bilibili-toolbox-export-confirm {
     flex-shrink: 0;
     padding: 8px 18px;
-    color: #fff;
+    color: var(--acc-ink);
     background: var(--acc);
     border: none;
     border-radius: var(--radius-pill);
@@ -504,19 +505,21 @@
     align-items: center;
     padding: 8px 6px 10px;
     border-radius: var(--radius-md);
-    transition: background 0.2s;
+    transition: background .16s, transform .16s, box-shadow .16s;
     text-align: center;
     position: relative;
     overflow: hidden;
     height: 88px;
     box-sizing: border-box;
-    background: transparent;
+    background: var(--bg-surface);
 }
 
 .bilibili-fav-item[data-readlist="true"] { padding: 0; }
 
-.bilibili-fav-item-link:hover .bilibili-fav-item {
-    background: var(--bg-surface);
+.bilibili-fav-item-link:is(:hover, :focus-visible) .bilibili-fav-item {
+    transform: translateY(-2px);
+    background: var(--tint);
+    box-shadow: var(--shadow-card);
 }
 
 .bilibili-fav-item-info {

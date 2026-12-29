@@ -43,7 +43,10 @@
         el.offsetDecBtn.onclick = (event) => reader.offsetPage(event, reader.isRightToLeft ? -1 : 1);
 
         for (const [key, { button }] of Object.entries(definitions)) {
-            el[button].onclick = stop(() => reader.cyclePreference(key));
+            if (button) el[button].onclick = stop(() => reader.cyclePreference(key));
+        }
+        for (const button of el.themes.children) {
+            on(button, 'click', stop(() => reader.setPreference('interfaceTheme', button.dataset.theme)));
         }
         el.settingsBtn.onclick = stop(() => reader.toggleSettingsPanel());
         el.thumbnailsBtn.onclick = stop(() => reader.toggleThumbnails());
@@ -62,6 +65,24 @@
         el.returnBtn.onclick = () => reader.close();
         el.retryBtn.onclick = () => reader.retryLoad();
 
+        // Preview locally while scrubbing. Only a committed value starts an image load.
+        on(el.pageSlider, 'input', () => {
+            el.pageInfo.dataset.preview = '第 ' + el.pageSlider.value + ' 页';
+            reader.paintPageSlider();
+        });
+        on(el.pageSlider, 'change', () => {
+            delete el.pageInfo.dataset.preview;
+            reader.jumpToImage(Number(el.pageSlider.value) - 1);
+        });
+        // Dragging back to the initial value does not fire change.
+        on(el.pageSlider, 'pointerup', () => { delete el.pageInfo.dataset.preview; });
+        on(el.pageSlider, 'pointercancel', () => reader.syncPageSlider(reader.displayedIndex, true));
+        on(el.pageSlider, 'pointerdown', () => reader.showControls());
+        on(el.pageSlider, 'keydown', event => {
+            if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key)) {
+                event.stopPropagation();
+            }
+        });
         on(el.pageInfo, 'click', (event) => {
             event.stopPropagation();
             reader.showPageInput();

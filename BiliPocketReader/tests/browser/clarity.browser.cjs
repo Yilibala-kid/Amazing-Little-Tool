@@ -36,7 +36,7 @@ const artifacts = createArtifacts('clarity');
                 window.reader = new BilibiliToolbox.reader.BiliComicReader();
                 reader.start();
             });
-            assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--text-primary').trim()), '#ffffff');
+            assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#comic-reader-overlay')).getPropertyValue('--text-primary').trim()), '#ffffff');
             await page.waitForFunction(() => reader.el.imgContainer.children.length === 2);
             assert.equal(await page.evaluate(() => reader.clarityStrength), 0);
             await page.locator('.comic-settings-controls button').filter({ hasText: /^设置$/ }).click();

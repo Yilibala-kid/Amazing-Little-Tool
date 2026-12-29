@@ -76,6 +76,39 @@ async function check(browser, variant) {
         await page.setViewportSize({ width: 390, height: 844 });
         await waitPage('2 / 6');
         await overlay.locator('.comic-settings-controls').getByText('设置', { exact: true }).tap();
+        for (const theme of ['light', 'dark', 'paper']) {
+            const button = overlay.locator('[data-theme="' + theme + '"]');
+            await button.tap();
+            assert.equal(await button.getAttribute('aria-pressed'), 'true');
+            await page.waitForFunction(theme => document.documentElement.dataset.bprTheme === theme, theme);
+            assert.equal(await overlay.evaluate(el => getComputedStyle(el).backgroundColor),
+                theme === 'paper' ? 'rgb(239, 230, 213)' : 'rgb(255, 255, 255)');
+            await waitPage('2 / 6');
+        }
+        await capture('paper-settings');
+        await page.keyboard.press('Escape');
+        const slider = overlay.getByRole('slider', { name: '阅读进度' });
+        const bar = await slider.boundingBox();
+        const cdp = await page.context().newCDPSession(page);
+        const touch = (type, fraction) => cdp.send('Input.dispatchTouchEvent', { type,
+            touchPoints: fraction == null ? [] : [{ x: bar.x + 7 + (bar.width - 14) * fraction, y: bar.y + bar.height / 2 }] });
+        await touch('touchStart', .2);
+        await touch('touchMove', .4);
+        await touch('touchMove', .8);
+        assert.equal(await slider.inputValue(), '5');
+        assert.equal(await overlay.locator('.comic-page-display').textContent(), '2 / 6', 'scrubbing only previews the page');
+        await touch('touchEnd');
+        await waitPage('5 / 6');
+        await slider.focus();
+        await page.keyboard.press('ArrowLeft');
+        await waitPage('4 / 6');
+        await overlay.getByText('缩略图', { exact: true }).tap();
+        await overlay.locator('.comic-thumbnail-switch').tap();
+        assert.ok(await overlay.locator('.comic-thumbnails-panel.is-film').isVisible());
+        await overlay.locator('.comic-thumbnail[data-index="1"]').tap();
+        await waitPage('2 / 6');
+        assert.equal(await slider.inputValue(), '2');
+        await overlay.locator('.comic-settings-controls').getByText('设置', { exact: true }).tap();
         const mode = overlay.locator('[data-preference-key="viewMode"]');
         await mode.tap(); // adaptive -> single
         await mode.tap(); // single -> double
@@ -134,6 +167,7 @@ async function check(browser, variant) {
         await page.evaluate(() => history.pushState({}, '', '/read/cv2'));
         await open();
         await waitPage('1-2 / 6');
+        assert.equal(await overlay.getAttribute('data-bpr-theme'), 'paper', 'new reader restores theme');
         assert.deepEqual(errors, []);
         console.log(variant + ': recovery, hidden controls, resume, responsive paging, undo and landscape passed');
     } finally { await page.close(); }

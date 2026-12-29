@@ -53,6 +53,7 @@ const html = '<!doctype html><meta name="viewport" content="width=device-width,i
             const open = () => page.evaluate(() => { reader.showControls(); reader.el.thumbnailsBtn.click(); });
             await open();
             assert.equal(await page.locator('.comic-thumbnails-panel').evaluate(panel => panel.matches(':modal')), true);
+            assert.equal(await page.locator('.comic-thumbnails-panel.is-film').count(), mobile ? 0 : 1);
             await page.waitForFunction(() => document.querySelectorAll('.comic-thumbnail img').length > 0);
             assert.equal(await page.locator('.comic-thumbnail').count(), 80);
             assert.equal(await page.locator('.comic-thumbnail.is-current').count(), 2, 'both spread pages are marked');
@@ -98,6 +99,20 @@ const html = '<!doctype html><meta name="viewport" content="width=device-width,i
                 await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
                 await page.waitForFunction(before => document.querySelector('.comic-thumbnails-grid').scrollTop > before + 20, before);
                 assert.equal(await page.evaluate(() => reader.displayedIndex), 40, 'touch scrolling does not turn pages');
+                await page.locator('.comic-thumbnail-switch').tap();
+                const strip = page.locator('.is-film .comic-thumbnails-grid');
+                const area = await strip.boundingBox();
+                const start = await strip.evaluate(el => el.scrollLeft);
+                assert.ok(start > 0, 'switching from the grid centers the selected page');
+                const point = step => ({ x: area.x + area.width * .85 - step * 20, y: area.y + area.height / 2 });
+                await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point(0)] });
+                for (let i = 1; i <= 8; i++) {
+                    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point(i)] });
+                }
+                await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+                await page.waitForFunction(start => reader.el.thumbnailGrid.scrollLeft > start + 20, start);
+                assert.equal(await page.evaluate(() => reader.displayedIndex), 40, 'film scrolling does not turn pages');
+                await page.locator('.comic-thumbnail-switch').tap();
             }
             await page.keyboard.press('Escape');
             assert.equal(await page.evaluate(() => reader.isOpen && !reader.isThumbnailsVisible()), true);
@@ -111,6 +126,7 @@ const html = '<!doctype html><meta name="viewport" content="width=device-width,i
             await page.locator('.comic-thumbnail[data-index="69"]').click();
             await page.waitForFunction(() => reader.el.toast.textContent.includes('图片加载失败'));
             assert.equal(await page.evaluate(() => reader.displayedIndex), 42, 'failed jumps retain the old spread');
+            assert.equal(await page.locator('.comic-page-slider').inputValue(), '43');
             await open();
             assert.equal(await page.locator('.comic-thumbnail.is-current').first().getAttribute('data-index'), '42');
             await page.evaluate(() => reader.close(true));

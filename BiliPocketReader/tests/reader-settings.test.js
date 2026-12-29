@@ -98,6 +98,25 @@ function settingFixture(storedPreferences) {
     return { toolbox, writes, document, reader, effects };
 }
 
+test('paper warms only the white backdrop and never changes image preferences or reloads pages', () => {
+    const { reader, writes, effects, toolbox } = settingFixture({ filterMode: 'warm' });
+    reader.setPreference('interfaceTheme', 'paper');
+    assert.equal(reader.el.reader.style.background, '#efe6d5');
+    assert.equal(reader.backgroundMode, 'white');
+    assert.equal(reader.el.backgroundBtn.querySelector('.comic-setting-value').textContent, '暖纸');
+    assert.equal(writes.length, 1);
+    const restored = settingFixture(writes[0].value).reader;
+    assert.equal(restored.el.reader.dataset.bprTheme, 'paper');
+    assert.equal(restored.filterMode, 'warm');
+    reader.setPreference('interfaceTheme', 'light');
+    assert.equal(reader.el.reader.style.background, '#ffffff');
+    reader.setPreference('backgroundMode', 'black');
+    reader.setPreference('interfaceTheme', 'paper');
+    assert.equal(reader.el.reader.style.background, '#0a0a0a');
+    assert.deepEqual(effects, []);
+    assert.equal(toolbox.readerPreferences.normalize({ interfaceTheme: 'unknown' }).interfaceTheme, 'dark');
+});
+
 test('transition switch saves independently and restores without losing the animation mode', () => {
     const { reader, writes, toolbox } = settingFixture({ animationMode: 'fade' });
     assert.equal(reader.transitionEnabled, true, 'existing users keep animations enabled');

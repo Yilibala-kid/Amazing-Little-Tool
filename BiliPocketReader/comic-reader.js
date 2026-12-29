@@ -105,7 +105,8 @@
             if (this.entryButton) return;
             const entryBtn = document.createElement('button');
             this.entryButton = entryBtn;
-            entryBtn.innerHTML = '&#128214;';
+            entryBtn.appendChild(Toolbox.icon('book'));
+            entryBtn.title = '打开漫画阅读器';
             entryBtn.setAttribute('aria-label', '打开漫画阅读器');
             entryBtn.className = `comic-entry-btn${this.isTouchDevice ? ' comic-entry-btn-touch' : ''}`;
             document.body.appendChild(entryBtn);
@@ -248,7 +249,7 @@
             if (this.hideTimer) clearTimeout(this.hideTimer);
             this.hideTimer = setTimeout(() => {
                 if (this.el.pageInfo.classList.contains('is-editing') ||
-                    this.el.reader.querySelector('button:focus-visible') ||
+                    this.el.reader.querySelector('button:focus-visible, .comic-page-slider:is(:active, :focus-visible)') ||
                     this.isSettingsPanelVisible() || this.isThumbnailsVisible()) return;
                 this.hideControls();
             }, this.isTouchDevice ? 1000 : 500);
@@ -346,6 +347,7 @@
             if (!isCurrent()) return;
             this.clearLoadPanel();
             if (!result) {
+                this.syncPageSlider(this.displayedIndex);
                 if (container.firstChild) {
                     this.currentIndex = this.displayedIndex;
                     this.showReaderMessage('图片加载失败，请重试', true);
@@ -533,8 +535,24 @@
             return false;
         }
 
+        paintPageSlider() {
+            const { pageSlider } = this.el;
+            const progress = (pageSlider.value - 1) / Math.max(1, pageSlider.max - 1);
+            pageSlider.style.setProperty('--bpr-progress', progress * 100 + '%');
+        }
+
+        syncPageSlider(index, force = false) {
+            const { pageSlider, pageInfo } = this.el;
+            if (!pageSlider || (!force && pageSlider.matches(':active'))) return;
+            delete pageInfo.dataset.preview;
+            pageSlider.max = String(this.imgList.length);
+            pageSlider.value = String(index + 1);
+            this.paintPageSlider();
+        }
+
         updatePageInfo(step) {
             this.activePageCount = step;
+            this.syncPageSlider(this.currentIndex);
             const total = this.imgList.length;
             this.el.pageDisplay.textContent = step === 1
                 ? `${this.currentIndex + 1} / ${total}`
