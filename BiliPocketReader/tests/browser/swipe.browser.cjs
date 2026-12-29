@@ -406,7 +406,8 @@ const artifacts = createArtifacts('swipe');
             await ready(1); await drag(300, 210); await rest();
             assert.equal(await page.evaluate(() => reader.currentIndex), 7, 'direct turn can retry without a preview');
             await page.evaluate(() => { reader.close(); reader.start(); });
-            await ready(1);
+            await ready(-1);
+            assert.equal(await page.evaluate(() => reader.displayedIndex), 7, 'reopening resumes the last committed page');
             assert.equal(await page.locator('.comic-page-stage').count(), 0, 'opening with animation disabled creates no stages');
             await page.evaluate(() => reader.setPreference('transitionEnabled', true));
 

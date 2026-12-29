@@ -36,6 +36,7 @@ const html = '<!doctype html><meta name="viewport" content="width=device-width,i
             await loadReader(page);
             await page.evaluate(async () => {
                 window.reader = new BilibiliToolbox.reader.BiliComicReader();
+                reader.viewMode = 'double'; // Preserve explicit spread coverage on narrow screens.
                 reader.animationMode = 'smooth';
                 reader.start();
                 await reader.render(false);

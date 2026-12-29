@@ -70,6 +70,9 @@
     function createReaderUi(reader) {
         reader.el.reader = document.createElement('div');
         reader.el.reader.id = 'comic-reader-overlay';
+        reader.el.reader.tabIndex = -1;
+        reader.el.reader.setAttribute('role', 'dialog');
+        reader.el.reader.setAttribute('aria-label', '漫画阅读器');
         createImageFilters(reader);
 
         reader.el.imgContainer = document.createElement('div');
@@ -107,6 +110,7 @@
         ].forEach(([key, text, title, style]) => {
             reader.el[key] = createButton(text, title, style);
         });
+        reader.el.screenshotBtn.disabled = true;
         const settingsHeader = document.createElement('div');
         settingsHeader.className = 'comic-settings-header';
         const settingsTitle = document.createElement('h2');
@@ -159,6 +163,17 @@
 
         reader.el.toast = document.createElement('div');
         reader.el.toast.className = 'comic-toast';
+        reader.el.toast.setAttribute('role', 'status');
+
+        const loadPanel = document.createElement('div');
+        loadPanel.className = 'comic-load-panel';
+        loadPanel.hidden = true;
+        const loadText = document.createElement('span');
+        loadText.setAttribute('role', 'status');
+        const retryBtn = createButton('重试', '重新加载当前页');
+        const returnBtn = createButton('返回原文', '关闭阅读器，返回原文');
+        loadPanel.append(loadText, retryBtn, returnBtn);
+        Object.assign(reader.el, { loadPanel, loadText, retryBtn, returnBtn });
 
         reader.el.selectionOverlay = document.createElement('div');
         reader.el.selectionOverlay.className = 'comic-selection-overlay';
@@ -207,7 +222,7 @@
 
         reader.el.settingsControls.append(reader.el.closeBtn, reader.el.screenshotBtn, reader.el.rotateBtn, reader.el.settingsBtn);
 
-        reader.el.reader.append(reader.el.imgContainer, reader.el.controls, reader.el.settingsControls, reader.el.settingsPanel, reader.el.toast, reader.el.selectionOverlay);
+        reader.el.reader.append(reader.el.imgContainer, loadPanel, reader.el.controls, reader.el.settingsControls, reader.el.settingsPanel, reader.el.toast, reader.el.selectionOverlay);
 
         document.body.appendChild(reader.el.reader);
         for (const name of new Set(Object.values(definitions).flatMap(definition => definition.sync))) {

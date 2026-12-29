@@ -195,13 +195,21 @@
 
     async function removeFavorite(favoriteKey) {
         const current = await read();
+        const index = current.favorites.findIndex(item => Shared.getFavoriteKey(item) === favoriteKey);
+        if (index < 0) return { data: current, removed: false };
         const favorites = current.favorites.filter(item => window.Shared.getFavoriteKey(item) !== favoriteKey);
-        if (favorites.length === current.favorites.length) {
-            return { data: current, removed: false };
-        }
-
         const data = await persist({ ...current, favorites });
-        return { data, removed: true };
+        return { data, removed: true, undo: { item: current.favorites[index], index } };
+    }
+
+    function restoreFavorite({ item, index }) {
+        return update(current => {
+            const key = Shared.getFavoriteKey(item);
+            if (!key || current.favorites.some(entry => Shared.getFavoriteKey(entry) === key)) return current;
+            const favorites = [...current.favorites];
+            favorites.splice(index, 0, item);
+            return { ...current, favorites };
+        });
     }
 
     async function importFavorites(imported) {
@@ -250,6 +258,7 @@
     Toolbox.favorites = {
         addFavorite: item => enqueueMutation(() => addFavorite(item)),
         removeFavorite: key => enqueueMutation(() => removeFavorite(key)),
+        restoreFavorite,
         importFavorites: items => enqueueMutation(() => importFavorites(items)),
         normalizeImportedFavorites,
         createExportText

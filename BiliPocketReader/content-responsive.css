@@ -13,32 +13,23 @@
     #bilibili-toolbox-settings-panel {
         right: max(12px, env(safe-area-inset-right));
         bottom: max(140px, calc(env(safe-area-inset-bottom) + 84px));
-        max-height: min(70vh, 560px);
-        overflow: hidden;
-    }
-
-    #bilibili-fav-panel {
-        width: min(
-            calc(
-                var(--bilibili-fav-columns) * var(--bilibili-fav-item-width)
-                + (var(--bilibili-fav-columns) - 1) * var(--bilibili-fav-list-gap)
-                + var(--bilibili-fav-list-padding-x) * 2
-            ),
-            calc(100vw - 24px)
-        );
-    }
-
-    #bilibili-toolbox-settings-panel {
-        width: min(320px, calc(100vw - 24px));
+        max-width: calc(100vw - 24px);
+        max-height: min(calc(100dvh - 152px), 560px);
     }
 
     .bilibili-fav-header {
-        gap: 8px;
-        padding: 10px 12px;
+        gap: 4px;
+        padding: 8px;
     }
 
     .bilibili-fav-header-actions {
+        gap: 4px;
         flex-shrink: 0;
+    }
+    .bilibili-fav-manage, .bilibili-fav-add-btn, .bilibili-fav-control-btn {
+        min-width: 44px;
+        min-height: 44px;
+        padding-inline: 7px;
     }
 
     .bilibili-fav-control-btn {
@@ -47,24 +38,43 @@
         justify-content: center;
     }
 
-    .bilibili-fav-add-btn,
-    .bilibili-fav-control-btn,
     .bilibili-toolbox-export-btn,
     .bilibili-toolbox-import-btn {
-        min-height: 42px;
+        min-height: 44px;
     }
 
     .bilibili-fav-content {
         max-height: min(52vh, 420px);
     }
 
-    .bilibili-fav-delete {
-        width: 26px;
-        height: 26px;
-        font-size: 16px;
-    }
-
     .bilibili-fav-item-link {
         touch-action: manipulation;
     }
+}
+
+@media (max-height: 560px) {
+    #bilibili-fav-panel, #bilibili-toolbox-settings-panel {
+        bottom: max(10px, env(safe-area-inset-bottom));
+        right: calc(84px + env(safe-area-inset-right));
+        max-height: calc(100dvh - 20px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+        max-width: calc(100vw - 96px - env(safe-area-inset-right) - env(safe-area-inset-left));
+    }
+    .bilibili-toolbox-control-actions { padding: 8px 12px; }
+    .bilibili-toolbox-control-content { padding: 10px 12px; }
+    .bilibili-fav-content { max-height: none; }
+    .bilibili-fav-header-actions { flex-wrap: wrap; max-width: 100%; }
+    .bilibili-fav-undo { bottom: auto; top: 10px; }
+    body:has(.bilibili-fav-undo) #bilibili-fav-panel {
+        max-height: calc(100dvh - 80px - env(safe-area-inset-bottom));
+    }
+}
+
+@media (max-height: 560px) and (min-width: 568px) {
+    #bilibili-toolbox-settings-panel { width: 544px; }
+    .bilibili-toolbox-control-content {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .bilibili-toolbox-control-section { min-width: 0; }
+    .bilibili-toolbox-keyword-input { min-width: 0; }
 }

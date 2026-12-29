@@ -93,7 +93,10 @@
             this.clearSelectionBox();
             this.el.selectionOverlay.style.display = 'none';
             this.setSelectionHint('\u62d6\u52a8\u9009\u62e9\u622a\u56fe\u8303\u56f4\uff0c\u5b8c\u6210\u540e\u70b9\u51fb\u590d\u5236\u6216\u4e0b\u8f7d');
-            if (restoreControls) { this.selectionWasControlsVisible ? this.showControls() : this.hideControls(); }
+            if (restoreControls) {
+                this.selectionWasControlsVisible ? this.showControls() : this.hideControls();
+                if (this.viewMode === 'adaptive' && this.renderViewMode !== this.effectiveViewMode) this.render(false);
+            }
         },
 
         handleSelectionPointerDown(e) {

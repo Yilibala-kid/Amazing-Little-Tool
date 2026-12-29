@@ -117,7 +117,7 @@
                     : r.getNextPageGroupIndex();
                 if (epoch !== this.epoch) return null;
                 const result = await Toolbox.readerPageGroups.loadVisibleImages({
-                    currentIndex: target, imgList: r.imgList, viewMode: r.viewMode,
+                    currentIndex: target, imgList: r.imgList, viewMode: r.effectiveViewMode,
                     loadImage: src => epoch === this.epoch ? r.loadImage(src) : Promise.resolve(null),
                     isWideImage: img => r.isWideImage(img)
                 });

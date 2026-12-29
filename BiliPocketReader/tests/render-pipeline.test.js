@@ -393,6 +393,54 @@ function entryFixture() {
     return { ...h, timers, observers, runNext };
 }
 
+test('slow first page exposes retry, cancels a stalled load and ignores its late completion', async () => {
+    const { reader, images, container, timers, runNext } = entryFixture();
+    reader.isOpen = true;
+    reader.imgList = ['first'];
+    container.children = [];
+    Object.assign(reader.el, { loadPanel: {}, loadText: {}, retryBtn: {}, returnBtn: {} });
+    reader.el.reader.focus = () => {};
+    const first = reader.render(false);
+    assert.equal(reader.el.loadPanel.hidden, true);
+    runNext();
+    assert.match(reader.el.loadText.textContent, /正在加载/);
+    assert.equal(reader.el.retryBtn.hidden, true);
+    runNext();
+    assert.equal(reader.el.retryBtn.hidden, false);
+    const onLoad = images[0].onload;
+    reader.retryLoad();
+    await first;
+    assert.equal(images.length, 2);
+    images[1].onload(); images[1].finishDecode();
+    await tick();
+    onLoad(); images[0].finishDecode();
+    await tick();
+    assert.equal(container.firstChild, images[1]);
+    assert.equal(reader.el.loadPanel.hidden, true);
+    assert.equal(container.replacements, 1);
+    reader.close(true);
+    assert.equal(timers.size, 0);
+});
+
+test('failed and interrupted navigation do not replace the saved article position', async () => {
+    const { reader, images } = fixture();
+    reader.imgList = ['first', 'second', 'third'];
+    reader.currentIndex = 1;
+    const visible = reader.render(false);
+    images[0].onload(); images[0].finishDecode();
+    await visible;
+    const failed = reader.jumpToImage(2);
+    images[1].onerror();
+    await failed;
+    assert.equal(reader.resumePage.index, 1);
+    const pending = reader.jumpToImage(0);
+    reader.close();
+    await pending;
+    assert.equal(reader.resumePage.src, 'second');
+    reader.destroy();
+    assert.equal(reader.resumePage, null);
+});
+
 test('slow auto-mode backward probing completes during background loading', async () => {
     const { reader, container, images, timers, runNext, context } = entryFixture();
     reader.isOpen = true;

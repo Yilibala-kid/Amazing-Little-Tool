@@ -43,6 +43,9 @@
             this.imgList = [];
             this.currentIndex = 0;
             this.displayedIndex = 0;
+            this.resumePage = null;
+            this.loadTimer = null;
+            this.renderViewMode = null;
             this.scale = 1;
             this.fitScale = 1;
             this.sharpDisplayFitRatio = 1;
@@ -103,6 +106,7 @@
             const entryBtn = document.createElement('button');
             this.entryButton = entryBtn;
             entryBtn.innerHTML = '&#128214;';
+            entryBtn.setAttribute('aria-label', '打开漫画阅读器');
             entryBtn.className = `comic-entry-btn${this.isTouchDevice ? ' comic-entry-btn-touch' : ''}`;
             document.body.appendChild(entryBtn);
 
@@ -154,8 +158,10 @@
             this.suppressRemainingTouch = false;
             this.singleTouchActive = false;
             this.stopPreparingImages();
-            this.currentIndex = 0;
-            this.displayedIndex = 0;
+            // Only a committed page can be resumed. The instance belongs to one article.
+            const position = this.resumePage ? this.imgList.indexOf(this.resumePage.src) : -1;
+            this.currentIndex = position >= 0 ? position : Math.min(this.resumePage?.index ?? 0, this.imgList.length - 1);
+            this.displayedIndex = this.currentIndex;
             this.activePageCount = 1;
             this.isDragging = false;
 
@@ -166,6 +172,7 @@
             this.eventBag = Toolbox.createEventBag();
             this.createUI();
             this.bindEvents();
+            this.el.reader.focus({ preventScroll: true });
             this.render();
         }
 
@@ -203,6 +210,11 @@
             }
         }
 
+        get effectiveViewMode() {
+            if (this.viewMode !== 'adaptive') return this.viewMode;
+            return window.innerWidth < MOBILE_BREAKPOINT ? 'single' : 'double';
+        }
+
         applyResponsiveLayout() {
             this.el.reader.classList.toggle('reader-compact', window.innerWidth < MOBILE_BREAKPOINT || this.isTouchDevice);
             this.layoutCurrentImages();
@@ -211,8 +223,11 @@
 
         setControlsVisible(visible) {
             this.controlsVisible = visible;
-            this.el.controls.classList.toggle('is-hidden', !visible);
-            this.el.settingsControls.classList.toggle('is-hidden', !visible);
+            for (const panel of [this.el.controls, this.el.settingsControls]) {
+                if (!visible && panel.contains(document.activeElement)) this.el.reader.focus({ preventScroll: true });
+                panel.inert = !visible;
+                panel.classList.toggle('is-hidden', !visible);
+            }
             if (!visible) {
                 this.hideSettingsPanel();
                 this.hideThumbnails();
@@ -231,7 +246,12 @@
         scheduleHideControls() {
             if (this.isSettingsPanelVisible() || this.isThumbnailsVisible()) return;
             if (this.hideTimer) clearTimeout(this.hideTimer);
-            this.hideTimer = setTimeout(() => this.hideControls(), this.isTouchDevice ? 1000 : 500);
+            this.hideTimer = setTimeout(() => {
+                if (this.el.pageInfo.classList.contains('is-editing') ||
+                    this.el.reader.querySelector('button:focus-visible') ||
+                    this.isSettingsPanelVisible() || this.isThumbnailsVisible()) return;
+                this.hideControls();
+            }, this.isTouchDevice ? 1000 : 500);
         }
 
         showReaderMessage(text, isError = false, duration = 2200) {
@@ -251,6 +271,11 @@
                 animations.cancel(this.el.imgContainer, true);
                 this.swipe?.reset();
                 this.applyResponsiveLayout();
+                if (this.viewMode === 'adaptive' && this.renderViewMode !== this.effectiveViewMode &&
+                    !this.isSelectingScreenshot) {
+                    this.render(false);
+                    return;
+                }
                 this.swipe?.schedule();
             });
         }
@@ -269,6 +294,31 @@
             return readerScreenshot.capture(this, selectionRect, this.getVisibleImageDescriptors(), action);
         }
 
+        clearLoadPanel() {
+            clearTimeout(this.loadTimer);
+            this.loadTimer = null;
+            if (this.el.loadPanel) this.el.loadPanel.hidden = true;
+        }
+
+        showLoadPanel(message, retry) {
+            const { loadPanel, loadText, retryBtn } = this.el;
+            loadText.textContent = message;
+            retryBtn.hidden = !retry;
+            loadPanel.hidden = false;
+        }
+
+        retryLoad() {
+            if (!this.isOpen || this.el.loadPanel.hidden || this.el.retryBtn.hidden) return;
+            // Don't rejoin a stalled request. Keep the decoded half of a spread.
+            const count = this.effectiveViewMode === 'single' ? 1 : 2;
+            for (const src of this.imgList.slice(this.currentIndex, this.currentIndex + count)) {
+                const entry = this.imageCache.get(src);
+                if (entry && !entry.settled) this.imageLoader.releaseCachedImage(src);
+            }
+            this.el.reader.focus({ preventScroll: true });
+            this.render(false);
+        }
+
         // Keep the current page visible until the next group is decoded.
         async render(animate = true, step = 0, prepared = null) {
             this.swipe?.reset();
@@ -281,11 +331,27 @@
             this.cancelPreload();
             animations.cancel(container);
             this.applyTransform();
+            this.renderViewMode = this.effectiveViewMode;
+            this.clearLoadPanel();
+            if (!container.firstChild && this.el.loadPanel) {
+                this.loadTimer = setTimeout(() => {
+                    if (!isCurrent()) return;
+                    this.showLoadPanel(`正在加载第 ${renderIndex + 1} 页，共 ${this.imgList.length} 页…`, false);
+                    this.loadTimer = setTimeout(() => {
+                        if (isCurrent()) this.showLoadPanel('加载时间较长，可以继续等待或重试', true);
+                    }, 7700);
+                }, 300);
+            }
             const result = prepared || await this.loadImages(renderIndex, isCurrent);
             if (!isCurrent()) return;
+            this.clearLoadPanel();
             if (!result) {
-                if (container.firstChild) this.currentIndex = this.displayedIndex;
-                this.showReaderMessage('图片加载失败，请重试', true);
+                if (container.firstChild) {
+                    this.currentIndex = this.displayedIndex;
+                    this.showReaderMessage('图片加载失败，请重试', true);
+                } else {
+                    this.showLoadPanel(`第 ${renderIndex + 1} 页加载失败，请检查网络后重试`, true);
+                }
                 this.preloadImages();
                 return;
             }
@@ -313,7 +379,7 @@
             return readerPageGroups.loadVisibleImages({
                 currentIndex: renderIndex,
                 imgList: this.imgList,
-                viewMode: this.viewMode,
+                viewMode: this.effectiveViewMode,
                 loadImage: (src) => isCurrent() ? this.loadImage(src) : Promise.resolve(null),
                 isWideImage: (img) => this.isWideImage(img)
             });
@@ -329,6 +395,8 @@
         }
 
         commitImages(images, animationMode, transitionDirection = 0) {
+            const reopening = !this.el.imgContainer.firstChild && this.resumePage && this.currentIndex > 0 &&
+                this.resumePage.src === this.imgList[this.currentIndex];
             if (this.transformTransitionTimer) clearTimeout(this.transformTransitionTimer);
             this.transformTransitionTimer = null;
             this.el.imgContainer.style.transition = 'none';
@@ -338,6 +406,7 @@
             this.clearPendingTap();
             this.layoutCurrentImages(images);
             this.el.imgContainer.replaceChildren(...images);
+            if (this.el.screenshotBtn) this.el.screenshotBtn.disabled = false;
             this.updatePageInfo(images.length);
             animations.finishRender(
                 this.el.imgContainer,
@@ -348,6 +417,8 @@
                 (screenTranslateX) => this.getTransformStyle(screenTranslateX)
             );
             this.displayedIndex = this.currentIndex;
+            this.resumePage = { index: this.displayedIndex, src: this.imgList[this.displayedIndex] };
+            if (reopening) this.showReaderMessage(`已回到第 ${this.displayedIndex + 1} 页`);
             this.syncThumbnailSelection();
             this.preloadImages();
             this.swipe?.schedule(animationMode === 'immediate' ? 120 : 550);
@@ -450,7 +521,7 @@
             const sources = this.imgList;
             return readerPageGroups.getPreviousIndex({
                 currentIndex: this.currentIndex,
-                viewMode: this.viewMode,
+                viewMode: this.effectiveViewMode,
                 loadImage: (imageIndex) => this.loadImage(sources[imageIndex]),
                 isWideImage: (img) => this.isWideImage(img)
             });
@@ -488,7 +559,19 @@
         }
 
         handleKeyDown(e) {
-            if (this.isThumbnailsVisible()) return;
+            if (this.isThumbnailsVisible() || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+            if (e.key === 'Tab') {
+                if (!this.isSelectingScreenshot) this.showControls();
+                const focusable = [...this.el.reader.querySelectorAll('button:enabled, input:enabled')]
+                    .filter(node => !node.closest('[inert]') && node.getClientRects().length &&
+                        getComputedStyle(node).visibility !== 'hidden');
+                const edge = e.shiftKey ? focusable[0] : focusable.at(-1);
+                if (document.activeElement === edge || document.activeElement === this.el.reader) {
+                    e.preventDefault();
+                    (e.shiftKey ? focusable.at(-1) : focusable[0])?.focus();
+                }
+                return;
+            }
             if (this.isSelectingScreenshot) {
                 if (e.key === 'Escape') this.cancelScreenshotSelection();
                 if (e.key === 'Enter') {
@@ -501,9 +584,9 @@
                 this.hideSettingsPanel();
                 return;
             }
-            if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') this.el.leftBtn.click();
-            else if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') this.el.rightBtn.click();
-            else if (e.key.toLowerCase() === 's') this.startScreenshotSelection();
+            if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') this.turnFromSide(e, -1);
+            else if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') this.turnFromSide(e, 1);
+            else if (e.key.toLowerCase() === 's' && this.el.imgContainer.firstChild) this.startScreenshotSelection();
             else if (e.key === 'Escape') this.close();
         }
 
@@ -511,6 +594,7 @@
         close(forceRelease = false) {
             this.swipe?.reset();
             this.isOpen = false;
+            this.clearLoadPanel();
             this.stopPreparingImages();
             if (this.resizeFrame !== null) window.cancelAnimationFrame(this.resizeFrame);
             this.resizeFrame = null;
@@ -539,6 +623,7 @@
                 this.el.imgContainer?.replaceChildren();
                 this.el.reader.remove();
                 this.el = {};
+                if (!forceRelease) this.entryButton?.focus({ preventScroll: true });
             }
             this.imageLoader.release(forceRelease);
             this.imgList = [];
@@ -553,6 +638,7 @@
 
         destroy() {
             this.close(true);
+            this.resumePage = null;
             if (this.entryButton) {
                 this.entryButton.onclick = null;
                 this.entryButton.remove();

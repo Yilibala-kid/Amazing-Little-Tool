@@ -38,8 +38,8 @@
             sync: ['syncAnimationButton'], afterChange: reader => reader.refreshPageAnimation()
         },
         viewMode: {
-            button: 'viewModeBtn', title: '显示张数', defaultValue: 'double',
-            choices: ['auto', 'single', 'double'], sync: ['syncViewModeButton'],
+            button: 'viewModeBtn', title: '显示张数', defaultValue: 'adaptive',
+            choices: ['adaptive', 'single', 'double', 'auto'], sync: ['syncViewModeButton'],
             afterChange: reader => reader.render(false)
         },
         tapPageNavigation: {

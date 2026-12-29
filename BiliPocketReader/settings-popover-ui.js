@@ -75,10 +75,10 @@
                     <div class="bilibili-toolbox-section-title">\u6536\u85cf\u663e\u793a</div>
                     <div class="bilibili-toolbox-control-row bilibili-toolbox-control-row-stack">
                         <span class="bilibili-toolbox-control-copy">
-                            <span class="bilibili-toolbox-control-title">\u6bcf\u884c\u6536\u85cf\u4e2a\u6570</span>
-                            <span class="bilibili-toolbox-control-desc">\u8c03\u6574\u6536\u85cf\u9762\u677f\u7684\u6392\u5217\u5bc6\u5ea6</span>
+                            <span class="bilibili-toolbox-control-title">每行最多显示</span>
+                            <span class="bilibili-toolbox-control-desc">屏幕较窄时自动减少列数</span>
                         </span>
-                        <span class="bilibili-toolbox-segmented bilibili-toolbox-favorite-columns" role="group" aria-label="\u6bcf\u884c\u6536\u85cf\u4e2a\u6570">
+                        <span class="bilibili-toolbox-segmented bilibili-toolbox-favorite-columns" role="group" aria-label="每行最多显示的收藏数">
                             ${Shared.FAVORITE_COLUMN_OPTIONS.map(columns => `<button type="button" data-columns="${columns}">${columns}</button>`).join('')}
                         </span>
                     </div>

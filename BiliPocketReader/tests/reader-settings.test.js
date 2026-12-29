@@ -26,7 +26,7 @@ const settingCases = [
     ['clarityBtn', 'clarityStrength', [0, 40, 100], ['关闭', '轻度', '较强']],
     ['backgroundBtn', 'backgroundMode', ['lightGray', 'white', 'black', 'darkGray'], ['浅灰', '白色', '黑色', '深灰']],
     ['animationBtn', 'animationMode', ['fade', 'parallel', 'smooth'], ['淡入', '平行', '平滑']],
-    ['viewModeBtn', 'viewMode', ['single', 'double', 'auto'], ['单图', '双图', '自动']],
+    ['viewModeBtn', 'viewMode', ['single', 'double', 'auto', 'adaptive'], ['单图', '双图', '自动', '适应屏幕']],
     ['tapPageBtn', 'tapPageNavigation', [true, false], ['开启', '关闭']],
     ['directionBtn', 'isRightToLeft', [false, true], ['从左往右', '从右往左']]
 ];
@@ -263,7 +263,7 @@ test('reader UI restores saved settings without rewriting them and displays defa
     const expectedDefaults = {
         clarityStrength: 0,
         imageRenderMode: 'sharp', filterMode: 'original',
-        backgroundMode: 'white', animationMode: 'smooth', viewMode: 'double', tapPageNavigation: true, isRightToLeft: true
+        backgroundMode: 'white', animationMode: 'smooth', viewMode: 'adaptive', tapPageNavigation: true, isRightToLeft: true
     };
     for (const [ref, key, values, labels] of settingCases) {
         assert.equal(defaults[key], expectedDefaults[key], `${key} uses the requested default`);

@@ -32,7 +32,8 @@ B 站 MV3 内容脚本扩展，提供漫画阅读、收藏快捷入口和动态�
 - `reader-preferences.js` 定义阅读设置的按钮、默认值、档位和更新动作。按钮生成、点击绑定及读写共用此定义。值相同时跳过保存和更新。
 - 清晰度保存为 `0 / 40 / 100`。旧滑块数值取最近档位，等距取低档；仅在缺少新字段时将旧 `clarityMode: mild` 转为 40，保存时移除旧字段。
 - `transitionEnabled` 默认开启，控制触屏跟手过渡；关闭时拖动期间保持画面，松手后播放所选常规翻页动画。按钮和键盘始终使用所选翻页动画。
-- 输入关键词即筛选，清空即取消该筛选。关键词仅在内存中生效。收藏列数为 2–5，固定卡片宽度，调整面板宽度。
+- 输入关键词即筛选，清空即取消该筛选。关键词仅在内存中生效。收藏列数上限为 2–5，面板宽度受视口限制，空间不足时网格自动减少列数。横屏低高度窗口优先并排显示两组设置，内容区允许滚动。
+- 普通收藏卡片仅用于跳转。管理模式下改为独立的移除操作。删除成功后把被删项和位置压入内存栈，8 秒内可逆序撤销。恢复时通过存储队列读取最新列表并按身份去重，不覆盖后续添加或修改。
 - `content.js` 按变动字段刷新相关服务；收藏内容相同时复用 DOM，列数变化仅更新布局。
 - 路由桥对 history、popstate、hashchange、Navigation API 的通知去重。阅读器按文章路径判断是否重建；离页、关闭和 BFCache 恢复均由生命周期代码处理。
 
@@ -44,7 +45,10 @@ B 站 MV3 内容脚本扩展，提供漫画阅读、收藏快捷入口和动态�
 
 `commitImages()` 完成换图、入场动画、页码和缩略图更新，再安排预加载和相邻页预览。普通动画在换页时调用阅读器提供的提交回调，阅读器校验请求是否仍有效。
 
-- `single` 单图、`double` 尽量双图、`auto` 将宽图单独成组。按钮和触屏点击共用方向换算，再根据当前组张数和旋转后的宽高计算目标组。
+- 新偏好默认 `adaptive`，由 `effectiveViewMode` 将小于 768 CSS px 的视口映射为单图，其他宽度映射为双图。跨越断点时从当前组首图重新排版，正在截图则延至取消选区。前台渲染和手势预览使用相同模式。已有 `single` 单图、`double` 尽量双图、`auto` 宽图单独成组的语义不变。
+- `resumePage` 仅在成功提交画面后更新。同一实例重新打开按图片 URL 优先、下标兜底恢复组首图。进度不写入持久存储，换篇销毁实例时清空。
+- 首屏等待 300 ms 后显示加载提示，超过 8 秒或首图失败后提供重试。重试会释放当前组未完成的加载并开始新一代渲染。首屏成功前禁用截图，关闭时清理加载提示和计时器。
+- 工具栏隐藏时同时设置 `inert` 和禁用指针事件，鼠标移动、Tab 和触屏中部点击均可唤醒。方向键直接调用翻页逻辑。
 - `sharp` 使用原图 URL；`smooth` 可保留 B 站缩放后缀。缩放和截图继续使用可用的原始像素，避免仅放大低清预览。
 - 图片采集按资源路径排除 `/bfs/face/` 头像，覆盖正文 DOM、相册状态和缩略图回退；不依赖头像容器或图片尺寸，避免署名头像混入漫画及误删漫画小图。
 - 当前组与相邻预览共用无副作用的 `getImageDisplayLayout()`。只有当前组更新缩放基准，预览不能改变当前页的缩放和平移。
@@ -95,7 +99,7 @@ node --test BiliPocketReader/tests/*.test.js
 
 ```powershell
 $env:BPR_BROWSER_PATH = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
-foreach ($suite in @('reader', 'clarity', 'swipe', 'original-layout', 'thumbnails')) {
+foreach ($suite in @('reader', 'clarity', 'swipe', 'original-layout', 'thumbnails', 'experience')) {
     node "BiliPocketReader/tests/browser/$suite.browser.cjs"
     if ($LASTEXITCODE -ne 0) { throw "$suite failed" }
 }
@@ -114,6 +118,7 @@ foreach ($suite in @('reader', 'clarity', 'swipe', 'original-layout', 'thumbnail
 | `browser/swipe.browser.cjs` | 两种发布格式、手机/平板触摸、背景像素、开关、解码失败与关闭清理 |
 | `browser/original-layout.browser.cjs` | 2400×16000 原图、旋转布局、缩放和控件可点击性 |
 | `browser/thumbnails.browser.cjs` | 桌面/触屏预览、懒加载、焦点、跳转失败和资源释放 |
+| `browser/experience.browser.cjs` | 扩展和脚本版完整入口、首屏重试、隐藏控件、同篇续读、屏幕适配、收藏管理与撤销、横屏工具箱 |
 
 浏览器准备逻辑集中在 `tests/browser/helpers.cjs`：浏览器启动、临时截图目录、存储模拟和按 manifest 加载源码。脚本版只模拟 GM，让生成产物自己的存储适配实际运行；完整入口用例加载 `content.js`，其余用例直接创建阅读器。
 

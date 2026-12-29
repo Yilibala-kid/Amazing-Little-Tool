@@ -107,7 +107,40 @@
 }
 
 .comic-controls.is-hidden,
-.comic-settings-controls.is-hidden { opacity: 0; }
+.comic-settings-controls.is-hidden {
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+    transition: opacity 0.5s, visibility 0s 0.5s;
+}
+
+.comic-load-panel:not([hidden]) {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 10001;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    width: max-content;
+    max-width: calc(100% - 32px);
+    box-sizing: border-box;
+    padding: 16px;
+    border-radius: var(--radius-lg);
+    color: var(--text-primary);
+    background: var(--bg-overlay);
+    font: 14px/1.5 var(--font);
+    text-align: center;
+}
+.comic-load-panel span { width: 100%; }
+.comic-load-panel button:not([hidden]) { min-height: 44px; }
+.comic-load-panel button:first-of-type { background: var(--acc); color: #171717; }
+#comic-reader-overlay .comic-load-panel [hidden],
+#comic-reader-overlay .comic-load-panel[hidden] { display: none; }
+#comic-reader-overlay:focus { outline: none; }
 
 .comic-controls { bottom: 24px; right: 24px; max-width: calc(100% - 48px); }
 .comic-settings-controls {
@@ -374,6 +407,7 @@
 }
 
 .comic-btn:hover { background: #2a2a2a; }
+.comic-btn:disabled { opacity: .5; cursor: default; }
 
 .comic-btn-alt:hover { background: var(--bg-elevated); }
 
@@ -599,6 +633,15 @@
 
 #comic-reader-overlay.reader-compact .comic-settings-panel {
     padding: 10px;
+}
+
+@media (max-width: 370px) {
+    #comic-reader-overlay.reader-compact .comic-controls { padding-inline: 6px; }
+    #comic-reader-overlay.reader-compact .comic-reader-row:first-child { gap: 4px; }
+    #comic-reader-overlay.reader-compact .comic-reader-row:first-child .comic-btn {
+        min-width: 44px;
+        padding-inline: 6px;
+    }
 }
 
 @media (max-height: 480px) {

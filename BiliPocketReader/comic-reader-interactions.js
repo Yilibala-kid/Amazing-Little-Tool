@@ -25,6 +25,13 @@
             on(control, 'mouseleave', () => reader.scheduleHideControls());
         });
         on(el.reader, 'mouseleave', () => reader.scheduleHideControls());
+        // Invisible toolbars cannot receive mouseenter. Wake from the canvas instead.
+        on(el.reader, 'pointermove', event => {
+            if (event.pointerType !== 'mouse' || reader.isDragging || reader.isSelectingScreenshot ||
+                reader.controlsVisible || reader.isThumbnailsVisible()) return;
+            reader.showControls();
+            reader.scheduleHideControls();
+        });
         on(el.settingsPanel, 'keydown', event => {
             if (event.key !== 'Escape') event.stopPropagation();
         });
@@ -52,6 +59,8 @@
         });
 
         el.closeBtn.onclick = () => reader.close();
+        el.returnBtn.onclick = () => reader.close();
+        el.retryBtn.onclick = () => reader.retryLoad();
 
         on(el.pageInfo, 'click', (event) => {
             event.stopPropagation();

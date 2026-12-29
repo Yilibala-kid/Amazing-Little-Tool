@@ -39,6 +39,21 @@ function fixture() {
 }
 const favorite = uid => ({ type: 'user', uid, uname: uid, face: 'https://example.com/a.jpg' });
 
+test('undo restores the original position without reverting other mutations or overwriting a new favorite', async () => {
+    const { storage, favorites } = fixture();
+    await storage.init();
+    await favorites.importFavorites(['1', '2', '3'].map(favorite));
+    const deletion = await favorites.removeFavorite('user:2');
+    await Promise.all([favorites.addFavorite(favorite('4')), favorites.restoreFavorite(deletion.undo)]);
+    assert.deepEqual(Array.from((await storage.read()).favorites, item => item.uid), ['1', '2', '3', '4']);
+    await favorites.removeFavorite('user:2');
+    await favorites.addFavorite({ ...favorite('2'), uname: 'new name' });
+    await favorites.restoreFavorite(deletion.undo);
+    const list = (await storage.read()).favorites;
+    assert.equal(list.length, 4);
+    assert.equal(list[3].uname, 'new name');
+});
+
 test('simultaneous settings, additions, removals and imports retain each queued change', async () => {
     const { storage, favorites } = fixture();
     await storage.init();

@@ -43,6 +43,7 @@
                 || this.el.controls.contains(el)
                 || this.el.settingsControls.contains(el)
                 || this.el.settingsPanel.contains(el)
+                || this.el.loadPanel?.contains(el)
                 || this.el.thumbnailPanel?.contains(el);
         },
 

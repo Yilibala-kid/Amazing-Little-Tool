@@ -19,6 +19,10 @@
     let hoverState = { button: false, panel: false };
     let hideTimers = { panel: 0, videoButton: 0 };
     let messageTimer = 0;
+    let managing = false;
+    const undoStack = [];
+    let undoTimer = 0;
+    let undoBar = null;
 
     function setDataProvider(provider) {
         if (typeof provider === 'function') dataProvider = provider;
@@ -30,6 +34,7 @@
 
     function hidePanel(id) {
         document.getElementById(id)?.classList.remove('show');
+        if (id === 'bilibili-fav-panel' && managing) setManaging(false);
     }
 
     function isPanelVisible(id) {
@@ -236,6 +241,7 @@
             <div class="bilibili-fav-header">
                 <span>\u6211\u7684\u6536\u85cf</span>
                 <span class="bilibili-fav-header-actions">
+                    <button type="button" class="bilibili-fav-manage" aria-pressed="false">管理</button>
                     <button class="bilibili-fav-control-btn">\u8bbe\u7f6e</button>
                     <button class="bilibili-fav-add-btn">+ \u6dfb\u52a0\u5f53\u524d</button>
                 </span>
@@ -257,11 +263,12 @@
         }
         eventBag.on(panel, 'click', (event) => {
             const del = event.target.closest('.bilibili-fav-delete');
-            if (!del) return;
+            if (!managing || !del || del.disabled) return;
             event.preventDefault();
             event.stopPropagation();
-            deleteFavorite(del.dataset.key);
+            void deleteFavorite(del);
         });
+        eventBag.on(panel.querySelector('.bilibili-fav-manage'), 'click', () => setManaging(!managing));
         eventBag.on(panel.querySelector('.bilibili-fav-add-btn'), 'click', addCurrent);
         eventBag.on(panel.querySelector('.bilibili-fav-control-btn'), 'click', (event) => {
             event.preventDefault();
@@ -308,23 +315,32 @@
         panel.style.setProperty('--bilibili-fav-columns', String(columns));
     }
 
+    function setManaging(enabled) {
+        managing = enabled;
+        const button = document.getElementById('bilibili-fav-panel').querySelector('.bilibili-fav-manage');
+        button.textContent = enabled ? '完成' : '管理';
+        button.setAttribute('aria-pressed', String(enabled));
+        renderFavoriteList();
+    }
+
     function renderFavoriteList() {
         const listEl = document.querySelector('.bilibili-fav-list');
         if (!listEl) return;
         const favorites = dataProvider().favorites || [];
         if (favorites.length === 0) {
-            listEl.innerHTML = '<div class="bilibili-fav-empty">\u6682\u65e0\u6536\u85cf<br>\u70b9\u51fb\u4e0b\u65b9\u6309\u94ae\u6dfb\u52a0</div>';
+            listEl.innerHTML = '<div class="bilibili-fav-empty">暂无收藏<br>点击上方“添加当前”</div>';
             return;
         }
 
         listEl.innerHTML = favorites.map(item => {
             const { isReadlist, key, link, img, imgClass, name } = getFavoriteDisplayData(item);
-            return `<a href="${link}" target="_blank" rel="noopener noreferrer" class="bilibili-fav-item-link">
-                <div class="bilibili-fav-item"${isReadlist ? ' data-readlist="true"' : ''}>
+            const card = `<div class="bilibili-fav-item"${isReadlist ? ' data-readlist="true"' : ''}>
                     <div class="bilibili-fav-item-info"><img src="${img}" alt="${name}" class="${imgClass}"><span class="bilibili-fav-name">${name}</span></div>
-                    <button class="bilibili-fav-delete" data-key="${key}">&times;</button>
-                </div>
-            </a>`;
+                </div>`;
+            if (managing) return `<div class="bilibili-fav-managed-item">${card}
+                <button type="button" class="bilibili-fav-delete" data-key="${key}" aria-label="移除 ${name}">移除</button>
+            </div>`;
+            return `<a href="${link}" target="_blank" rel="noopener noreferrer" class="bilibili-fav-item-link">${card}</a>`;
         }).join('');
     }
 
@@ -332,7 +348,9 @@
         const item = pageInfo.getCurrentFavoriteData();
         if (!item) return showMessage('\u65e0\u6cd5\u83b7\u53d6\u5f53\u524d\u9875\u9762\u4fe1\u606f', true);
 
-        const result = await favoritesService.addFavorite(item);
+        let result;
+        try { result = await favoritesService.addFavorite(item); }
+        catch { return showMessage('保存失败，请重试', true); }
         if (!result.added) {
             return showMessage(
                 result.reason === 'duplicate' ? '\u5df2\u5728\u6536\u85cf\u5217\u8868' : '\u65e0\u6cd5\u83b7\u53d6\u5f53\u524d\u9875\u9762\u4fe1\u606f',
@@ -343,11 +361,70 @@
         showMessage('\u6dfb\u52a0\u6210\u529f');
     }
 
-    async function deleteFavorite(favoriteKey) {
-        await favoritesService.removeFavorite(favoriteKey);
+    function clearUndo() {
+        clearTimeout(undoTimer);
+        undoStack.length = 0;
+        undoBar?.remove();
+        undoBar = null;
+    }
+
+    function scheduleUndoExpiry() {
+        clearTimeout(undoTimer);
+        if (!undoBar || undoBar.matches(':hover, :focus-within') || undoBar.querySelector('button').disabled) return;
+        undoTimer = setTimeout(clearUndo, 8000);
+    }
+
+    function showUndo(error = '') {
+        if (!undoStack.length) return clearUndo();
+        if (!undoBar) {
+            undoBar = document.createElement('div');
+            undoBar.className = 'bilibili-fav-undo';
+            undoBar.innerHTML = '<span role="status"></span><button type="button">撤销</button>';
+            undoBar.querySelector('button').onclick = undoLastRemoval;
+            for (const type of ['mouseenter', 'focusin']) undoBar.addEventListener(type, () => clearTimeout(undoTimer));
+            for (const type of ['mouseleave', 'focusout']) undoBar.addEventListener(type, scheduleUndoExpiry);
+            document.body.appendChild(undoBar);
+        }
+        const name = Shared.getFavoriteName(undoStack.at(-1).item);
+        undoBar.querySelector('span').textContent = error || `已移除「${name}」`;
+        scheduleUndoExpiry();
+    }
+
+    async function undoLastRemoval() {
+        const pending = undoStack.at(-1);
+        const button = undoBar.querySelector('button');
+        button.disabled = true;
+        clearTimeout(undoTimer);
+        try {
+            await favoritesService.restoreFavorite(pending);
+            const index = undoStack.indexOf(pending);
+            if (index >= 0) undoStack.splice(index, 1);
+            button.disabled = false;
+            showUndo();
+        } catch {
+            button.disabled = false;
+            showUndo('恢复失败，请重试');
+        }
+    }
+
+    async function deleteFavorite(button) {
+        const lifetime = eventBag;
+        button.disabled = true;
+        try {
+            const result = await favoritesService.removeFavorite(button.dataset.key);
+            if (eventBag !== lifetime) return;
+            if (result.removed) {
+                undoStack.push(result.undo);
+                showUndo();
+            } else renderFavoriteList();
+        } catch {
+            button.disabled = false;
+            showMessage('移除失败，请重试', true);
+        }
     }
 
     function handleDocumentPointerDown(event) {
+        if (undoBar?.contains(event.target)) return;
         const favoritesPanel = document.getElementById('bilibili-fav-panel');
         const button = document.getElementById('bilibili-fav-float-btn');
         const favoritesVisible = favoritesPanel?.classList.contains('show');
@@ -361,6 +438,7 @@
 
     function handleDocumentKeyDown(event) {
         if (event.key !== 'Escape') return;
+        hidePanel('bilibili-fav-panel');
         hideSettingsPanel();
         scheduleHideVideoFavoriteButton();
     }
@@ -390,6 +468,8 @@
     }
 
     function destroyFavoritesUi() {
+        clearUndo();
+        managing = false;
         if (messageTimer) clearTimeout(messageTimer);
         clearHideTimer('panel');
         clearHideTimer('videoButton');

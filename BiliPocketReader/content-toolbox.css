@@ -43,6 +43,13 @@
     bottom: 140px;
     right: 20px;
     width: 280px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    max-width: calc(100vw - 32px);
+    max-height: calc(100dvh - 152px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     background: var(--bg-overlay);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
@@ -67,6 +74,7 @@
         var(--bilibili-fav-columns) * var(--bilibili-fav-item-width)
         + (var(--bilibili-fav-columns) - 1) * var(--bilibili-fav-list-gap)
         + var(--bilibili-fav-list-padding-x) * 2
+        + 2px
     );
 }
 
@@ -85,6 +93,9 @@
 /* ===== Panel header ===== */
 .bilibili-fav-header {
     display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: 4px;
     justify-content: space-between;
     align-items: center;
     padding: 10px 16px;
@@ -109,7 +120,7 @@
 .bilibili-fav-list {
     padding: 8px var(--bilibili-fav-list-padding-x);
     display: grid;
-    grid-template-columns: repeat(var(--bilibili-fav-columns, 2), var(--bilibili-fav-item-width));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--bilibili-fav-item-width)), 1fr));
     gap: var(--bilibili-fav-list-gap);
 }
 
@@ -120,6 +131,9 @@
 
 /* ===== Toolbox settings content ===== */
 .bilibili-toolbox-control-content {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 14px;
     display: flex;
     flex-direction: column;
@@ -128,6 +142,7 @@
 
 .bilibili-toolbox-control-section {
     display: flex;
+    flex: none;
     flex-direction: column;
     gap: 10px;
 }
@@ -311,6 +326,17 @@
     flex: none;
 }
 
+.bilibili-fav-manage {
+    padding: 8px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    color: var(--text-primary);
+    background: transparent;
+    cursor: pointer;
+    font: 600 13px/1 var(--font);
+}
+.bilibili-fav-manage:hover, .bilibili-fav-manage[aria-pressed="true"] { background: var(--border-strong); }
+
 /* Primary pill — accent fill */
 .bilibili-fav-add-btn,
 .bilibili-fav-control-btn,
@@ -338,6 +364,7 @@
 /* ===== Button group layout ===== */
 .bilibili-toolbox-control-actions {
     display: flex;
+    flex: none;
     gap: 8px;
     padding: 0 16px 16px;
 }
@@ -358,6 +385,7 @@
     display: flex;
     width: min(640px, 100%);
     max-height: min(720px, 86vh);
+    max-height: min(720px, calc(100dvh - 36px));
     flex-direction: column;
     overflow: hidden;
     background: var(--bg-elevated);
@@ -401,7 +429,8 @@
 
 .bilibili-toolbox-export-text {
     width: 100%;
-    min-height: min(560px, 72vh);
+    height: min(560px, 72vh);
+    min-height: 0;
     padding: 14px;
     resize: vertical;
     box-sizing: border-box;
@@ -464,7 +493,7 @@
     display: block;
     text-decoration: none;
     color: inherit;
-    width: var(--bilibili-fav-item-width);
+    width: 100%;
     min-width: 0;
     position: relative;
 }
@@ -558,32 +587,46 @@
     font-weight: 600;
 }
 
-/* ===== Delete button — ghost pill ===== */
+/* The remove action exists only in management mode, outside the card link. */
+.bilibili-fav-managed-item { min-width: 0; }
 .bilibili-fav-delete {
-    position: absolute;
-    top: 4px;
-    right: 4px;
+    width: 100%;
+    min-height: 44px;
+    font-size: 14px;
+    color: var(--error);
+    background: var(--bg-elevated);
+    border: none;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+}
+.bilibili-fav-delete:hover { background: var(--bg-deepest); }
+
+.bilibili-fav-undo {
+    position: fixed;
+    z-index: 1000001;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    right: max(88px, calc(env(safe-area-inset-right) + 76px));
+    max-width: calc(100vw - 126px);
     display: flex;
     align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 20px;
-    padding: 0;
-    font-size: 14px;
-    line-height: 1;
+    padding: 4px 8px 4px 14px;
     color: var(--text-primary);
-    background: rgba(0, 0, 0, 0.5);
-    border: none;
-    border-radius: 50%;
-    appearance: none;
-    cursor: pointer;
-    transition: all 0.2s;
-    z-index: 2;
-    opacity: 0;
+    background: var(--bg-elevated);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-heavy);
+    font: 14px/1.4 var(--font);
 }
-
-.bilibili-fav-item:hover .bilibili-fav-delete { opacity: 1; }
-.bilibili-fav-delete:hover { background: var(--error); }
+.bilibili-fav-undo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bilibili-fav-undo button {
+    flex: none;
+    min-width: 54px;
+    min-height: 44px;
+    color: var(--acc-hover);
+    border: none;
+    background: transparent;
+    font-weight: 600;
+    cursor: pointer;
+}
 
 /* ===== Dynamic filter visibility ===== */
 .bilibili-toolbox-dynamic-filter-active .bili-dyn-list__item:not(.bilibili-toolbox-dynamic-filter-ready),
