@@ -9,7 +9,7 @@ public sealed class PptContentLoader : IContentLoader
     public PptContentLoader() : this(new PowerPointConverter()) { }
     internal PptContentLoader(IPresentationConverter converter) => _converter = converter;
 
-    public string Name => "PPT / PPTX（需 PowerPoint）";
+    public string Name => "PPT";
     public IReadOnlyList<string> Extensions { get; } = Array.AsReadOnly(new[] { ".ppt", ".pptx" });
 
     public DisplayDocument Load(string path, CancellationToken cancellationToken)

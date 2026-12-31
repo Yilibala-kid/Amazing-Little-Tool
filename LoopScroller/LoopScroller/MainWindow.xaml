@@ -3,130 +3,380 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:rendering="clr-namespace:LoopScroller.Rendering"
         xmlns:loaders="clr-namespace:LoopScroller.Loaders"
-        Title="LoopScroller"
-        Icon="Assets/LoopScroller.ico"
+        xmlns:scrolling="clr-namespace:LoopScroller.Scrolling"
+        xmlns:local="clr-namespace:LoopScroller"
+        Title="LoopScroller" Icon="Assets/LoopScroller.ico"
         Width="980" Height="680" MinWidth="720" MinHeight="500"
-        WindowStartupLocation="CenterScreen"
-        Background="#111218"
-        Foreground="#F0F0F6"
-        UseLayoutRounding="True"
-        FontFamily="Microsoft YaHei UI, Segoe UI"
-        AllowDrop="True"
-        PreviewDragOver="Window_PreviewDragOver"
-        PreviewDrop="Window_PreviewDrop"
-        PreviewKeyDown="Window_PreviewKeyDown"
-        PreviewMouseMove="Window_PreviewMouseMove"
-        PreviewMouseWheel="Window_PreviewMouseWheel"
-        SizeChanged="Window_SizeChanged"
-        Closing="Window_Closing">
-    <Grid x:Name="RootGrid">
-        <Grid x:Name="StartPage">
-            <Grid.Background>
-                <RadialGradientBrush Center="0.5,0.4" GradientOrigin="0.5,0.4" RadiusX="0.7" RadiusY="0.85">
-                    <GradientStop Color="#252334" Offset="0"/>
-                    <GradientStop Color="#111218" Offset="1"/>
-                </RadialGradientBrush>
-            </Grid.Background>
+        WindowStartupLocation="CenterScreen" Background="{StaticResource WindowBrush}"
+        Foreground="{StaticResource ThemeForegroundBrush}" UseLayoutRounding="True"
+        FontFamily="Microsoft YaHei UI, Segoe UI" AllowDrop="True"
+        PreviewDragOver="Window_PreviewDragOver" PreviewDrop="Window_PreviewDrop"
+        PreviewKeyDown="Window_PreviewKeyDown" PreviewMouseWheel="Window_PreviewMouseWheel"
+        SizeChanged="Window_SizeChanged" Closing="Window_Closing">
+    <Window.Resources>
+        <local:PlaylistCurrentConverter x:Key="PlaylistCurrentConverter"/>
+    </Window.Resources>
+    <Grid>
+        <Grid x:Name="WidgetFrame" Background="{StaticResource WindowBrush}">
             <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <Grid Margin="32,24">
-                <StackPanel Orientation="Horizontal">
-                    <Image Source="Assets/LoopScroller.ico" Width="28" Height="28" Margin="0,0,10,0"/>
-                    <TextBlock Text="LoopScroller" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                </StackPanel>
-                <Border HorizontalAlignment="Right" Width="28" Height="28" CornerRadius="14"
-                        BorderBrush="#494654" BorderThickness="1" Focusable="True"
-                        ToolTipService.ShowDuration="30000" AutomationProperties.Name="快捷键帮助">
-                    <Border.ToolTip>
-                        <TextBlock Text="Ctrl+O　打开文件&#10;Space　 暂停 / 继续&#10;↑ / ↓　 调整速度&#10;+ / −　 调整缩放&#10;滚轮　　调整位置&#10;F11　　 切换全屏&#10;Esc　　 返回首页" LineHeight="24"/>
-                    </Border.ToolTip>
-                    <TextBlock Text="?" Foreground="#ABA7BC" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                </Border>
-            </Grid>
-
-            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <Border Width="500" Padding="38,24" CornerRadius="24" Margin="24,0,24,16"
-                    Background="#1C1D27" BorderBrush="#34333F" BorderThickness="1"
-                    HorizontalAlignment="Center" VerticalAlignment="Center">
-                <StackPanel>
-                    <TextBlock Text="循环播放" FontSize="28" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,0,0,20"/>
-                    <Border x:Name="DropZone" Height="206" CornerRadius="16"
-                            Background="#171820" BorderBrush="#484253" BorderThickness="1" Padding="24">
-                        <StackPanel VerticalAlignment="Center">
-                            <Grid Width="40" Height="42" Margin="0,0,0,16">
-                                <Path Data="M 10,2 L 26,2 L 34,10 L 34,39 L 6,39 L 6,2 Z M 25,2 L 25,11 L 34,11 M 13,20 L 27,20 M 13,27 L 23,27"
-                                      Stroke="#B8AAF3" StrokeThickness="1.5" StrokeLineJoin="Round"/>
-                            </Grid>
-                            <TextBlock Text="拖入文件，即刻开始" FontSize="16" Foreground="#D1CDD9" HorizontalAlignment="Center" Margin="0,0,0,18"/>
-                            <Button Content="选择文件" Width="164" HorizontalAlignment="Center"
-                                    Background="{StaticResource AccentBrush}" Foreground="#191523" BorderBrush="{StaticResource AccentBrush}"
-                                    FontWeight="SemiBold" Click="OpenFile_Click" ToolTip="打开文件 · Ctrl+O"/>
-                        </StackPanel>
-                    </Border>
-                    <TextBlock Text="{x:Static loaders:ContentLoaderFactory.FormatSummary}" Foreground="#A4A0B2" FontSize="12" HorizontalAlignment="Center" Margin="0,18,0,0"/>
-                    <TextBlock x:Name="StartStatusText" Foreground="#FCA5A5" FontSize="14"
-                               TextAlignment="Center" TextWrapping="Wrap" Margin="0,16,0,0">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Style.Triggers>
-                                    <Trigger Property="Text" Value="">
-                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                    </Trigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                </StackPanel>
+            <Border x:Name="WidgetFooter" Grid.Row="1" Visibility="Collapsed" Padding="20,10">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <CheckBox x:Name="StartupCheckBox" Content="开机启动" Style="{StaticResource StartupSwitchStyle}"
+                              HorizontalAlignment="Left" VerticalAlignment="Center" Click="StartupCheckBox_Click"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <Button Content="收起" Tag="{StaticResource CollapseIcon}" Style="{StaticResource IconButtonStyle}"
+                                MinWidth="92" Margin="0,0,8,0" Click="CollapseWidget_Click" ToolTip="收起到桌面右侧，保留当前内容"/>
+                        <Button Content="退出" Tag="{StaticResource CloseIcon}" Style="{StaticResource IconButtonStyle}"
+                                MinWidth="92" Foreground="White" Background="{StaticResource FullscreenBrush}"
+                                Click="ExitWidget_Click" ToolTip="退出程序；下次登录仍按开机启动设置启动"/>
+                    </StackPanel>
+                </Grid>
             </Border>
-            </ScrollViewer>
-        </Grid>
-
-        <Grid x:Name="PlayerPage" Visibility="Collapsed" Background="#05070C">
-            <Grid x:Name="ScrollViewport" ClipToBounds="True">
+            <Grid x:Name="RootGrid">
+                <Grid x:Name="StartPage" ClipToBounds="True">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <StackPanel Orientation="Horizontal" Margin="28,22">
+                        <Image Source="Assets/LoopScroller.png" Width="28" Height="28" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <TextBlock Text="LoopScroller" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                  VerticalContentAlignment="Center" Padding="24,0,24,28">
+                        <StackPanel MaxWidth="520" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Button x:Name="DropZone" Width="500" Padding="32" BorderThickness="1" Click="OpenFile_Click"
+                                    AutomationProperties.Name="选择或拖入" ToolTip="选择文件 · Ctrl+O">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                        <Setter Property="Background" Value="{StaticResource SurfaceBrush}"/>
+                                        <Setter Property="BorderBrush" Value="{StaticResource ThemeBorderBrush}"/>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True"><Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/></Trigger>
+                                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/></Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <StackPanel>
+                                    <Path Data="{StaticResource FileIcon}" Width="36" Height="42" Stretch="Uniform" Stroke="{StaticResource AccentLightBrush}"
+                                          StrokeThickness="1.7" StrokeLineJoin="Round" HorizontalAlignment="Center" Margin="0,0,0,18"/>
+                                    <TextBlock Text="选择或拖入" FontSize="20" FontWeight="SemiBold" TextAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Text="支持格式" FontSize="12" Foreground="{StaticResource MutedForegroundBrush}" TextAlignment="Center" Margin="0,24,0,10"/>
+                            <ItemsControl x:Name="SupportedFormatsPanel" ItemsSource="{x:Static loaders:ContentLoaderFactory.Formats}" AutomationProperties.Name="按文件格式选择">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel HorizontalAlignment="Center"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Content="{Binding Name}" Click="OpenFormat_Click" Padding="12,7" Margin="3,0,3,6"
+                                                Background="{StaticResource InsetBrush}" Foreground="{StaticResource SoftForegroundBrush}" FontSize="13">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Name}" Value="PPT"><Setter Property="ToolTip" Value="选择 PPT 或 PPTX 文件，需要安装 Microsoft PowerPoint"/></DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock x:Name="StartStatusText" Foreground="{StaticResource ErrorBrush}" FontSize="13" LineHeight="21"
+                                       TextAlignment="Center" TextWrapping="Wrap" Margin="0,16,0,0">
+                                <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers>
+                                    <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+                                </Style.Triggers></Style></TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+        <Grid x:Name="PlayerPage" Visibility="Collapsed" Background="{StaticResource PlaybackBackgroundBrush}" SizeChanged="PlayerPage_SizeChanged">
+            <Grid x:Name="ScrollViewport" ClipToBounds="True" Background="Transparent"
+                  MouseLeftButtonDown="ScrollViewport_MouseLeftButtonDown"
+                  MouseMove="ScrollViewport_MouseMove"
+                  MouseLeftButtonUp="ScrollViewport_MouseLeftButtonUp"
+                  LostMouseCapture="ScrollViewport_LostMouseCapture">
                 <rendering:LoopSurface x:Name="Surface"/>
             </Grid>
 
-            <Border x:Name="ControlOverlay" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="20"
-                    Padding="12,8" CornerRadius="18" Background="#F21C1D27"
-                    BorderBrush="#494452" BorderThickness="1" Opacity="0"
-                    IsHitTestVisible="False">
-                <WrapPanel HorizontalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Margin="4">
-                        <Button Content="打开" Click="OpenFile_Click" Margin="0,0,8,0" ToolTip="打开文件 · Ctrl+O"/>
-                        <Button x:Name="PlayPauseButton" Content="暂停" Click="PlayPause_Click" MinWidth="70"
-                                Background="{StaticResource AccentBrush}" BorderBrush="{StaticResource AccentBrush}" Foreground="#191523" ToolTip="暂停 / 继续 · Space"/>
+            <Border x:Name="ControlOverlay" VerticalAlignment="Bottom" HorizontalAlignment="Stretch" MaxWidth="1120" Margin="16"
+                    SizeChanged="PlaylistPlacement_SizeChanged"
+                    Padding="12,10" CornerRadius="4" Background="{StaticResource ControlOverlayBrush}"
+                    BorderBrush="{StaticResource ThemeBorderBrush}" BorderThickness="1" Opacity="0"
+                    IsHitTestVisible="False" Visibility="Collapsed">
+                <Grid x:Name="PlaybackToolbar">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel x:Name="PlaybackActions" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="AddFilesButton" Content="添加文件" Tag="{StaticResource AddFileIcon}" Style="{StaticResource IconButtonStyle}" Click="AddFiles_Click" Padding="10,8" FontSize="13" Margin="0,0,6,0" ToolTip="将所选文件接在当前内容后面，可多选"/>
+                        <Button Content="播放列表" Tag="{StaticResource ListIcon}" Style="{StaticResource IconButtonStyle}" Click="Playlist_Click" Padding="10,8" FontSize="13" Margin="0,0,6,0" ToolTip="跳转、删除或拖动排序"/>
+                        <Button x:Name="PlayPauseButton" Content="暂停" Click="PlayPause_Click" Padding="14,9" FontSize="13" MinWidth="66"
+                                Background="{StaticResource AccentBrush}" Foreground="White" ToolTip="暂停 / 继续 · Space">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
+                                    <Setter Property="Tag" Value="{StaticResource PauseIcon}"/>
+                                    <Style.Triggers><Trigger Property="Content" Value="继续"><Setter Property="Tag" Value="{StaticResource PlayIcon}"/></Trigger></Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="10,4">
-                        <TextBlock Text="速度" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <Slider x:Name="SpeedSlider" Minimum="10" Maximum="150" Value="60" Width="120"
+                    <Border x:Name="PlaybackAdjustments" Grid.Column="1" Margin="16,0" Padding="16,0,0,0"
+                            BorderBrush="{StaticResource ThemeBorderBrush}" BorderThickness="1,0,0,0" VerticalAlignment="Center">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                    <Grid x:Name="SpeedControls" Margin="0,0,18,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="64"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="速度" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource MutedForegroundBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <scrolling:SpeedSlider x:Name="SpeedSlider" Grid.Column="1" Minimum="{x:Static scrolling:SpeedSlider.MinimumSpeed}"
+                                Maximum="{x:Static scrolling:SpeedSlider.MaximumSpeed}" Value="{x:Static local:MainWindow.DefaultSpeed}"
                                 TickFrequency="10" VerticalAlignment="Center" ToolTip="调整速度 · ↑ / ↓" AutomationProperties.Name="速度"/>
-                        <TextBlock x:Name="SpeedText" Text="{Binding ElementName=SpeedSlider, Path=Value, StringFormat={}{0:0} px/s}" Width="68" TextAlignment="Right" VerticalAlignment="Center"/>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="10,4">
-                        <TextBlock Text="缩放" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <Slider x:Name="ZoomSlider" Minimum="50" Maximum="300" Value="100" Width="110"
+                        <TextBlock x:Name="SpeedText" Grid.Column="2" FontSize="14" FontWeight="SemiBold"
+                                   Text="{Binding ElementName=SpeedSlider, Path=Value, StringFormat={}{0:0} px/s}" VerticalAlignment="Center"
+                                   Background="Transparent" Padding="0,4" Cursor="Hand" ToolTip="双击恢复默认速度"
+                                   MouseLeftButtonDown="PlaybackValue_MouseLeftButtonDown"/>
+                    </Grid>
+                    <Grid x:Name="ZoomControls" Grid.Column="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="46"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="缩放" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource MutedForegroundBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <Slider x:Name="ZoomSlider" Grid.Column="1" Minimum="50" Maximum="300" Value="{x:Static local:MainWindow.DefaultZoom}"
                                 TickFrequency="10" VerticalAlignment="Center" ValueChanged="ZoomSlider_ValueChanged" ToolTip="调整缩放 · + / −" AutomationProperties.Name="缩放"/>
-                        <TextBlock x:Name="ZoomText" Text="{Binding ElementName=ZoomSlider, Path=Value, StringFormat={}{0:0}%}" Width="50" TextAlignment="Right" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="ZoomText" Grid.Column="2" FontSize="14" FontWeight="SemiBold"
+                                   Text="{Binding ElementName=ZoomSlider, Path=Value, StringFormat={}{0:0}%}" VerticalAlignment="Center"
+                                   Background="Transparent" Padding="0,4" Cursor="Hand" ToolTip="双击恢复默认缩放"
+                                   MouseLeftButtonDown="PlaybackValue_MouseLeftButtonDown"/>
+                    </Grid>
+                    </Grid>
+                    </Border>
+                    <Button x:Name="FullscreenButton" Grid.Column="2" Content="进入全屏" Click="ExitFullscreen_Click" Padding="14,9" FontSize="13" VerticalAlignment="Center" Margin="12,0,0,0" ToolTip="切换全屏 · F11">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
+                                <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
+                                <Setter Property="BorderBrush" Value="{StaticResource AccentLightBrush}"/>
+                                <Setter Property="Foreground" Value="White"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                <Setter Property="Tag" Value="{StaticResource FullscreenIcon}"/>
+                                <Style.Triggers>
+                                    <Trigger Property="Content" Value="退出全屏">
+                                        <Setter Property="Background" Value="{StaticResource FullscreenBrush}"/>
+                                        <Setter Property="BorderBrush" Value="{StaticResource FullscreenBorderBrush}"/>
+                                        <Setter Property="Tag" Value="{StaticResource RestoreIcon}"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </Grid>
+            </Border>
+
+            <Border x:Name="PlaylistPanel" Panel.ZIndex="1" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                    IsVisibleChanged="PlaylistPanel_VisibilityChanged"
+                    Width="384" MaxHeight="600" Margin="16,16,16,120" Padding="14" CornerRadius="6"
+                    Background="{StaticResource PlaylistPanelBrush}" BorderBrush="{StaticResource ThemeBorderBrush}" BorderThickness="1"
+                    TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="ClearType">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Margin="4,2,2,14">
+                        <Button x:Name="ClosePlaylistButton" DockPanel.Dock="Right" Click="ClosePlaylist_Click" Padding="6" ToolTip="关闭播放列表" AutomationProperties.Name="关闭播放列表">
+                            <Path Data="{StaticResource CloseIcon}" Width="18" Height="18" Stretch="Uniform" Stroke="{StaticResource ThemeForegroundBrush}" StrokeThickness="1.8"/>
+                        </Button>
+                        <TextBlock x:Name="PlaylistHeading" Text="播放列表" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <Grid Grid.Row="1" ClipToBounds="True">
+                    <ListBox x:Name="PlaylistList" Background="Transparent" Padding="0" FontSize="14" Foreground="{StaticResource ThemeForegroundBrush}" BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" AllowDrop="True"
+                             ScrollViewer.CanContentScroll="True" VirtualizingPanel.ScrollUnit="Pixel"
+                             PreviewMouseLeftButtonDown="PlaylistList_MouseDown" PreviewMouseMove="PlaylistList_MouseMove"
+                             PreviewMouseLeftButtonUp="PlaylistList_MouseUp" IsVisibleChanged="PlaylistList_VisibilityChanged"
+                             DragLeave="PlaylistList_DragLeave" QueryContinueDrag="PlaylistList_QueryContinueDrag"
+                             GiveFeedback="PlaylistList_GiveFeedback" ScrollViewer.ScrollChanged="PlaylistList_ScrollChanged"
+                             DragOver="PlaylistList_DragOver" Drop="PlaylistList_Drop" KeyDown="PlaylistList_KeyDown"
+                             MouseDoubleClick="PlaylistList_DoubleClick" AutomationProperties.Name="播放列表文件">
+                        <ListBox.Resources>
+                            <Style x:Key="PlaylistScrollArea" TargetType="RepeatButton">
+                                <Setter Property="Focusable" Value="False"/>
+                                <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></Setter.Value></Setter>
+                            </Style>
+                            <Style TargetType="ScrollBar">
+                                <Setter Property="Width" Value="7"/>
+                                <Setter Property="MinWidth" Value="0"/>
+                                <Setter Property="Margin" Value="5,2,0,6"/>
+                                <Setter Property="MinHeight" Value="0"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ScrollBar">
+                                            <Track x:Name="PART_Track" Orientation="Vertical" IsDirectionReversed="True">
+                                                <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Style="{StaticResource PlaylistScrollArea}"/></Track.DecreaseRepeatButton>
+                                                <Track.Thumb>
+                                                    <Thumb MinHeight="24">
+                                                        <Thumb.Template>
+                                                            <ControlTemplate TargetType="Thumb">
+                                                                <Border x:Name="ScrollThumb" Background="#777777" CornerRadius="3"/>
+                                                                <ControlTemplate.Triggers>
+                                                                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ScrollThumb" Property="Background" Value="#AAAAAA"/></Trigger>
+                                                                    <Trigger Property="IsDragging" Value="True"><Setter TargetName="ScrollThumb" Property="Background" Value="{StaticResource AccentBrush}"/></Trigger>
+                                                                </ControlTemplate.Triggers>
+                                                            </ControlTemplate>
+                                                        </Thumb.Template>
+                                                    </Thumb>
+                                                </Track.Thumb>
+                                                <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Style="{StaticResource PlaylistScrollArea}"/></Track.IncreaseRepeatButton>
+                                            </Track>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.Resources>
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="local:MainWindow.IsPlaylistCurrent">
+                                    <Setter.Value>
+                                        <MultiBinding Converter="{StaticResource PlaylistCurrentConverter}">
+                                            <Binding Path="Id"/>
+                                            <Binding Path="Tag" RelativeSource="{RelativeSource AncestorType=ListBox}"/>
+                                        </MultiBinding>
+                                    </Setter.Value>
+                                </Setter>
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="Padding" Value="12,10"/>
+                                <Setter Property="Margin" Value="0,0,0,4"/>
+                                <Setter Property="Foreground" Value="{StaticResource ThemeForegroundBrush}"/>
+                                <Setter Property="Background" Value="{StaticResource SurfaceBrush}"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Grid>
+                                                <Border x:Name="ItemBorder" Background="{TemplateBinding Background}" BorderThickness="1" BorderBrush="Transparent" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                                                    <ContentPresenter/>
+                                                </Border>
+                                                <Border x:Name="PlayingMark" Width="3" HorizontalAlignment="Left" Margin="2,10,0,10" CornerRadius="1.5"
+                                                        Background="{StaticResource AccentBrush}" Visibility="Collapsed"/>
+                                            </Grid>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ItemBorder" Property="Background" Value="{StaticResource HoverSurfaceBrush}"/></Trigger>
+                                                <Trigger Property="IsSelected" Value="True"><Setter TargetName="ItemBorder" Property="Background" Value="#354467"/><Setter TargetName="ItemBorder" Property="BorderBrush" Value="{StaticResource AccentLightBrush}"/></Trigger>
+                                                <Trigger Property="local:MainWindow.IsPlaylistCurrent" Value="True"><Setter TargetName="PlayingMark" Property="Visibility" Value="Visible"/></Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center" ToolTip="{Binding Path}">
+                                        <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="Medium" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding PageRangeDescription}" FontSize="12" Margin="0,5,0,0"
+                                                   Foreground="{StaticResource MutedForegroundBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding PageRangeDescription}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Style.Triggers>
+                                                        <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
+                                    <Button x:Name="PdfPageRangeButton" Grid.Column="1" Content="页范围" Click="PdfPageRange_Click"
+                                            VerticalAlignment="Center" Margin="12,0,0,0" Padding="10,6" FontSize="12"
+                                            Background="Transparent" Foreground="{StaticResource AccentLightBrush}"
+                                            IsEnabled="{Binding IsEnabled, ElementName=PlaylistActions}" ToolTip="设置此 PDF 的播放页面"
+                                            AutomationProperties.Name="设置此 PDF 的播放页范围">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding CanSelectPdfPages}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <Canvas x:Name="PlaylistDragLayer" IsHitTestVisible="False" Visibility="Collapsed" ClipToBounds="True">
+                        <Border x:Name="PlaylistDropLine" Height="3" CornerRadius="1.5" Background="{StaticResource AccentBrush}"/>
+                        <Border x:Name="PlaylistDragPreview" Background="{StaticResource AccentBrush}" BorderBrush="{StaticResource AccentLightBrush}" BorderThickness="1"
+                                CornerRadius="4" Padding="12,9" Opacity="0.94">
+                            <StackPanel>
+                                <TextBlock x:Name="PlaylistDragTitle" Foreground="White" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="PlaylistDragSubtitle" FontSize="11" Margin="0,4,0,0" Foreground="#E3EBFF" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </Border>
+                    </Canvas>
+                    </Grid>
+                    <StackPanel Grid.Row="2" Margin="2,12,2,0">
+                        <Border Height="1" Background="{StaticResource ThemeBorderBrush}" Margin="0,0,0,11"/>
+                        <TextBlock Text="双击跳转 · 拖动排序 · Delete 删除" Foreground="{StaticResource MutedForegroundBrush}" FontSize="11" Margin="0,0,0,9"/>
+                        <WrapPanel x:Name="PlaylistActions">
+                            <Button Content="跳转" Tag="{StaticResource PlayIcon}" Style="{StaticResource IconButtonStyle}" Click="JumpPlaylist_Click" Padding="8,6" FontSize="13" Margin="0,0,4,4"/>
+                            <Button Content="删除" Tag="{StaticResource DeleteIcon}" Style="{StaticResource IconButtonStyle}" Foreground="{StaticResource ErrorBrush}" Click="RemovePlaylist_Click" Padding="8,6" FontSize="13" Margin="0,0,4,4"/>
+                            <Button Content="上移" Tag="{StaticResource UpIcon}" Style="{StaticResource IconButtonStyle}" Click="MovePlaylistUp_Click" Padding="8,6" FontSize="13" Margin="0,0,4,4"/>
+                            <Button Content="下移" Tag="{StaticResource DownIcon}" Style="{StaticResource IconButtonStyle}" Click="MovePlaylistDown_Click" Padding="8,6" FontSize="13" Margin="0,0,0,4"/>
+                        </WrapPanel>
                     </StackPanel>
-                    <Button x:Name="FullscreenButton" Content="退出全屏" Click="ExitFullscreen_Click" Margin="4" ToolTip="切换全屏 · F11"/>
-                </WrapPanel>
+                </Grid>
             </Border>
 
             <TextBlock x:Name="PlayerTitle" VerticalAlignment="Top" HorizontalAlignment="Center"
                        Visibility="Collapsed" IsHitTestVisible="False"
-                       Margin="20" Padding="14,7" Foreground="#D1CDD9" Background="#E61C1D27"
+                       Margin="20" Padding="14,7" Foreground="{StaticResource SoftForegroundBrush}" Background="{StaticResource StatusBackgroundBrush}"
                        FontSize="14" TextTrimming="CharacterEllipsis" MaxWidth="700"/>
+            <TextBlock x:Name="PlayerStatusText" VerticalAlignment="Top" HorizontalAlignment="Center"
+                       Margin="20,60,20,0" Padding="14,7" MaxWidth="650" TextWrapping="Wrap"
+                       Foreground="{StaticResource ErrorBrush}" Background="{StaticResource StatusBackgroundBrush}" Visibility="Collapsed" IsHitTestVisible="False"/>
+            <Border x:Name="AppendOverlay" Panel.ZIndex="2" VerticalAlignment="Top" HorizontalAlignment="Right"
+                    Margin="16" Padding="10,6" CornerRadius="4" Background="{StaticResource StatusBackgroundBrush}" Visibility="Collapsed">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="AppendText" MaxWidth="280" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
+                    <Button Content="取消" Click="CancelAppend_Click" Padding="8,3" ToolTip="取消本次更新，保留当前内容 · Esc"/>
+                </StackPanel>
+            </Border>
         </Grid>
 
-        <Grid x:Name="LoadingOverlay" Visibility="Collapsed" Background="#CC05070C">
+        <Grid x:Name="LoadingOverlay" Visibility="Collapsed" Background="{StaticResource LoadingBackgroundBrush}">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                <ProgressBar Width="240" Height="4" IsIndeterminate="True" Foreground="{StaticResource AccentBrush}" Background="#34333F" BorderThickness="0"/>
+                <ProgressBar Width="240" Height="4" IsIndeterminate="True" Foreground="{StaticResource AccentBrush}" Background="{StaticResource ThemeBorderBrush}" BorderThickness="0"/>
                 <TextBlock x:Name="LoadingText" Text="正在读取文件…" FontSize="18"
                            HorizontalAlignment="Center" Margin="24,18,24,0" MaxWidth="560" TextTrimming="CharacterEllipsis"/>
-                <TextBlock Text="按 Esc 取消" FontSize="13" Foreground="#AAA7B8" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                <TextBlock Text="按 Esc 取消" FontSize="13" Foreground="{StaticResource MutedForegroundBrush}" HorizontalAlignment="Center" Margin="0,12,0,0"/>
             </StackPanel>
         </Grid>
+    </Grid>
+        </Grid>
+        <Button x:Name="WidgetTab" Visibility="Collapsed" Style="{StaticResource WidgetTabStyle}" Click="ExpandWidget_Click"
+                ToolTip="单击展开 LoopScroller" AutomationProperties.Name="展开 LoopScroller">
+            <StackPanel>
+                <TextBlock Text="滚动" FontSize="14" TextAlignment="Center"/>
+                <TextBlock Text="播放" FontSize="14" TextAlignment="Center" Margin="0,2,0,0"/>
+                <TextBlock Text="&lt;" FontFamily="Segoe UI" FontSize="20" FontWeight="Normal" TextAlignment="Center" Margin="0,4,0,0"/>
+            </StackPanel>
+        </Button>
     </Grid>
 </Window>

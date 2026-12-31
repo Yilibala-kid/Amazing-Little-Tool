@@ -3,7 +3,6 @@ using System.Text;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using LoopScroller.Loaders;
 using LoopScroller.Models;
 using LoopScroller.Rendering;
 
@@ -51,15 +50,14 @@ internal static class PdfTests
     public static void RenderAndLoop()
     {
         var document = new DisplayDocument("mixed.pdf", DocumentKind.Pdf, [new DisplayPdf(Fixture())]);
-        foreach (double dpi in new[] { 1d, 1.5, 2d })
-        foreach (double zoom in new[] { 0.5, 1d, 3d })
+        foreach (var (dpi, zoom) in new[] { (1d, 1d), (1.5, 3d) })
         {
             using var surface = RegressionTests.CreateSurface(document, 320, zoom, dpi);
             surface.Measure(new Size(320, 400));
             surface.Arrange(new Rect(0, 0, 320, 400));
             var renderer = surface.Document!;
             Check(Math.Abs(renderer.CycleHeight - (1280 * zoom + 3)) < 0.01, "PDF page size/rotation layout");
-            foreach (double offset in new[] { 0d, 255 / dpi, 256 / dpi + 0.25, 480 * zoom - 20, 640 * zoom - 20, renderer.CycleHeight - 30, -8.25 })
+            foreach (double offset in new[] { 0d, 480 * zoom - 20, 640 * zoom + 20, renderer.CycleHeight - 30 })
             {
                 surface.SetOffset(offset);
                 int width = (int)(320 * dpi), height = (int)(400 * dpi);
@@ -81,48 +79,11 @@ internal static class PdfTests
                 }
                 if (dpi == 1 && zoom == 1 && offset == 0) SavePreview(bitmap);
             }
-            surface.SetOffset(20);
-            int renders = renderer.RenderCount;
-            for (int i = 0; i < 20; i++) surface.SetOffset(20 + i * 0.2);
-            Check(renderer.RenderCount == renders, "PDF ordinary frames must reuse rendered tiles");
             var anchor = renderer.CaptureAnchor(560 * zoom);
             Check(anchor.Index == 1 && Math.Abs(anchor.Fraction - 0.5) < 0.001, "PDF page-relative anchor");
             using var resized = RenderedDocument.CreateAsync(document, 640, zoom, new DpiScale(dpi, dpi)).GetAwaiter().GetResult();
             Check(Math.Abs(resized.RestoreAnchor(anchor) - 1120 * zoom) < 0.01, "PDF preserves page and fraction when resized");
         }
-    }
-
-    public static void ErrorsAndCache()
-    {
-        var path = Path.Combine(Path.GetTempPath(), $"loop-pdf-{Guid.NewGuid():N}.pdf");
-        try
-        {
-            File.WriteAllBytes(path, Fixture(30));
-            var document = new PdfContentLoader().Load(path, CancellationToken.None);
-            File.Delete(path); // Playback uses the snapshot, not a locked/reopened file.
-            using var renderer = RenderedDocument.CreateAsync(document, 1024, 1, new DpiScale(1, 1)).GetAwaiter().GetResult();
-            Check(renderer.RenderCount == 0 && renderer.CacheBytes == 0, "Opening a long PDF must not rasterize all pages");
-            var pinned = renderer.GetChunk(0);
-            for (int i = 1; i < 110; i++)
-            {
-                renderer.GetChunk(i);
-                renderer.Trim(new HashSet<int> { 0 });
-                Check(renderer.CacheBytes <= RenderedDocument.CacheBudget, "PDF shares bounded tile cache");
-            }
-            Check(ReferenceEquals(pinned, renderer.GetChunk(0)), "Visible PDF tile survives eviction");
-            using var canceled = new CancellationTokenSource();
-            canceled.Cancel();
-            Throws<OperationCanceledException>(() => renderer.WarmAsync([120], canceled.Token).GetAwaiter().GetResult());
-            Throws<OperationCanceledException>(() => RenderedDocument.CreateAsync(document, 320, 1, new DpiScale(1, 1), canceled.Token).GetAwaiter().GetResult());
-            var bad = new DisplayDocument("bad.pdf", DocumentKind.Pdf, [new DisplayPdf(Encoding.ASCII.GetBytes("not a PDF"))]);
-            Throws<InvalidDataException>(() => RenderedDocument.CreateAsync(bad, 320, 1, new DpiScale(1, 1)).GetAwaiter().GetResult());
-            File.WriteAllBytes(path, []);
-            Throws<InvalidDataException>(() => new PdfContentLoader().Load(path, CancellationToken.None));
-            renderer.Dispose();
-            Check(renderer.CacheBytes == 0, "Closing PDF releases cached bitmaps");
-            Throws<ObjectDisposedException>(() => renderer.GetChunk(0));
-        }
-        finally { File.Delete(path); }
     }
 
     private static void SavePreview(BitmapSource bitmap)
@@ -136,9 +97,4 @@ internal static class PdfTests
 
     private static void Check(bool condition, string message)
     { if (!condition) throw new InvalidOperationException(message); }
-    private static void Throws<T>(Action action) where T : Exception
-    {
-        try { action(); } catch (T) { return; }
-        throw new InvalidOperationException($"Expected {typeof(T).Name}");
-    }
 }

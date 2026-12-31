@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using LoopScroller.Models;
 
 namespace LoopScroller.Rendering;
 
@@ -14,12 +15,18 @@ internal sealed class PdfRenderSource : IRenderSource
     private readonly double _width;
     private readonly double _pageWidth;
     private readonly DpiScale _dpi;
+    private readonly int[] _pageIndices;
+    public int TotalPageCount { get; }
     public double[] BlockStarts { get; }
     public double Height => BlockStarts[^1];
 
     public PdfRenderSource(byte[] data, double width, double zoom, DpiScale dpi, CancellationToken token)
+        : this(new DisplayPdf(data), width, zoom, dpi, token) { }
+
+    public PdfRenderSource(DisplayPdf pdf, double width, double zoom, DpiScale dpi, CancellationToken token)
     {
-        _width = width;
+        byte[] data = pdf.Data;
+        _width = RenderLayout.GetContentWidth(width, zoom);
         _pageWidth = width * zoom;
         _dpi = dpi;
         lock (PdfNative.Sync)
@@ -37,11 +44,15 @@ internal sealed class PdfRenderSource : IRenderSource
                 int pages = PdfNative.FPDF_GetPageCount(_document);
                 if (pages <= 0) throw new InvalidDataException("PDF 中没有可播放的页面。");
                 if (pages > 5000) throw new InvalidDataException("PDF 超过 5000 页，请拆分后播放。");
-                BlockStarts = new double[pages + 1];
-                for (int index = 0; index < pages; index++)
+                TotalPageCount = pages;
+                _pageIndices = pdf.Selection?.PageIndices.ToArray() ?? Enumerable.Range(0, pages).ToArray();
+                if (_pageIndices.Length == 0 || _pageIndices.Any(index => index < 0 || index >= pages))
+                    throw new InvalidDataException("所选页码超出了 PDF 的页面范围。");
+                BlockStarts = new double[_pageIndices.Length + 1];
+                for (int index = 0; index < _pageIndices.Length; index++)
                 {
                     token.ThrowIfCancellationRequested();
-                    if (PdfNative.FPDF_GetPageSizeByIndexF(_document, index, out var size) == 0 ||
+                    if (PdfNative.FPDF_GetPageSizeByIndexF(_document, _pageIndices[index], out var size) == 0 ||
                         !float.IsFinite(size.Width) || !float.IsFinite(size.Height) || size.Width <= 0 || size.Height <= 0)
                         throw new InvalidDataException("PDF 包含无效的页面尺寸。");
                     BlockStarts[index + 1] = BlockStarts[index] + size.Height * (_pageWidth / size.Width);
@@ -59,9 +70,8 @@ internal sealed class PdfRenderSource : IRenderSource
         if (bottom <= top) return;
         int first = Array.BinarySearch(BlockStarts, top);
         if (first < 0) first = ~first - 1;
-        double left = Math.Max(0, (_width - _pageWidth) / 2);
-        double visibleWidth = Math.Min(_width, _pageWidth);
-        double croppedLeft = Math.Max(0, (_pageWidth - _width) / 2);
+        double left = (_width - _pageWidth) / 2;
+        int width = checked((int)Math.Ceiling(_pageWidth * _dpi.DpiScaleX));
         for (int index = Math.Max(0, first); index < BlockStarts.Length - 1 && BlockStarts[index] < bottom; index++)
         {
             token.ThrowIfCancellationRequested();
@@ -69,34 +79,31 @@ internal sealed class PdfRenderSource : IRenderSource
             if (end <= start) continue;
             // Anchor every crop to the same page pixel grid to avoid seams when
             // page boundaries fall between physical pixels at fractional DPI.
-            int x = checked((int)Math.Floor(croppedLeft * _dpi.DpiScaleX));
             int y = checked((int)Math.Floor((start - BlockStarts[index]) * _dpi.DpiScaleY));
-            int width = checked((int)Math.Ceiling((croppedLeft + visibleWidth) * _dpi.DpiScaleX) - x);
             int height = checked((int)Math.Ceiling((end - BlockStarts[index]) * _dpi.DpiScaleY) - y);
-            var bitmap = RenderRegion(index, x, y, width, height, token);
-            dc.PushClip(new RectangleGeometry(new Rect(left, start, visibleWidth, end - start)));
-            dc.DrawImage(bitmap, new Rect(left + x / _dpi.DpiScaleX - croppedLeft,
+            var bitmap = RenderRegion(index, y, width, height, token);
+            dc.PushClip(new RectangleGeometry(new Rect(left, start, _pageWidth, end - start)));
+            dc.DrawImage(bitmap, new Rect(left,
                 BlockStarts[index] + y / _dpi.DpiScaleY, width / _dpi.DpiScaleX, height / _dpi.DpiScaleY));
             dc.Pop();
         }
     }
 
-    private BitmapSource RenderRegion(int index, int x, int y, int width, int height, CancellationToken token)
+    private BitmapSource RenderRegion(int index, int y, int width, int height, CancellationToken token)
     {
         lock (PdfNative.Sync)
         {
             token.ThrowIfCancellationRequested();
             ObjectDisposedException.ThrowIf(_document == IntPtr.Zero, this);
-            IntPtr page = PdfNative.FPDF_LoadPage(_document, index);
-            if (page == IntPtr.Zero) throw new InvalidDataException($"PDF 第 {index + 1} 页无法读取。");
+            IntPtr page = PdfNative.FPDF_LoadPage(_document, _pageIndices[index]);
+            if (page == IntPtr.Zero) throw new InvalidDataException($"PDF 第 {_pageIndices[index] + 1} 页无法读取。");
             IntPtr bitmap = IntPtr.Zero;
             try
             {
                 bitmap = PdfNative.FPDFBitmap_Create(width, height, 1);
                 if (bitmap == IntPtr.Zero) throw new InvalidDataException("PDF 页面渲染内存不足，请降低缩放后重试。");
                 PdfNative.FPDFBitmap_FillRect(bitmap, 0, 0, width, height, 0xFFFFFFFF);
-                PdfNative.FPDF_RenderPageBitmap(bitmap, page, -x, -y,
-                    checked((int)Math.Ceiling(_pageWidth * _dpi.DpiScaleX)),
+                PdfNative.FPDF_RenderPageBitmap(bitmap, page, 0, -y, width,
                     checked((int)Math.Ceiling((BlockStarts[index + 1] - BlockStarts[index]) * _dpi.DpiScaleY)), 0, 1);
                 token.ThrowIfCancellationRequested();
                 int stride = PdfNative.FPDFBitmap_GetStride(bitmap);

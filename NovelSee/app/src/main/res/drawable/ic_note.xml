@@ -1,0 +1,27 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Two upright leaves and a turned page form the NovelSee N. -->
+    <path
+        android:fillColor="#C8C9EC"
+        android:pathData="M65,35 Q70.5,31.5 76,34.5 L76,74 Q70.5,71 65,75 Z" />
+    <path
+        android:fillColor="#F8F5ED"
+        android:pathData="M32,34.5 Q38,31.5 44,34.5 L44,74 Q38,71 32,74 Z" />
+    <path
+        android:fillColor="#F8F5ED"
+        android:pathData="M44,34.5 L65,60 L65,75 L44,49.5 Z" />
+    <!-- The folded edge stays readable at launcher sizes. -->
+    <path
+        android:fillColor="#E0DDEA"
+        android:pathData="M44,34.5 L65,60 L65,65 L44,39.5 Z" />
+    <path
+        android:fillColor="#7BE3D1"
+        android:pathData="M65,35 Q70.5,31.5 76,34.5 L76,43 Q70.5,40 65,43.5 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.5"
+        android:pathData="M34,36 Q38,34.5 42,36 L42,38 Q38,36.5 34,38 Z" />
+</vector>

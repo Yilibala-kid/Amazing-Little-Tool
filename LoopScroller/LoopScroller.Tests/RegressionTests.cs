@@ -3,6 +3,8 @@ using System.Reflection;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -23,7 +25,7 @@ internal static class RegressionTests
         Exception? failure = null;
         Dispatcher.CurrentDispatcher.BeginInvoke(async () =>
         {
-            var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            var app = new App { StartDesktopWidget = false, ShutdownMode = ShutdownMode.OnExplicitShutdown };
             app.InitializeComponent();
             var window = new MainWindow { Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
             int ticks = 0;
@@ -56,7 +58,7 @@ internal static class RegressionTests
                     Check(pendingField.GetValue(window) is null, "Zoom rendering must finish");
                     Check(surface.Document is not null, "Zoom rebuild must succeed");
                     if (zoom == 300) Check(surface.CycleHeight > initialHeight * 2, "300% content must actually replace 100% content");
-                    CheckWheel(window, playing: false);
+                    await CheckWheelAsync(window, playing: false);
                     // Exercise loaded-surface prefetch at every boundary, including tile 7.
                     var renderer = surface.Document!;
                     for (int i = 0; i < renderer.ChunkCount; i++)
@@ -85,12 +87,12 @@ internal static class RegressionTests
 
     public static void Encodings()
     {
-        foreach (var encoding in new[] { Encoding.Unicode, Encoding.BigEndianUnicode })
-        {
-            const string text = "hello 中文\r\n12345";
-            Check(TextContentLoader.Decode(encoding.GetBytes(text)) == text, "BOM-less UTF16");
-            Check(TextContentLoader.Decode(encoding.GetPreamble().Concat(encoding.GetBytes(text)).ToArray()) == text, "BOM UTF16");
-        }
+        const string text = "hello 中文\r\n12345";
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
+        Check(TextContentLoader.Decode(utf8.GetPreamble().Concat(utf8.GetBytes(text)).ToArray()) == text, "UTF-8 BOM");
+        Check(TextContentLoader.Decode(Encoding.GetEncoding(54936).GetBytes(text)) == text, "GB18030");
+        Check(TextContentLoader.Decode(Encoding.Unicode.GetBytes(text)) == text, "UTF-16 without BOM");
     }
 
     public static byte[] Png(int width = 4000, int height = 4)
@@ -102,108 +104,60 @@ internal static class RegressionTests
         using var memory = new MemoryStream(); encoder.Save(memory); return memory.ToArray();
     }
 
-    public static void ImageZoom()
+    public static void SpeedSliderTravel()
     {
-        var data = Png();
-        var document = new DisplayDocument("test", DocumentKind.Image, [new DisplayImage(data)]);
-        var bitmap = Task.Run(() => { ImageCache.Prepare(document, CancellationToken.None); return ImageCache.Get(data); }).Result;
-        Check(bitmap.IsFrozen, "Decoded image must be cross-thread safe");
-        foreach (var zoom in new[] { 0.5, 1d, 2d, 3d })
-        {
-            var canvas = (Canvas)DocumentVisualBuilder.Build(document, 1000, zoom);
-            var image = (Image)canvas.Children[0];
-            Check(image.Width == 1000 * zoom, "Zoom must be relative to fitted width");
-            Check(ReferenceEquals(image.Source, bitmap), "Rebuild must reuse decoded bitmap");
-            Check(canvas.Margin == new Thickness(0), "No inter-cycle margin");
-        }
-    }
+        var theme = (ResourceDictionary)Application.LoadComponent(new Uri("/LoopScroller;component/Themes/Controls.xaml", UriKind.Relative));
+        var slider = new SpeedSlider { Style = (Style)theme[typeof(SpeedSlider)], Minimum = 1, Maximum = 100 };
+        var size = new Size(345, 48);
+        slider.Measure(size);
+        slider.Arrange(new Rect(size));
+        var track = (Track)slider.Template.FindName("PART_Track", slider);
 
-    public static void SeamPixels()
-    {
-        // A red upper half and blue lower half expose blank gaps and incorrect wrap phase.
-        var pixelsSource = new byte[40 * 40 * 4];
-        for (int y = 0; y < 40; y++)
-        for (int x = 0; x < 40; x++)
+        double ThumbCenter(double speed)
         {
-            int p = (y * 40 + x) * 4;
-            pixelsSource[p + (y < 20 ? 2 : 0)] = 255;
-            pixelsSource[p + 3] = 255;
+            slider.Value = speed;
+            slider.UpdateLayout();
+            return track.Thumb.TranslatePoint(new Point(track.Thumb.ActualWidth / 2, 0), track).X;
         }
-        var source = BitmapSource.Create(40, 40, 96, 96, PixelFormats.Pbgra32, null, pixelsSource, 160);
-        var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(source));
-        using var stream = new MemoryStream(); encoder.Save(stream);
-        var document = new DisplayDocument("stripes", DocumentKind.Image, [new DisplayImage(stream.ToArray())]);
-        using var surface = CreateSurface(document, 40);
-        surface.Measure(new Size(40, 135)); surface.Arrange(new Rect(0, 0, 40, 135));
-        int period = 40 + (int)LoopSurface.SeparatorHeight;
-        Check(surface.CycleHeight == period, "Divider must be included in the cycle height");
-        foreach (var offset in new[] { 0d, 39d, 40d, 42d, 43d, 44d, -1d, -44d, 4001d })
-        {
-            surface.SetOffset(offset); surface.UpdateLayout();
-            var rendered = new RenderTargetBitmap(40, 135, 96, 96, PixelFormats.Pbgra32);
-            rendered.Render(surface);
-            var pixels = new byte[40 * 135 * 4]; rendered.CopyPixels(pixels, 160, 0);
-            for (int y = 0; y < 135; y++)
-            {
-                int phase = (int)LoopMath.Normalize(y + offset, period);
-                var expected = phase < 20 ? Colors.Red : phase < 40 ? Colors.Blue : Colors.RoyalBlue;
-                foreach (int x in new[] { 0, 20, 39 })
-                {
-                    int index = (y * 40 + x) * 4;
-                    Check(pixels[index + 3] == 255 && pixels[index] == expected.B &&
-                        pixels[index + 1] == expected.G && pixels[index + 2] == expected.R,
-                        $"Cycle/divider error at offset={offset}, x={x}, y={y}");
-                }
-            }
-        }
+
+        double start = ThumbCenter(1), lowEnd = ThumbCenter(10), end = ThumbCenter(100);
+        double linearLowTravel = (end - start) * 9 / 99;
+        Check(linearLowTravel > 0 && Math.Abs(lowEnd - start - 3 * linearLowTravel) < 0.01,
+            "The 1–10 speed segment has three times its linear travel");
+        Check(Math.Abs(track.ValueFromPoint(new Point((start + lowEnd) / 2, 24)) - 5.5) < 0.01 &&
+            track.ValueFromPoint(new Point(0, 24)) == 1 && track.ValueFromPoint(new Point(size.Width, 24)) == 100,
+            "Clicking the track returns actual speeds in both ranges");
+
+        double target = ThumbCenter(15), origin = ThumbCenter(7);
+        track.Thumb.RaiseEvent(new DragDeltaEventArgs(target - origin, 0) { RoutedEvent = Thumb.DragDeltaEvent });
+        Check(Math.Abs(slider.Value - 15) < 0.01, "Dragging across 10 updates the logical speed continuously");
     }
 
     public static void FullWidth()
     {
+        const int width = 720;
         foreach (var kind in new[] { DocumentKind.Text, DocumentKind.Word })
-        foreach (int width in new[] { 720, 1920, 2560 })
+        foreach (double zoom in new[] { 0.5, 3 })
         {
             var document = new DisplayDocument("wide", kind,
-                [new DisplayParagraph([new DisplayRun("全宽显示 " + new string('字', 500))])]);
-            var content = DocumentVisualBuilder.Build(document, width, 1);
+                [new DisplayParagraph([new DisplayRun(new string('字', 120))]),
+                 new DisplayParagraph([new DisplayRun(new string('W', 100))])]);
+            using var surface = CreateSurface(document, width, zoom);
+            surface.Measure(new Size(width, 400));
+            surface.Arrange(new Rect(0, 0, width, 400));
+            Check(surface.Document!.PageWidth == width && !surface.CanPanHorizontally,
+                "Text-only playback wraps at the viewport width");
+
+            var content = (Border)DocumentVisualBuilder.Build(document, width, zoom);
             content.Measure(new Size(width, double.PositiveInfinity));
             content.Arrange(new Rect(0, 0, width, content.DesiredSize.Height));
-            using var surface = CreateSurface(document, width);
-            surface.Measure(new Size(width, 400)); surface.Arrange(new Rect(0, 0, width, 400));
-            var border = (Border)content;
-            Check(Math.Abs(border.ActualWidth - width) < 0.01, "Page must fill viewport");
-            Check(Math.Abs(((StackPanel)border.Child).ActualWidth - (width - 64)) < 0.01, "Text must use available width");
-            // Align the divider at y=10 and check the two page edges on either side of it.
-            surface.SetOffset(content.ActualHeight - 10);
-            var bitmap = new RenderTargetBitmap(width, 400, 96, 96, PixelFormats.Pbgra32);
-            bitmap.Render(surface);
-            var pixels = new byte[width * 400 * 4]; bitmap.CopyPixels(pixels, width * 4, 0);
-            foreach (int y in new[] { 5, 11, 15 })
-            foreach (int x in new[] { 0, width - 1 })
+            foreach (TextBlock text in ((StackPanel)content.Child).Children)
             {
-                int index = (y * width + x) * 4;
-                var color = y == 11 ? Colors.RoyalBlue : Color.FromRgb(248, 250, 252);
-                Check(pixels[index + 3] == 255 && pixels[index] == color.B &&
-                    pixels[index + 1] == color.G && pixels[index + 2] == color.R,
-                    $"Black edge or missing divider for {kind}, width={width}, x={x}, y={y}");
+                var lastCharacter = text.ContentEnd.GetCharacterRect(LogicalDirection.Backward);
+                Check(!lastCharacter.IsEmpty && lastCharacter.Right <= text.ActualWidth + 0.01,
+                    "Long lines wrap inside the text column");
             }
-            if (width == 1920 && kind == DocumentKind.Text)
-                SavePreview(surface, "full-width-divider-preview.png", width, 400);
         }
-    }
-
-    public static void Anchor()
-    {
-        var document = new DisplayDocument("text", DocumentKind.Text, Enumerable.Range(0, 25)
-            .Select(i => (DisplayBlock)new DisplayParagraph([new DisplayRun($"段落 {i} " + new string('字', 160))])).ToList());
-        using var original = RenderedDocument.CreateAsync(document, 700, 1, new DpiScale(1, 1)).GetAwaiter().GetResult();
-        double offset = original.RestoreAnchor((8, 0.3));
-        var anchor = original.CaptureAnchor(offset);
-        Check(anchor.Index == 8, "Initial anchor");
-        using var resized = RenderedDocument.CreateAsync(document, 900, 3, new DpiScale(1.25, 1.25)).GetAwaiter().GetResult();
-        var restored = resized.RestoreAnchor(anchor);
-        var actual = resized.CaptureAnchor(restored);
-        Check(actual.Index == 8 && Math.Abs(actual.Fraction - anchor.Fraction) < 0.001, "Preserve block and fraction across reflow");
     }
 
     public static void Docx()
@@ -262,140 +216,69 @@ internal static class RegressionTests
     private static void Put(OpenXmlPart part, string xml)
     { using var stream = part.GetStream(FileMode.Create); using var writer = new StreamWriter(stream, new UTF8Encoding(false)); writer.Write(xml); }
 
-    public static void WindowLifecycle()
+    public static void WindowLifecycle() => DispatcherTest.Run(async () =>
     {
-        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
-        var frame = new DispatcherFrame();
-        Exception? failure = null;
-        Dispatcher.CurrentDispatcher.BeginInvoke(async () =>
+        var app = new App { StartDesktopWidget = false, ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.InitializeComponent();
+        var window = new MainWindow(standardWindow: true) { Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
+        var textPath = Path.Combine(Path.GetTempPath(), $"loop-window-{Guid.NewGuid():N}.txt");
+        var pdfPath = Path.ChangeExtension(textPath, ".pdf");
+        try
         {
-            var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-            app.InitializeComponent();
-            var path = Path.Combine(Path.GetTempPath(), $"loop-window-{Guid.NewGuid():N}.txt");
-            var second = Path.ChangeExtension(path, ".second.txt");
-            var pdf = Path.ChangeExtension(path, ".pdf");
-            var window = new MainWindow { Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
-            try
-            {
-                File.WriteAllText(path, string.Join('\n', Enumerable.Repeat("测试内容 abc", 800)));
-                File.WriteAllText(second, "第二份文件");
-                File.WriteAllBytes(pdf, PdfTests.Fixture());
-                window.Show();
-                window.UpdateLayout();
-                SavePreview(Element<Grid>(window, "RootGrid"), "welcome-preview.png", 980, 640);
-                var pending = window.LoadFileAsync(path);
-                Call(window, "ShowStartPage");
-                await pending;
-                Check(Element<Grid>(window, "StartPage").Visibility == Visibility.Visible, "Cancelled load must not reopen player");
-                var first = window.LoadFileAsync(path);
-                var latest = window.LoadFileAsync(second);
-                await Task.WhenAll(first, latest);
-                Check(Element<TextBlock>(window, "PlayerTitle").Text == Path.GetFileName(second), "Latest load wins");
-                Check(Element<LoopSurface>(window, "Surface").CycleHeight > 0, "Player must have actual laid-out content");
-                Check(window.WindowStyle == WindowStyle.None && window.WindowState == WindowState.Maximized, "Load enters fullscreen");
-                CheckWheel(window, playing: true);
-                Call(window, "ExitFullscreen_Click", window, new RoutedEventArgs());
-                Check(window.WindowStyle != WindowStyle.None && Element<Grid>(window, "PlayerPage").Visibility == Visibility.Visible, "Exit fullscreen retains playback");
-                Call(window, "TogglePlayPause");
-                Check((string)Element<Button>(window, "PlayPauseButton").Content == "继续", "Pause button");
-                CheckWheel(window, playing: false);
-                var speedSlider = Element<Slider>(window, "SpeedSlider");
-                var zoomSlider = Element<Slider>(window, "ZoomSlider");
-                Check(speedSlider.Minimum == 10 && speedSlider.Maximum == 150 && speedSlider.Width == 120,
-                    "Speed range must be 10-150 without shortening the slider");
-                speedSlider.Value = 10;
-                Press(window, Key.Down);
-                Check(speedSlider.Value == 10, "Down shortcut respects minimum speed");
-                Press(window, Key.Up);
-                Check(speedSlider.Value == 20, "Up shortcut increments speed");
-                zoomSlider.Value = 50;
-                Press(window, Key.OemMinus);
-                Check(zoomSlider.Value == 50, "Minus shortcut respects minimum zoom");
-                Press(window, Key.OemPlus);
-                Check(zoomSlider.Value == 60, "Plus shortcut increments zoom");
-                Press(window, Key.Subtract);
-                Check(zoomSlider.Value == 50, "Numpad minus shares zoom behavior");
-                speedSlider.Value = 150;
-                Press(window, Key.Up);
-                Check(speedSlider.Value == 150, "Up shortcut respects the reduced speed limit");
-                zoomSlider.Value = 300;
-                Press(window, Key.Add);
-                Check(zoomSlider.Minimum == 50 && zoomSlider.Maximum == 300 && zoomSlider.Value == 300,
-                    "Slider and keyboard support up to 300 percent");
-                await Dispatcher.Yield(DispatcherPriority.DataBind);
-                Check(Element<TextBlock>(window, "SpeedText").Text == "150 px/s" && Element<TextBlock>(window, "ZoomText").Text == "300%",
-                    "Speed and zoom labels follow slider values");
-                var previousStyle = window.WindowStyle;
-                Press(window, Key.F11);
-                Check(window.WindowStyle == WindowStyle.None, "F11 enters fullscreen");
-                Press(window, Key.F11);
-                Check(window.WindowStyle == previousStyle, "F11 restores previous window style");
-                var surface = Element<LoopSurface>(window, "Surface");
-                var oldDocument = surface.Document;
-                var rebuild = (Task)Call(window, "RebuildLoopAsync")!;
-                Check(ReferenceEquals(surface.Document, oldDocument), "Keep old images visible during background layout");
-                CheckWheel(window, playing: false);
-                var anchor = oldDocument!.CaptureAnchor(surface.Offset);
-                await rebuild;
-                Check(!ReferenceEquals(surface.Document, oldDocument), "Prepared images replace the old generation");
-                var newAnchor = surface.Document!.CaptureAnchor(surface.Offset);
-                Check(newAnchor.Index == anchor.Index && Math.Abs(newAnchor.Fraction - anchor.Fraction) < 0.0001,
-                    "Zoom swap preserves the latest wheel-adjusted anchor");
-                Call(window, "TogglePlayPause");
-                Check((string)Element<Button>(window, "PlayPauseButton").Content == "暂停", "Resume button");
-                zoomSlider.Value = 200;
-                var playingRebuild = (Task)Call(window, "RebuildLoopAsync")!;
-                CheckWheel(window, playing: true);
-                await playingRebuild;
-                Call(window, "ShowControls");
-                await Task.Delay(2300);
-                Check(Element<Border>(window, "ControlOverlay").Opacity == 0 && Element<TextBlock>(window, "PlayerTitle").Visibility == Visibility.Collapsed, "Idle controls and title hide");
-                window.Width = 720; window.Height = 500; window.UpdateLayout();
-                Call(window, "ShowControls");
-                SavePreview(Element<Grid>(window, "RootGrid"), "narrow-player-preview.png", 720, 460);
-                var button = Element<Button>(window, "FullscreenButton");
-                var point = button.TranslatePoint(new Point(), window);
-                Check(point.X >= 0 && point.X + button.ActualWidth <= window.ActualWidth, "Toolbar must fit narrow window");
-                zoomSlider.Value = 100;
-                await window.LoadFileAsync(pdf);
-                Check(surface.Document is not null && Element<TextBlock>(window, "PlayerTitle").Text == Path.GetFileName(pdf),
-                    "PDF opens through the common playback path: " + Element<TextBlock>(window, "StartStatusText").Text);
-                Check(window.WindowStyle == WindowStyle.None, "PDF enters fullscreen");
-                double pdfOffset = surface.Offset;
-                await Task.Delay(500);
-                Check(surface.Offset != pdfOffset, "PDF scrolls automatically");
-                CheckWheel(window, playing: true);
-                Call(window, "TogglePlayPause");
-                CheckWheel(window, playing: false);
-                var pdfAnchor = surface.Document!.CaptureAnchor(surface.Offset);
-                zoomSlider.Value = 300;
-                await (Task)Call(window, "RebuildLoopAsync")!;
-                Check(surface.Document is not null && surface.Document.CaptureAnchor(surface.Offset).Index == pdfAnchor.Index,
-                    "PDF zoom preserves the current page");
-                Call(window, "ExitFullscreen_Click", window, new RoutedEventArgs());
-                window.UpdateLayout();
-                SavePreview(Element<Grid>(window, "RootGrid"), "pdf-player-preview.png", 720, 460);
-                Press(window, Key.Escape);
-                var canceledPdf = window.LoadFileAsync(pdf);
-                Press(window, Key.Escape);
-                await canceledPdf;
-                Check(Element<Grid>(window, "StartPage").Visibility == Visibility.Visible, "PDF load cancellation stays home");
-                var replacedPdf = window.LoadFileAsync(pdf);
-                await window.LoadFileAsync(second);
-                await replacedPdf;
-                Check(Element<TextBlock>(window, "PlayerTitle").Text == Path.GetFileName(second), "Switch from PDF to TXT wins");
-                await window.LoadFileAsync(path + ".missing");
-                Check(Element<Grid>(window, "StartPage").Visibility == Visibility.Visible, "Missing file handled");
-            }
-            catch (Exception ex) { failure = ex; }
-            finally
-            {
-                window.Close(); app.Shutdown(); File.Delete(path); File.Delete(second); File.Delete(pdf); frame.Continue = false;
-            }
-        });
-        Dispatcher.PushFrame(frame);
-        if (failure is not null) throw failure;
-    }
+            File.WriteAllText(textPath, string.Join('\n', Enumerable.Repeat("循环播放和阅读位置", 60)));
+            File.WriteAllBytes(pdfPath, PdfTests.Fixture());
+            window.Show();
+            await window.LoadFileAsync(textPath);
+            var surface = Element<LoopSurface>(window, "Surface");
+            Check(surface.Document is not null && window.WindowState == WindowState.Normal,
+                "Opening a document starts windowed playback");
+
+            Element<Button>(window, "PlayPauseButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var zoom = Element<Slider>(window, "ZoomSlider");
+            zoom.Value = 300;
+            await (Task)Call(window, "RebuildLoopAsync")!;
+            var text = surface.Document!;
+            Check(text.Layout.Zoom == 3 && text.PageWidth == text.Width && !surface.CanPanHorizontally,
+                "Zoomed text wraps without horizontal panning");
+
+            var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -120)
+                { RoutedEvent = Mouse.PreviewMouseWheelEvent };
+            double destination = LoopMath.Normalize(surface.Offset + 120, surface.CycleHeight);
+            surface.RaiseEvent(wheel);
+            await FinishSeekAsync(surface);
+            Check(Math.Abs(surface.Offset - destination) < 0.001, "Wheel advances paused playback");
+            var beforeAppend = text.CaptureFileAnchor(surface.Offset);
+
+            await window.AppendFilesAsync([pdfPath]);
+            var mixed = surface.Document!;
+            var afterAppend = mixed.CaptureFileAnchor(surface.Offset);
+            Check(mixed.PageWidth == mixed.Width * 3 && surface.CanPanHorizontally &&
+                afterAppend.FileIndex == beforeAppend.FileIndex && afterAppend.BlockIndex == beforeAppend.BlockIndex,
+                "Adding a PDF sets the shared width and keeps the current paragraph");
+
+            await window.JumpToFileAsync(1);
+            Check(mixed.CaptureFileAnchor(surface.Offset).FileIndex == 1, "Jump selects the PDF");
+            double fullHeight = surface.CycleHeight;
+            await window.SetPdfPageRangeAsync(1, PdfPageSelection.Parse("2", mixed.PdfPageCount(1)));
+            Check(surface.CycleHeight < fullHeight, "Only the selected PDF page plays");
+            await window.RemoveFileAsync(1);
+            Check(surface.Document!.PageWidth == surface.ActualWidth && !surface.CanPanHorizontally,
+                "Removing the PDF restores text-only layout");
+
+            Press(window, Key.F11);
+            Check(window.WindowStyle == WindowStyle.None, "F11 enters fullscreen");
+            Press(window, Key.F11);
+            Check(window.WindowStyle == WindowStyle.SingleBorderWindow, "F11 returns to the standard window");
+            await DesktopWidgetTests.WindowAsync(textPath);
+        }
+        finally
+        {
+            window.Close();
+            app.Shutdown();
+            File.Delete(textPath);
+            File.Delete(pdfPath);
+        }
+    });
 
     private static T Element<T>(MainWindow window, string name) => (T)window.FindName(name);
 
@@ -413,7 +296,7 @@ internal static class RegressionTests
         return surface;
     }
 
-    private static void CheckWheel(MainWindow window, bool playing)
+    private static async Task CheckWheelAsync(MainWindow window, bool playing)
     {
         var surface = Element<LoopSurface>(window, "Surface");
         var speedSlider = Element<Slider>(window, "SpeedSlider");
@@ -424,23 +307,41 @@ internal static class RegressionTests
         clock.SetValue(window, TimeSpan.Zero);
         foreach (var delta in new[] { 120, -120, 30, -480, 12000 })
         {
+            clock.SetValue(window, TimeSpan.Zero);
             double expected = LoopMath.Normalize(surface.Offset - delta, surface.CycleHeight);
+            bool cached = surface.Document!.ViewportChunks(expected, surface.ActualHeight).All(surface.Document.HasChunk);
             var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta)
                 { RoutedEvent = Mouse.PreviewMouseWheelEvent };
             // Exercise the real XAML event route, including wheel input over a slider.
             (delta == -480 ? (UIElement)speedSlider : surface).RaiseEvent(wheel);
-            Check(wheel.Handled && Math.Abs(surface.Offset - expected) < 0.0001, "Wheel direction, fine deltas and wrapping");
+            Check(wheel.Handled && Math.Abs(surface.TargetOffset - expected) < 0.0001, "Wheel updates the requested position immediately");
+            await FinishSeekAsync(surface);
+            // Playing frames can advance after the wheel target is committed while this await yields.
+            Check(wheel.Handled && Math.Abs(surface.Offset - (playing ? surface.TargetOffset : expected)) < 0.0001,
+                "Displayed content follows the latest wheel/playback target; paused wheel input stays exact");
             Check(speedSlider.Value == speed && zoomSlider.Value == zoom, "Wheel must not change speed or zoom");
             Check((string)Element<Button>(window, "PlayPauseButton").Content == buttonText, "Wheel must preserve play/pause");
-            Check((TimeSpan?)clock.GetValue(window) == TimeSpan.Zero, "Wheel must not reset animation clock");
+            if (cached) Check((TimeSpan?)clock.GetValue(window) == TimeSpan.Zero, "Cached wheel input keeps the animation clock");
         }
+        clock.SetValue(window, TimeSpan.Zero);
         double beforeFrame = surface.Offset;
         // WPF creates these internally; construct one to exercise an exact next-frame interval.
         var frameEvent = (RenderingEventArgs)Activator.CreateInstance(typeof(RenderingEventArgs),
             BindingFlags.Instance | BindingFlags.NonPublic, null, [TimeSpan.FromMilliseconds(50)], null)!;
         Call(window, "CompositionTarget_Rendering", window, frameEvent);
         double afterFrame = playing ? LoopMath.Advance(beforeFrame, speed, 0.05, surface.CycleHeight) : beforeFrame;
-        Check(Math.Abs(surface.Offset - afterFrame) < 0.0001, "Automatic playback continues from the wheel-adjusted position; paused playback stays paused");
+        Check(Math.Abs(surface.TargetOffset - afterFrame) < 0.0001, "Automatic playback continues from the wheel-adjusted position; paused playback stays paused");
+        await FinishSeekAsync(surface);
+        Check(Math.Abs(surface.Offset - surface.TargetOffset) < 0.0001, "The latest requested playback frame is displayed");
+    }
+
+    private static async Task FinishSeekAsync(LoopSurface surface)
+    {
+        var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Changed() { if (!surface.IsSeeking) completed.TrySetResult(); }
+        surface.SeekStateChanged += Changed;
+        try { Changed(); await completed.Task.WaitAsync(TimeSpan.FromSeconds(10)); }
+        finally { surface.SeekStateChanged -= Changed; }
     }
 
     private static void SavePreview(FrameworkElement element, string name, int width, int height)

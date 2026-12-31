@@ -4,6 +4,8 @@ publish/
 .vs/
 *.user
 *.suo
+.build-cache/
+*_wpftmp.csproj
 
 # Local documents used for optional manual regression tests
 /LoopScroller.Tests/*.docx

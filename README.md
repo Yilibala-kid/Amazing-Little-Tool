@@ -1,6 +1,6 @@
 # 自用神奇妙妙工具集
 
-一些自制的自用小工具。这个仓库用于集中保存浏览器扩展、桌面程序和 Photoshop 脚本。
+这个仓库集中保存自用的浏览器扩展、Windows 桌面程序、Android 应用和 Photoshop 脚本。
 
 数学资料已经拆分到独立仓库：[`forMath`](https://github.com/Yilibala-kid/forMath)。
 
@@ -12,7 +12,8 @@
 | [`ForceDarkModeExtension`](./ForceDarkModeExtension/) | 将当前网页临时切换为深色模式，可随时恢复。 | Chrome / Edge 扩展 |
 | [`betterX`](./betterX/) | 过滤视频推文，下载当前帖子中的图片、GIF 和视频。 | Chrome / Edge 扩展 |
 | [`GIFcut`](./GIFcut/) | GIF 裁剪工具，支持帧范围选择、预览、播放速度调整、输出缩放和重新导出。 | Windows，.NET 10 WPF |
-| [`LoopScroller`](./LoopScroller/) | 全屏循环滚动图片、TXT、DOCX、PDF 和 PPT/PPTX，支持暂停、调速及缩放。 | Windows x64；PPT/PPTX 自动转换需要桌面版 PowerPoint |
+| [`LoopScroller`](./LoopScroller/) | 用桌面组件或标准窗口循环播放图片和文档，支持播放列表、PDF 选页和全屏。 | Windows x64，PPT/PPTX 自动转换需要桌面版 PowerPoint |
+| [`NovelSee`](./NovelSee/) | 离线笔记与长文阅读，支持导入 TXT、记忆阅读位置和手动备份。 | Android 8.0 及以上 |
 | [`PSPlugin`](./PSPlugin/) | Photoshop JSX 脚本，用于批量将 PSD 文件导出为 PNG。 | Adobe Photoshop |
 
 ## BiliPocketReader
@@ -48,13 +49,24 @@ dotnet run --project .\GIFcut\GIFcut.csproj
 
 ## LoopScroller
 
-Windows 全屏循环滚动播放器，支持图片、TXT、DOCX、PDF 和 PPT/PPTX。可以打开或拖入文件，暂停、调速、缩放，也可以用滚轮回看内容。
+LoopScroller 1.9.4 可混合播放图片、TXT、DOCX、PDF 和 PPT/PPTX。拖入多个文件后可调整顺序、选择 PDF 页码、调速或缩放。
 
-直接运行 [`LoopScroller/LoopScroller-Portable-Net8/LoopScroller.exe`](./LoopScroller/LoopScroller-Portable-Net8/LoopScroller.exe)，无需安装 .NET。下载或分享便携版时，请同时保留该目录中的 `ThirdPartyNotices.txt`。
+- [桌面组件版](./LoopScroller/LoopScroller-Portable-Net8/LoopScroller.exe) 打开文件后自动全屏，可收起到屏幕右侧。首次运行默认启用开机启动，可在首页关闭。
+- [标准窗口版](./LoopScroller/LoopScroller-Portable-Windowed-Net8/LoopScroller-Windowed.exe) 在窗口内播放，按 F11 切换全屏，不设置开机启动。
+
+两个版本都无需安装 .NET。分享时请保留对应目录中的 `ThirdPartyNotices.txt`。
 
 PPT/PPTX 通过本机 Microsoft PowerPoint 转换为静态 PDF 后播放，不播放动画、声音或视频；没有 PowerPoint 时可先手动导出 PDF。
 
 源码、测试、构建方法及详细使用说明见 [`LoopScroller/README.md`](./LoopScroller/README.md)。
+
+## NovelSee
+
+NovelSee 1.4.1 是离线 Android 笔记应用。支持分类、置顶、回收站和整篇导入 TXT。阅读时可调整字号、行距和底色，也可以在快速跳转后返回原位置。
+
+笔记自动保存在应用内。卸载或换机前，请从设置手动导出 JSON 并妥善保管。备份包含正文和回收站内容。
+
+仓库提供源码，构建 APK 和运行测试的方法见 [NovelSee 说明](./NovelSee/README.md#构建)。
 
 ## PSPlugin
 

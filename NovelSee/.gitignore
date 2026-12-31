@@ -1,0 +1,22 @@
+.gradle/
+.kotlin/
+**/build/
+local.properties
+.idea/
+*.iml
+dist/
+
+# Local credentials and user data
+.env
+.env.*
+*.jks
+*.keystore
+*.pem
+*.p12
+*.db
+*.db-*
+NovelSee-????????-??????.json
+*.apk
+*.aab
+.DS_Store
+Thumbs.db

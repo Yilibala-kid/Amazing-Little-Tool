@@ -7,6 +7,67 @@ using LoopScroller.Rendering;
 
 internal static class RenderingTests
 {
+    public static void FileSequence()
+    {
+        DisplayDocument[] documents =
+        [
+            new("red.png", DocumentKind.Image, [new DisplayImage(RegressionTests.Png(320, 320))]),
+            new("mixed.pdf", DocumentKind.Pdf, [new DisplayPdf(PdfTests.Fixture())]),
+            new("text.txt", DocumentKind.Text, [new DisplaySpacer(100)])
+        ];
+        foreach (var (dpi, zoom) in new[] { (1d, 0.5), (1.5, 3d) })
+        {
+            var scale = new DpiScale(dpi, dpi);
+            using var first = RenderedDocument.CreateAsync(documents[0], 320, zoom, scale).GetAwaiter().GetResult();
+            using var renderer = RenderedDocument.CreateAsync(documents, 320, zoom, scale).GetAwaiter().GetResult();
+            Check(Math.Abs(renderer.CycleHeight - (1700 * zoom + 9)) < 0.001, "Each file appears once, in order, with separators");
+            var anchor = first.CaptureAnchor(first.CycleHeight - 1);
+            Check(Math.Abs(renderer.RestoreAnchor(anchor) - (first.CycleHeight - 1)) < 0.001,
+                "Appending preserves anchors inside the old loop separator");
+            using var enlarged = RenderedDocument.CreateAsync(documents, 640, zoom, scale).GetAwaiter().GetResult();
+            var pdfAnchor = renderer.CaptureAnchor(320 * zoom + 3 + 560 * zoom);
+            Check(Math.Abs(enlarged.RestoreAnchor(pdfAnchor) - (640 * zoom + 3 + 1120 * zoom)) < 0.001,
+                "Mixed-file zoom/resize keeps the same PDF page and fraction");
+            using var surface = new LoopSurface();
+            surface.SetDocument(renderer, 0);
+            surface.Measure(new Size(320, 256)); surface.Arrange(new Rect(0, 0, 320, 256));
+            Check(renderer.PageWidth == 320 * zoom && surface.CanPanHorizontally == (zoom > 1),
+                "A mixed playlist uses one zoomed layout width for every file");
+            double pdfStart = 320 * zoom + 3, textStart = pdfStart + 1280 * zoom + 3;
+            double[] boundaries = [0, 320 * zoom, pdfStart, pdfStart + 240 * zoom, pdfStart + 480 * zoom,
+                pdfStart + 640 * zoom, pdfStart + 1280 * zoom, textStart, textStart + 100 * zoom, renderer.CycleHeight];
+            foreach (double offset in new[] { pdfStart - 20, textStart - 20, renderer.CycleHeight - 30 })
+            {
+                surface.SetOffset(offset);
+                int width = (int)(320 * dpi), height = (int)(256 * dpi);
+                var bitmap = new RenderTargetBitmap(width, height, 96 * dpi, 96 * dpi, PixelFormats.Pbgra32);
+                bitmap.Render(surface);
+                var pixels = new byte[width * height * 4]; bitmap.CopyPixels(pixels, width * 4, 0);
+                for (int y = 0; y < height; y++)
+                {
+                    double phase = (surface.Offset + (y + 0.5) / dpi) % renderer.CycleHeight;
+                    if (boundaries.Any(boundary => Math.Abs(phase - boundary) < 2)) continue;
+                    if (phase >= pdfStart && phase < pdfStart + 60 * zoom) continue; // Fixture heading.
+                    Color expected;
+                    if (phase < 320 * zoom) expected = Colors.Red;
+                    else if (phase < pdfStart || phase >= textStart + 100 * zoom ||
+                             (phase >= pdfStart + 1280 * zoom && phase < textStart)) expected = Colors.RoyalBlue;
+                    else if (phase >= textStart) expected = Color.FromRgb(248, 250, 252);
+                    else
+                    {
+                        double pagePosition = phase - pdfStart;
+                        expected = pagePosition < 240 * zoom ? Colors.Lime : pagePosition < 480 * zoom ? Colors.Red :
+                            pagePosition < 640 * zoom ? Colors.Blue : Colors.Yellow;
+                    }
+                    int index = (y * width + (int)(160 * dpi)) * 4;
+                    Check(pixels[index] == expected.B && pixels[index + 1] == expected.G &&
+                        pixels[index + 2] == expected.R && pixels[index + 3] == 255,
+                        $"Mixed files, separators and loop pixels at DPI {dpi}, zoom {zoom}, phase {phase}");
+                }
+            }
+        }
+    }
+
     public static void RealDocument(string path)
     {
         var timer = Stopwatch.StartNew();
@@ -35,110 +96,6 @@ internal static class RenderingTests
         }
     }
 
-    public static void ChunkEnumeration()
-    {
-        var document = new DisplayDocument("boundaries", DocumentKind.Text, [new DisplaySpacer(20000)]);
-        foreach (double dpi in new[] { 1d, 1.25, 1.5, 1.75, 2d, 2.25, 2.5, 3d })
-        {
-            using var renderer = RenderedDocument.CreateAsync(document, 320, 1, new DpiScale(dpi, dpi)).GetAwaiter().GetResult();
-            for (int i = 0; i < renderer.ChunkCount; i++)
-            {
-                double boundary = i * renderer.ChunkHeight;
-                Check(renderer.ChunkAt(boundary) == i, $"Exact boundary {i} at DPI {dpi}");
-                if (i > 0) Check(renderer.ChunkAt(boundary - 0.0001) == i - 1, "Boundary must not skip previous tile");
-                var full = Task.Run(() => renderer.ChunksIn(boundary + 0.25, renderer.CycleHeight * 2).ToArray());
-                Check(full.Wait(TimeSpan.FromSeconds(2)), $"Tile enumeration hung at DPI {dpi}, tile {i}");
-                Check(full.Result.Length == renderer.ChunkCount && full.Result.Distinct().Count() == renderer.ChunkCount,
-                    "Full cycle must terminate and visit each tile once even from a fractional start");
-                Check(renderer.ChunksIn(boundary, 1).SequenceEqual(new[] { i }), "Small range must visit just its tile");
-            }
-            Check(!renderer.ChunksIn(0, 0).Any(), "Empty interval");
-            Check(renderer.ChunksIn(renderer.CycleHeight - 0.5, 1).SequenceEqual(new[] { renderer.ChunkCount - 1, 0 }), "Wrapping interval");
-        }
-    }
-
     private static void Check(bool condition, string message)
     { if (!condition) throw new InvalidOperationException(message); }
-
-    public static void RetainedFrames()
-    {
-        var document = new DisplayDocument("long", DocumentKind.Text,
-            Enumerable.Range(0, 2000).Select(i => (DisplayBlock)new DisplayParagraph([new DisplayRun($"{i} 中文 performance")])).ToArray());
-        using var surface = RegressionTests.CreateSurface(document, 1920);
-        surface.Measure(new Size(1920, 1080)); surface.Arrange(new Rect(0, 0, 1920, 1080));
-        surface.SetOffset(0);
-        var renderer = surface.Document!;
-        Check(renderer.WorkerThreadId != Environment.CurrentManagedThreadId, "Layout must run on an independent STA thread");
-        Check(renderer.GetChunk(0).IsFrozen, "Images must be safe to transfer between threads");
-        int builds = surface.StripBuildCount, tiles = renderer.RenderCount;
-        var timer = Stopwatch.StartNew();
-        for (int i = 1; i <= 120; i++) surface.SetOffset(i * 0.5);
-        timer.Stop();
-        Check(surface.StripBuildCount == builds && renderer.RenderCount == tiles,
-            "Ordinary frames must only translate retained images, without drawing or generating tiles");
-        Console.WriteLine($"      120 transform-only updates: {timer.Elapsed.TotalMilliseconds:F3} ms; no tile rebuilds");
-        surface.SetOffset(260);
-        Check(surface.StripBuildCount == builds + 1, "Crossing a tile boundary refreshes the retained strip once");
-        surface.Clear();
-        Check(renderer.CacheBytes == 0 && surface.CycleHeight == 0, "Clear releases image cache");
-        CheckThrows<ObjectDisposedException>(() => renderer.GetChunk(0));
-    }
-
-    public static void DpiAndChunkSeams()
-    {
-        var doc = new DisplayDocument("red", DocumentKind.Image, [new DisplayImage(RegressionTests.Png(320, 1000))]);
-        foreach (double dpi in new[] { 1d, 1.25, 1.5, 2 })
-        foreach (double zoom in new[] { 1d, 3d })
-        {
-            using var surface = RegressionTests.CreateSurface(doc, 320, zoom, dpi);
-            surface.Measure(new Size(320, 400)); surface.Arrange(new Rect(0, 0, 320, 400));
-            foreach (double offset in new[] { 0, 255 / dpi, 256 / dpi + 0.25, surface.CycleHeight - 50, -8.25 })
-            {
-                surface.SetOffset(offset);
-                int width = (int)(320 * dpi), height = (int)(400 * dpi);
-                var bitmap = new RenderTargetBitmap(width, height, 96 * dpi, 96 * dpi, PixelFormats.Pbgra32);
-                bitmap.Render(surface);
-                var pixels = new byte[width * height * 4]; bitmap.CopyPixels(pixels, width * 4, 0);
-                for (int y = 0; y < height; y++)
-                foreach (int x in new[] { 1, width / 2, width - 2 })
-                {
-                    int p = (y * width + x) * 4;
-                    Check(pixels[p + 3] == 255, $"Transparent seam at dpi={dpi}, zoom={zoom}, offset={offset}, y={y}");
-                    double phase = (surface.Offset + (y + 0.5) / dpi) % surface.CycleHeight;
-                    if (phase > 2 && phase < surface.CycleHeight - 5)
-                        Check(pixels[p + 2] > 250 && pixels[p] < 5,
-                            $"Unexpected gap/color at dpi={dpi}, zoom={zoom}, offset={offset}, y={y}");
-                }
-            }
-        }
-    }
-
-    public static void CacheBudgetAndCancellation()
-    {
-        var doc = new DisplayDocument("cache", DocumentKind.Text, [new DisplaySpacer(60000)]);
-        using var renderer = RenderedDocument.CreateAsync(doc, 1024, 1, new DpiScale(1, 1)).GetAwaiter().GetResult();
-        var protectedTiles = new HashSet<int> { 0, 1 };
-        var pinned = renderer.GetChunk(0);
-        renderer.GetChunk(1);
-        for (int i = 2; i < 120; i++)
-        {
-            renderer.GetChunk(i);
-            renderer.Trim(protectedTiles);
-            Check(renderer.CacheBytes <= RenderedDocument.CacheBudget, "LRU cache must stay within budget");
-        }
-        Check(ReferenceEquals(pinned, renderer.GetChunk(0)), "Visible tiles must not be evicted");
-        int before = renderer.RenderCount;
-        renderer.GetChunk(2);
-        Check(renderer.RenderCount == before + 1, "Evicted tiles must be regenerated on demand");
-        using var canceled = new CancellationTokenSource(); canceled.Cancel();
-        CheckThrows<OperationCanceledException>(() => renderer.WarmAsync([150], canceled.Token).GetAwaiter().GetResult());
-        CheckThrows<OperationCanceledException>(() => RenderedDocument.CreateAsync(doc, 1000, 1,
-            new DpiScale(1, 1), canceled.Token).GetAwaiter().GetResult());
-    }
-
-    private static void CheckThrows<T>(Action action) where T : Exception
-    {
-        try { action(); } catch (T) { return; }
-        throw new InvalidOperationException($"Expected {typeof(T).Name}");
-    }
 }

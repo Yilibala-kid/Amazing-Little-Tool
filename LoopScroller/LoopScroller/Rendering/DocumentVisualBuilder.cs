@@ -13,13 +13,19 @@ public static class DocumentVisualBuilder
     private static readonly Brush MutedBorder = MakeBrush("#CBD5E1");
 
     public static FrameworkElement Build(DisplayDocument document, double viewportWidth, double zoom,
-        CancellationToken token = default)
+        CancellationToken token = default) => Build(document, viewportWidth, zoom, viewportWidth, token);
+
+    internal static FrameworkElement Build(DisplayDocument document, double viewportWidth, double zoom, double pageWidth,
+        CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (document.Kind == DocumentKind.Image) return BuildImage(document, viewportWidth, zoom);
-        var panel = new StackPanel();
-        foreach (var block in document.Blocks) panel.Children.Add(BuildBlock(block, document.Kind, zoom, viewportWidth - 64, token));
-        return new Border { Width = viewportWidth, Padding = new Thickness(32, 0, 32, 0), Background = PageBackground, Child = panel };
+        double padding = Math.Min(32, pageWidth / 4);
+        double textWidth = pageWidth - 2 * padding;
+        var panel = new StackPanel { Width = textWidth, HorizontalAlignment = HorizontalAlignment.Center };
+        foreach (var block in document.Blocks) panel.Children.Add(BuildBlock(block, document.Kind, zoom, textWidth, token));
+        return new Border { Width = Math.Max(viewportWidth, pageWidth), Padding = new Thickness(padding, 0, padding, 0),
+            Background = PageBackground, Child = panel };
     }
 
     private static FrameworkElement BuildImage(DisplayDocument document, double width, double zoom)
@@ -28,8 +34,8 @@ public static class DocumentVisualBuilder
         var imageWidth = width * zoom;
         var imageHeight = imageWidth * bitmap.PixelHeight / bitmap.PixelWidth;
         var image = new Image { Source = bitmap, Width = imageWidth, Height = imageHeight, Stretch = Stretch.Fill };
-        var canvas = new Canvas { Width = width, Height = imageHeight, ClipToBounds = true };
-        Canvas.SetLeft(image, (width - imageWidth) / 2);
+        var canvas = new Canvas { Width = RenderLayout.GetContentWidth(width, zoom), Height = imageHeight, ClipToBounds = true };
+        Canvas.SetLeft(image, (canvas.Width - imageWidth) / 2);
         canvas.Children.Add(image);
         return canvas;
     }

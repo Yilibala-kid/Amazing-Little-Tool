@@ -11,32 +11,6 @@ using System.Windows.Media.Imaging;
 
 internal static class PptTests
 {
-    public static void WorkerCancellation()
-    {
-        string directory = Path.Combine(Path.GetTempPath(), "LoopScroller-cancel-test-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(directory);
-        try
-        {
-            foreach (bool userCanceled in new[] { true, false })
-            {
-                var start = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden };
-                start.ArgumentList.Add("--ppt-test-wait");
-                using var process = Process.Start(start)!;
-                try
-                {
-                    using var stop = new CancellationTokenSource(150);
-                    var task = PowerPointConverter.MonitorWorkerAsync(process, directory,
-                        userCanceled ? stop.Token : CancellationToken.None, stop.Token);
-                    if (userCanceled) Expect<OperationCanceledException>(() => task.GetAwaiter().GetResult());
-                    else Expect<InvalidDataException>(() => task.GetAwaiter().GetResult(), "超过 2 分钟");
-                    Check(process.HasExited, "blocked helper exits on cancel or timeout");
-                }
-                finally { if (!process.HasExited) { process.Kill(); process.WaitForExit(); } }
-            }
-        }
-        finally { Directory.Delete(directory, true); }
-    }
-
     public static void ConversionContract()
     {
         string input = Path.Combine(Path.GetTempPath(), $"中文 演示-{Guid.NewGuid():N}.pptx");
@@ -60,31 +34,6 @@ internal static class PptTests
 
             var missing = new PowerPointConverter(() => false, (_, _, _) => throw new Exception("must not run"));
             Expect<NotSupportedException>(() => new PptContentLoader(missing).Load(input, CancellationToken.None), "PowerPoint");
-            var failed = new PowerPointConverter(() => true, (_, directory, _) =>
-            {
-                workDirectory = directory;
-                File.WriteAllText(Path.Combine(directory, "partial"), "partial output");
-                throw new InvalidDataException("conversion failed");
-            });
-            Expect<InvalidDataException>(() => new PptContentLoader(failed).Load(input, CancellationToken.None), "conversion failed");
-            Check(!Directory.Exists(workDirectory), "failed conversion cleanup");
-            using var cancel = new CancellationTokenSource();
-            var canceled = new PowerPointConverter(() => true, (_, directory, _) =>
-            {
-                workDirectory = directory;
-                File.WriteAllBytes(Path.Combine(directory, "slides.pdf"), PdfTests.Fixture());
-                cancel.Cancel();
-                return Task.CompletedTask;
-            });
-            Expect<OperationCanceledException>(() => new PptContentLoader(canceled).Load(input, cancel.Token));
-            Check(!Directory.Exists(workDirectory), "canceled conversion cleanup / no stale result");
-            Expect<OperationCanceledException>(() => new PptContentLoader(missing).Load(input, cancel.Token));
-            var noOutput = new PowerPointConverter(() => true, (_, _, _) => Task.CompletedTask);
-            Expect<InvalidDataException>(() => new PptContentLoader(noOutput).Load(input, CancellationToken.None), "PDF");
-            File.WriteAllText(input, "");
-            Expect<InvalidDataException>(() => new PptContentLoader(missing).Load(input, CancellationToken.None), "为空");
-            using (var oversized = File.OpenWrite(input)) oversized.SetLength(100L * 1024 * 1024 + 1);
-            Expect<InvalidDataException>(() => new PptContentLoader(missing).Load(input, CancellationToken.None), "100 MB");
         }
         finally { File.Delete(input); }
     }

@@ -9,35 +9,41 @@ namespace LoopScroller.Rendering;
 
 // The WPF tree belongs to one STA worker. Only frozen images and numeric layout
 // metadata cross threads. Cache access belongs to the caller (the UI thread).
-internal sealed class RenderedDocument : IDisposable
+internal sealed partial class RenderedDocument : IDisposable
 {
     public const long CacheBudget = 96L * 1024 * 1024;
     private readonly Dispatcher _worker;
-    private readonly IRenderSource _source;
+    private IRenderSource _source;
     private static readonly Brush Background = (Brush)new SolidColorBrush(Color.FromRgb(5, 7, 12)).GetAsFrozen();
     private readonly CancellationTokenSource _lifetime = new();
     private readonly CancellationToken _lifetimeToken;
     private readonly Dictionary<int, (BitmapSource Image, long Used)> _cache = new();
-    private readonly double[] _blockStarts;
+    private double[] _blockStarts;
+    private int _revision;
+    private static int _activeWorkers;
+    internal static int ActiveWorkerCount => Volatile.Read(ref _activeWorkers);
     private long _clock;
     private volatile bool _disposed;
-    public double Width { get; }
-    public double CycleHeight { get; }
-    public DpiScale Dpi { get; }
+    public RenderLayout Layout { get; }
+    public double Width => Layout.Width;
+    public double PageWidth { get; }
+    public double ContentWidth => Math.Max(Width, PageWidth);
+    public double CycleHeight { get; private set; }
+    public DpiScale Dpi => Layout.Dpi;
     public double ChunkHeight { get; }
     public int ChunkCount => (int)Math.Ceiling(CycleHeight / ChunkHeight);
     public long CacheBytes { get; private set; }
     public int RenderCount { get; private set; }
     public int WorkerThreadId { get; }
 
-    private RenderedDocument(IRenderSource source, double width, DpiScale dpi)
+    private RenderedDocument(IRenderSource source, RenderLayout layout, double pageWidth)
     {
         _worker = Dispatcher.CurrentDispatcher;
         _lifetimeToken = _lifetime.Token;
         WorkerThreadId = Environment.CurrentManagedThreadId;
-        Width = width;
-        Dpi = dpi;
-        ChunkHeight = 256 / dpi.DpiScaleY;
+        Layout = layout;
+        PageWidth = pageWidth;
+        ChunkHeight = 256 / Dpi.DpiScaleY;
         _source = source;
         CycleHeight = source.Height + LoopSurface.SeparatorHeight;
         _blockStarts = source.BlockStarts;
@@ -45,20 +51,29 @@ internal sealed class RenderedDocument : IDisposable
 
     public static Task<RenderedDocument> CreateAsync(DisplayDocument document, double width, double zoom,
         DpiScale dpi, CancellationToken token = default)
+        => CreateAsync(new[] { document }, width, zoom, dpi, token);
+
+    public static Task<RenderedDocument> CreateAsync(IReadOnlyList<DisplayDocument> documents, double width, double zoom,
+        DpiScale dpi, CancellationToken token = default)
     {
+        if (documents.Count == 0) throw new ArgumentException("至少需要一个文件。", nameof(documents));
         var completion = new TaskCompletionSource<RenderedDocument>(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
         {
+            Interlocked.Increment(ref _activeWorkers);
             var dispatcher = Dispatcher.CurrentDispatcher;
             IRenderSource? source = null;
+            RenderedDocument? result = null;
             try
             {
                 token.ThrowIfCancellationRequested();
-                source = document.Kind == DocumentKind.Pdf
-                    ? new PdfRenderSource(document.Blocks.OfType<DisplayPdf>().Single().Data, width, zoom, dpi, token)
-                    : new WpfRenderSource(DocumentVisualBuilder.Build(document, width, zoom, token), width);
+                var layout = new RenderLayout(width, zoom, dpi);
+                double pageWidth = layout.GetPageWidth(documents);
+                source = documents.Count == 1
+                    ? SequenceRenderSource.Create(documents[0], layout, pageWidth, token)
+                    : new SequenceRenderSource(documents, layout, pageWidth, token);
                 token.ThrowIfCancellationRequested();
-                var result = new RenderedDocument(source, width, dpi);
+                result = new RenderedDocument(source, layout, pageWidth);
                 completion.SetResult(result);
                 Dispatcher.Run();
             }
@@ -66,8 +81,13 @@ internal sealed class RenderedDocument : IDisposable
             catch (Exception ex) { completion.TrySetException(ex); }
             finally
             {
-                source?.Dispose();
-                if (!dispatcher.HasShutdownFinished) dispatcher.InvokeShutdown();
+                try
+                {
+                    if (result is null) source?.Dispose();
+                    else result.ReleaseSources();
+                    if (!dispatcher.HasShutdownFinished) dispatcher.InvokeShutdown();
+                }
+                finally { Interlocked.Decrement(ref _activeWorkers); }
             }
         }) { IsBackground = true, Name = "LoopScroller image renderer", Priority = ThreadPriority.BelowNormal };
         thread.SetApartmentState(ApartmentState.STA);
@@ -92,41 +112,93 @@ internal sealed class RenderedDocument : IDisposable
         return _blockStarts[index] + anchor.Fraction * (end - _blockStarts[index]);
     }
 
-    public int ChunkAt(double offset)
+    public double FileOffset(int index) => _source is SequenceRenderSource sequence
+        ? sequence.FileStarts[Math.Clamp(index, 0, sequence.FileStarts.Length - 1)] : 0;
+
+    public int PdfPageCount(int fileIndex) =>
+        (_source is SequenceRenderSource sequence ? sequence.FileSource(fileIndex) : _source) is PdfRenderSource pdf
+            ? pdf.TotalPageCount : 0;
+
+    public (int FileIndex, int BlockIndex, double Fraction) CaptureFileAnchor(double offset)
     {
-        double position = LoopMath.Normalize(offset, CycleHeight);
-        int index = Math.Min(ChunkCount - 1, (int)(position / ChunkHeight));
+        var anchor = CaptureAnchor(offset);
+        if (_source is not SequenceRenderSource sequence) return (0, anchor.Index, anchor.Fraction);
+        int file = Array.BinarySearch(sequence.FileBlockStarts, anchor.Index);
+        if (file < 0) file = ~file - 1;
+        file = Math.Max(0, file);
+        return (file, anchor.Index - sequence.FileBlockStarts[file], anchor.Fraction);
+    }
+
+    public double RestoreFileAnchor(int file, int block, double fraction)
+    {
+        int start = 0, end = _blockStarts.Length;
+        if (_source is SequenceRenderSource sequence)
+        {
+            file = Math.Clamp(file, 0, sequence.FileBlockStarts.Length - 1);
+            start = sequence.FileBlockStarts[file];
+            if (file + 1 < sequence.FileBlockStarts.Length) end = sequence.FileBlockStarts[file + 1];
+        }
+        return RestoreAnchor((Math.Clamp(start + block, start, end - 1), fraction));
+    }
+
+    public int ChunkAt(double offset) => ChunkAt(offset, CycleHeight, ChunkHeight);
+
+    private static int ChunkAt(double offset, double cycleHeight, double chunkHeight)
+    {
+        double position = LoopMath.Normalize(offset, cycleHeight);
+        int count = (int)Math.Ceiling(cycleHeight / chunkHeight);
+        int index = Math.Min(count - 1, (int)(position / chunkHeight));
         // Division can round an exact boundary down (e.g. tile 7 at 150% DPI).
         // Compare against the same boundaries used to position the actual tiles.
-        if (index + 1 < ChunkCount && position >= (index + 1) * ChunkHeight) index++;
-        else if (index > 0 && position < index * ChunkHeight) index--;
+        if (index + 1 < count && position >= (index + 1) * chunkHeight) index++;
+        else if (index > 0 && position < index * chunkHeight) index--;
         return index;
     }
     public double HeightOf(int index) => Math.Min(ChunkHeight, CycleHeight - index * ChunkHeight);
+    public bool HasChunk(int index) => _cache.ContainsKey(index);
+
+    public IEnumerable<int> ViewportChunks(double offset, double height)
+        => ViewportChunks(offset, height, CycleHeight, ChunkHeight);
+
+    private static IEnumerable<int> ViewportChunks(double offset, double height, double cycleHeight, double chunkHeight)
+    {
+        offset = LoopMath.Normalize(offset, cycleHeight);
+        double start = ChunkAt(offset, cycleHeight, chunkHeight) * chunkHeight;
+        return ChunksIn(start, offset - start + height + chunkHeight, cycleHeight, chunkHeight);
+    }
 
     public IEnumerable<int> ChunksIn(double start, double length)
+        => ChunksIn(start, length, CycleHeight, ChunkHeight);
+
+    private static IEnumerable<int> ChunksIn(double start, double length, double cycleHeight, double chunkHeight)
     {
-        double position = LoopMath.Normalize(start, CycleHeight);
-        double remaining = Math.Min(length, CycleHeight);
-        int index = ChunkAt(position);
-        double available = index * ChunkHeight + HeightOf(index) - position;
+        double position = LoopMath.Normalize(start, cycleHeight);
+        double remaining = Math.Min(length, cycleHeight);
+        int count = (int)Math.Ceiling(cycleHeight / chunkHeight);
+        int index = ChunkAt(position, cycleHeight, chunkHeight);
+        double available = Math.Min((index + 1) * chunkHeight, cycleHeight) - position;
         // Walk integer indices, never recover the next index from floating-point
         // coordinates. One cycle needs at most ChunkCount distinct cache entries.
-        for (int visited = 0; visited < ChunkCount && remaining > 0.00001; visited++)
+        for (int visited = 0; visited < count && remaining > 0.00001; visited++)
         {
             yield return index;
             remaining -= available;
-            index = (index + 1) % ChunkCount;
-            available = HeightOf(index);
+            index = (index + 1) % count;
+            available = Math.Min(chunkHeight, cycleHeight - index * chunkHeight);
         }
     }
 
-    private BitmapSource RenderChunk(int index, CancellationToken token)
+    private BitmapSource RenderChunk(int index, CancellationToken token, IRenderSource? candidate = null)
     {
         if (_disposed) throw new OperationCanceledException();
+        // An append may commit while this worker is drawing an old tile.
+        // Keep one immutable source/height snapshot for the entire tile.
+        var source = candidate ?? _source;
+        double cycleHeight = source.Height + LoopSurface.SeparatorHeight;
         double top = index * ChunkHeight - 1 / Dpi.DpiScaleY;
-        int pixelWidth = checked((int)Math.Ceiling(Width * Dpi.DpiScaleX));
-        int pixelHeight = checked((int)Math.Ceiling(HeightOf(index) * Dpi.DpiScaleY) + 2);
+        double contentWidth = ContentWidth;
+        int pixelWidth = checked((int)Math.Ceiling(contentWidth * Dpi.DpiScaleX));
+        int pixelHeight = checked((int)Math.Ceiling(Math.Min(ChunkHeight, cycleHeight - index * ChunkHeight) * Dpi.DpiScaleY) + 2);
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
         {
@@ -134,12 +206,12 @@ internal sealed class RenderedDocument : IDisposable
             var region = new Rect(0, top, pixelWidth / Dpi.DpiScaleX, pixelHeight / Dpi.DpiScaleY);
             dc.DrawRectangle(Background, null, region);
             // Include neighboring cycles for overlap pixels and short documents.
-            for (double cycle = Math.Floor(top / CycleHeight) * CycleHeight; cycle < region.Bottom; cycle += CycleHeight)
+            for (double cycle = Math.Floor(top / cycleHeight) * cycleHeight; cycle < region.Bottom; cycle += cycleHeight)
             {
                 token.ThrowIfCancellationRequested();
                 dc.PushTransform(new TranslateTransform(0, cycle));
-                _source.Draw(dc, new Rect(0, top - cycle, region.Width, region.Height), token);
-                dc.DrawRectangle(Brushes.RoyalBlue, null, new Rect(0, _source.Height, Width, LoopSurface.SeparatorHeight));
+                source.Draw(dc, new Rect(0, top - cycle, region.Width, region.Height), token);
+                dc.DrawRectangle(Brushes.RoyalBlue, null, new Rect(0, source.Height, contentWidth, LoopSurface.SeparatorHeight));
                 dc.Pop();
             }
             dc.Pop();
@@ -174,19 +246,21 @@ internal sealed class RenderedDocument : IDisposable
         return image;
     }
 
-    public async Task WarmAsync(IEnumerable<int> indices, CancellationToken token)
+    public async Task WarmAsync(IEnumerable<int> indices, CancellationToken token,
+        DispatcherPriority priority = DispatcherPriority.Background)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, _lifetimeToken);
         token = linked.Token;
+        int revision = _revision;
         foreach (int index in indices)
         {
             token.ThrowIfCancellationRequested();
-            if (_disposed) throw new OperationCanceledException();
+            if (_disposed || revision != _revision) throw new OperationCanceledException();
             if (_cache.ContainsKey(index)) continue;
-            var bitmap = await _worker.InvokeAsync(() => RenderChunk(index, token), DispatcherPriority.Background, token);
+            var bitmap = await _worker.InvokeAsync(() => RenderChunk(index, token), priority, token);
             token.ThrowIfCancellationRequested();
-            if (_disposed) throw new OperationCanceledException();
+            if (_disposed || revision != _revision) throw new OperationCanceledException();
             Store(index, bitmap);
         }
     }
@@ -211,6 +285,13 @@ internal sealed class RenderedDocument : IDisposable
         _lifetime.Dispose();
         _cache.Clear();
         CacheBytes = 0;
-        _worker.BeginInvokeShutdown(DispatcherPriority.Send);
+        // Detach WPF visuals while the worker's MediaContext is still alive.
+        // Touching them after Dispatcher shutdown can recreate native resources
+        // whose shutdown handlers would never run.
+        _ = _worker.BeginInvoke(DispatcherPriority.Send, new Action(() =>
+        {
+            ReleaseSources();
+            _worker.InvokeShutdown();
+        }));
     }
 }

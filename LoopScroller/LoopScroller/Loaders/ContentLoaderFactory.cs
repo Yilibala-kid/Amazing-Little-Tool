@@ -1,18 +1,22 @@
 namespace LoopScroller.Loaders;
 
-public sealed class ContentLoaderFactory
+public sealed record ContentFormat(string Name, string Filter);
+
+public static class ContentLoaderFactory
 {
     private static readonly IContentLoader[] Loaders =
         [new ImageContentLoader(), new TextContentLoader(), new DocxContentLoader(), new PdfContentLoader(), new PptContentLoader()];
 
-    public static string FormatSummary { get; } = string.Join(" · ", Loaders.Select(loader => loader.Name));
+    public static IReadOnlyList<ContentFormat> Formats { get; } = Array.AsReadOnly(Loaders
+        .Select(loader => new ContentFormat(loader.Name, loader.Name + "|" + Patterns(loader.Extensions))).ToArray());
+    public static string FormatSummary { get; } = string.Join(" · ", Formats.Select(format => format.Name));
     public static string FileFilter { get; } =
         "支持的文件|" + Patterns(Loaders.SelectMany(loader => loader.Extensions)) + "|" +
-        string.Join("|", Loaders.Select(loader => loader.Name + "|" + Patterns(loader.Extensions))) + "|所有文件|*.*";
+        string.Join("|", Formats.Select(format => format.Filter)) + "|所有文件|*.*";
 
     private static string Patterns(IEnumerable<string> extensions) => string.Join(";", extensions.Select(extension => "*" + extension));
 
-    public IContentLoader GetLoader(string path)
+    public static IContentLoader GetLoader(string path)
     {
         var extension = Path.GetExtension(path).ToLowerInvariant();
 

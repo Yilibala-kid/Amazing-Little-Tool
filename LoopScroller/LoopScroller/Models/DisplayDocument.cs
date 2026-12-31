@@ -24,7 +24,7 @@ public sealed record DisplayDocument(
 public abstract record DisplayBlock;
 
 // Keep a stable snapshot while scrolling or rebuilding at another zoom/DPI.
-public sealed record DisplayPdf(byte[] Data) : DisplayBlock;
+public sealed record DisplayPdf(byte[] Data, PdfPageSelection? Selection = null) : DisplayBlock;
 
 public sealed record DisplayParagraph(
     IReadOnlyList<DisplayRun> Runs,

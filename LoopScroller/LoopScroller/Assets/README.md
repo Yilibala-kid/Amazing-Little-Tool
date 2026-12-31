@@ -5,6 +5,7 @@
 - LoopScroller.png：内置 image_gen 生成的原始图案，保留透明通道。
 - LoopScroller.ico：从原图机械缩放和封装，包含 16、20、24、32、40、48、64、96、128、256 像素帧，32 位透明色。
 - EXE 图标由 ApplicationIcon 嵌入，窗口图标使用同一份内嵌资源；转发时无需附带图片或 ICO。
+- 首页图标直接读取高清 PNG，以 128 像素解码并使用高质量缩放显示，避免放大 ICO 中的小尺寸帧。
 - 重新生成 ICO：在项目目录执行 powershell -NoProfile -File .\Build-Icon.ps1。
 
 ## 生成方式与最终提示词

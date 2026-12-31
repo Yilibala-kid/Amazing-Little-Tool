@@ -1,0 +1,33 @@
+<Window x:Class="LoopScroller.PdfPageRangeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PDF 播放页范围" Width="460" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Icon="Assets/LoopScroller.ico"
+        Background="{StaticResource WindowBrush}" Foreground="{StaticResource ThemeForegroundBrush}"
+        FontFamily="Microsoft YaHei UI, Segoe UI" UseLayoutRounding="True">
+    <StackPanel x:Name="PageRangeRoot" Margin="24" Background="{StaticResource WindowBrush}">
+        <Grid Margin="0,0,0,4">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Path Data="{StaticResource FileIcon}" Width="28" Height="32" Stretch="Uniform" Stroke="{StaticResource AccentLightBrush}" StrokeThickness="1.7" StrokeLineJoin="Round" Margin="0,0,12,0"/>
+            <TextBlock x:Name="FileTitleText" Grid.Column="1" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        </Grid>
+        <TextBlock x:Name="TotalPagesText" Foreground="{StaticResource MutedForegroundBrush}" FontSize="13" Margin="0,6,0,22"/>
+        <RadioButton x:Name="AllPagesRadio" Content="全部页" GroupName="PageMode" IsChecked="True"
+                     Foreground="{StaticResource ThemeForegroundBrush}" FontSize="14" Checked="RangeModeChanged"/>
+        <RadioButton x:Name="SelectedPagesRadio" Content="指定页" GroupName="PageMode" Margin="0,16,0,10"
+                     Foreground="{StaticResource ThemeForegroundBrush}" FontSize="14" Checked="RangeModeChanged"/>
+        <TextBox x:Name="PageRangeInput" FontSize="15" Padding="10,8" MaxLength="50000"
+                 Background="{StaticResource InsetBrush}" Foreground="{StaticResource ThemeForegroundBrush}"
+                 BorderBrush="{StaticResource ThemeBorderBrush}" SelectionBrush="{StaticResource AccentBrush}" SelectionTextBrush="White" CaretBrush="{StaticResource AccentLightBrush}"
+                 IsEnabled="{Binding ElementName=SelectedPagesRadio, Path=IsChecked}" TextChanged="PageRangeTextChanged"
+                 AutomationProperties.Name="PDF 播放页码" ToolTip="输入页码或范围，例如 1-3, 6, 9-12"/>
+        <TextBlock Text="例如：1-3, 6, 9-12&#10;按 PDF 实际页序，从第 1 页开始计数。" Foreground="{StaticResource MutedForegroundBrush}"
+                   FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" LineHeight="20"/>
+        <TextBlock x:Name="SelectionStatusText" FontSize="13" Margin="0,16,0,24" TextWrapping="Wrap" MinHeight="20"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="取消" IsCancel="True" MinWidth="76" Margin="0,0,10,0"/>
+            <Button x:Name="ApplyRangeButton" Content="应用" Tag="{StaticResource CheckIcon}" Style="{StaticResource IconButtonStyle}" IsDefault="True" MinWidth="88" Click="ApplyRange_Click"
+                    Background="{StaticResource AccentBrush}" BorderBrush="{StaticResource AccentBrush}" Foreground="White"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

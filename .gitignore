@@ -1,4 +1,5 @@
 # Build outputs
+/.build-cache/
 bin/
 obj/
 publish/
@@ -22,6 +23,6 @@ BiliPocketReader/dist/*
 !BiliPocketReader/dist/
 !BiliPocketReader/dist/BiliPocketReader.user.js
 
-# Split into D:\letsgo\forMath
+# Split into the forMath repository
 MathCollection/
 MathPPT/
