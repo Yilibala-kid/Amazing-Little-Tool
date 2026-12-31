@@ -114,6 +114,10 @@ async function check(browser, variant) {
         await mockStorage(page, variant);
         await loadReader(page, { variant, entry: true });
         const open = () => page.tap('.comic-entry-btn');
+        await page.locator('.comic-entry-btn').waitFor();
+        const book = await page.locator('.comic-entry-btn').boundingBox();
+        const star = await page.locator('#bilibili-fav-float-btn').boundingBox();
+        assert.equal(book.y - star.y - star.height, 20, 'touch launchers keep a 20px gap');
         const overlay = page.locator('#comic-reader-overlay');
         const waitPage = text => page.waitForFunction(value =>
             document.querySelector('[aria-controls="comic-thumbnails-panel"]')?.getAttribute('aria-description') === value, text);
@@ -171,13 +175,15 @@ async function check(browser, variant) {
         await page.setViewportSize({ width: 390, height: 844 });
         await waitPage('2 / 6');
         await overlay.getByRole('button', { name: '设置', exact: true }).tap();
+        const background = overlay.locator('[data-preference-key="backgroundMode"]');
+        await background.tap();
+        assert.equal(await background.getAttribute('aria-label'), '背景颜色：暖色');
         for (const theme of ['light', 'dark', 'paper']) {
             const button = overlay.locator('[data-theme="' + theme + '"]');
             await button.tap();
             assert.equal(await button.getAttribute('aria-pressed'), 'true');
             await page.waitForFunction(theme => document.documentElement.dataset.bprTheme === theme, theme);
-            assert.equal(await overlay.evaluate(el => getComputedStyle(el).backgroundColor),
-                theme === 'paper' ? 'rgb(239, 230, 213)' : 'rgb(255, 255, 255)');
+            assert.equal(await overlay.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(239, 230, 213)');
             await waitPage('2 / 6');
         }
         await capture('paper-settings');

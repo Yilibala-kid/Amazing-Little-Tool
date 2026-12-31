@@ -22,9 +22,9 @@ function loadReaderServices({ storedPreferences, document, runtime = {} } = {}) 
 
 const settingCases = [
     ['imageRenderBtn', 'imageRenderMode', ['sharp', 'smooth'], ['原图', '流畅']],
-    ['filterBtn', 'filterMode', ['warm', 'grayscale', 'original'], ['暖色护眼', '黑白', '原图']],
+    ['filterBtn', 'filterMode', ['warm', 'grayscale', 'original'], ['暖色护眼', '黑白', '无']],
     ['clarityBtn', 'clarityStrength', [0, 40, 100], ['关闭', '轻度', '较强']],
-    ['backgroundBtn', 'backgroundMode', ['lightGray', 'white', 'black', 'darkGray'], ['浅灰', '白色', '黑色', '深灰']],
+    ['backgroundBtn', 'backgroundMode', ['lightGray', 'white', 'warm', 'black', 'darkGray'], ['浅灰', '白色', '暖色', '黑色', '深灰']],
     ['animationBtn', 'animationMode', ['fade', 'parallel', 'smooth'], ['淡入', '平行', '平滑']],
     ['viewModeBtn', 'viewMode', ['single', 'double', 'auto', 'adaptive'], ['单图', '双图', '自动', '适应屏幕']],
     ['tapPageBtn', 'tapPageNavigation', [true, false], ['开启', '关闭']],
@@ -99,20 +99,27 @@ function settingFixture(storedPreferences) {
     return { toolbox, writes, document, reader, effects };
 }
 
-test('paper warms only the white backdrop and never changes image preferences or reloads pages', () => {
+test('theme, warm background and image filter persist independently without reloading pages', () => {
     const { reader, writes, effects, toolbox } = settingFixture({ filterMode: 'warm' });
     reader.setPreference('interfaceTheme', 'paper');
-    assert.equal(reader.el.reader.style.background, '#efe6d5');
+    assert.equal(reader.el.reader.style.background, '#ffffff');
     assert.equal(reader.backgroundMode, 'white');
-    assert.equal(reader.el.backgroundBtn.querySelector('.comic-setting-value').textContent, '暖纸');
-    assert.equal(writes.length, 1);
-    const restored = settingFixture(writes[0].value).reader;
+    assert.equal(reader.el.backgroundBtn.querySelector('.comic-setting-value').textContent, '白色');
+    reader.setPreference('backgroundMode', 'warm');
+    assert.equal(reader.el.backgroundBtn.querySelector('.comic-setting-value').textContent, '暖色');
+    assert.equal(writes.length, 2);
+    const restored = settingFixture(writes.at(-1).value).reader;
     assert.equal(restored.el.reader.dataset.bprTheme, 'paper');
     assert.equal(restored.filterMode, 'warm');
-    reader.setPreference('interfaceTheme', 'light');
-    assert.equal(reader.el.reader.style.background, '#ffffff');
+    assert.equal(restored.el.reader.style.background, '#efe6d5');
+    for (const theme of ['light', 'dark', 'paper']) {
+        reader.setPreference('interfaceTheme', theme);
+        assert.equal(reader.el.reader.style.background, '#efe6d5');
+        assert.equal(reader.el.backgroundBtn.style.backgroundColor, '#efe6d5');
+        assert.equal(reader.filterMode, 'warm');
+    }
     reader.setPreference('backgroundMode', 'black');
-    reader.setPreference('interfaceTheme', 'paper');
+    reader.setPreference('interfaceTheme', 'dark');
     assert.equal(reader.el.reader.style.background, '#0a0a0a');
     assert.deepEqual(effects, []);
     assert.equal(toolbox.readerPreferences.normalize({ interfaceTheme: 'unknown' }).interfaceTheme, 'dark');
@@ -197,7 +204,7 @@ test('setting cards apply only their own effects and do not reload current image
         assert.deepEqual(effects, expectedEffects[ref], `${ref} affects only the required reader behavior`);
     }
     assert.equal(reader.el.reader.style['--comic-image-filter'], reader.getReaderClarityFilterCss() + ' sepia(.18) saturate(.9) brightness(.96)');
-    assert.equal(reader.el.reader.style.background, '#0a0a0a');
+    assert.equal(reader.el.reader.style.background, '#efe6d5');
     reader.setPreference('filterMode', 'invalid');
     assert.equal(reader.filterMode, 'original');
     assert.equal(reader.el.filterBtn.dataset.value, 'original');
@@ -241,7 +248,7 @@ test('saved paper filter falls back to original while other preferences survive'
     const { toolbox, reader, writes } = settingFixture({ filterMode: 'paper', backgroundMode: 'darkGray', clarityStrength: 40 });
     assert.equal(reader.filterMode, 'original');
     assert.equal(reader.el.filterBtn.dataset.value, 'original');
-    assert.equal(reader.el.filterBtn.querySelector('.comic-setting-value').textContent, '原图');
+    assert.equal(reader.el.filterBtn.querySelector('.comic-setting-value').textContent, '无');
     assert.equal(reader.backgroundMode, 'darkGray');
     assert.equal(reader.clarityStrength, 40);
     assert.equal(reader.el.reader.style['--comic-image-filter'], reader.getReaderClarityFilterCss());

@@ -8,8 +8,8 @@
     const bilibiliDom = Toolbox.bilibiliDom;
     const OPUS_TAB_TEXT = '专栏';
     const REQUIRED_TAB_TEXTS = ['全部图文', OPUS_TAB_TEXT, '动态'];
-    const DOM_STABLE_DELAY = 500;
     const CLICK_RETRY_DELAY = 800;
+    const MAX_CLICKS = 3;
     const ACTIVE_STABLE_DELAY = 1200;
     const MAX_INTENT_DURATION = 15000;
 
@@ -23,23 +23,29 @@
     }
 
     function isActiveTab(tab) {
-        return tab.classList?.contains('active') || /\bactive\b/.test(tab.className || '');
+        return tab.classList.contains('active') || /\bactive\b/.test(tab.className || '')
+            || tab.getAttribute?.('aria-selected') === 'true';
     }
 
     function isVisible(tab) {
         const rect = tab.getBoundingClientRect?.();
-        return !rect || rect.width > 0 || rect.height > 0;
+        return (!rect || (rect.width > 0 && rect.height > 0))
+            && tab.checkVisibility?.({ visibilityProperty: true }) !== false;
     }
 
-    function isTabNode(node) {
-        return node?.classList?.contains('content-filter') || node?.classList?.contains('content-tab')
-            || node?.querySelector?.('.content-filter, .content-tab');
+    function findOpusTab() {
+        for (const tabs of bilibiliDom.getSpaceOpusTabGroups()) {
+            const labels = tabs.map(normalizeTabText);
+            if (!REQUIRED_TAB_TEXTS.every(text => labels.includes(text))) continue;
+            const tab = tabs[labels.indexOf(OPUS_TAB_TEXT)];
+            if (tab.click && !tab.disabled && tab.getAttribute?.('aria-disabled') !== 'true' && isVisible(tab)) return tab;
+        }
+        return null;
     }
 
-    function isTabMutation(mutation) {
-        const filter = bilibiliDom.getContentFilter();
-        return !filter || mutation.target === filter || filter.contains?.(mutation.target) || isTabNode(mutation.target)
-            || [...(mutation.addedNodes || []), ...(mutation.removedNodes || [])].some(isTabNode);
+    function handleManualSelection(event) {
+        // Native pointer and keyboard clicks take precedence over our synthetic click.
+        if (event.isTrusted && bilibiliDom.isSpaceOpusTabTarget(event.target)) finishSelection();
     }
 
     function clearCheck() {
@@ -51,6 +57,8 @@
         clearCheck();
         tabObserver?.disconnect();
         tabObserver = null;
+        document.removeEventListener('pointerdown', handleManualSelection, true);
+        document.removeEventListener('click', handleManualSelection, true);
     }
 
     function scheduleCheck(delay) {
@@ -67,6 +75,7 @@
 
     function finishSelection() {
         intent.complete = true;
+        intent.activeTab = null;
         stopWatching();
     }
 
@@ -82,30 +91,29 @@
             return false;
         }
 
-        const tabs = bilibiliDom.getContentTabs();
-        const labels = tabs.map(normalizeTabText);
-        const tab = tabs[labels.indexOf(OPUS_TAB_TEXT)];
-        const stableIn = DOM_STABLE_DELAY - (now - intent.lastMutationAt);
-        if (!tab?.click || !REQUIRED_TAB_TEXTS.every(text => labels.includes(text)) ||
-            !bilibiliDom.getSpaceOpusBody() || stableIn > 0 || !isVisible(tab)) {
-            intent.activeSince = null;
-            scheduleCheck(stableIn > 0 ? stableIn : CLICK_RETRY_DELAY);
-            return false;
-        }
-
-        if (!isActiveTab(tab)) {
-            intent.activeSince = null;
-            if (now < intent.retryClickAt) {
-                scheduleCheck(intent.retryClickAt - now);
+        const tab = findOpusTab();
+        if (!tab || !isActiveTab(tab)) {
+            intent.activeTab = null;
+            if (!tab || now < intent.retryClickAt) {
+                scheduleCheck(tab ? intent.retryClickAt - now : CLICK_RETRY_DELAY);
                 return false;
             }
+            if (intent.clicks >= MAX_CLICKS) {
+                finishSelection();
+                return false;
+            }
+            intent.clicks++;
             intent.retryClickAt = now + CLICK_RETRY_DELAY;
-            tab.click();
+            // The site's click handler can synchronously change the route and cancel this check.
             scheduleCheck(CLICK_RETRY_DELAY);
+            tab.click();
             return true;
         }
 
-        intent.activeSince ??= now;
+        if (intent.activeTab !== tab) {
+            intent.activeTab = tab;
+            intent.activeSince = now;
+        }
         const verifyIn = ACTIVE_STABLE_DELAY - (now - intent.activeSince);
         if (verifyIn > 0) {
             scheduleCheck(verifyIn);
@@ -117,26 +125,27 @@
 
     function syncSpaceOpusTabs() {
         const uid = bilibiliDom.getSpaceOpusUid();
-        if (uid === intent?.uid) return;
+        if (uid === (intent?.uid || '')) return;
         destroySpaceOpusTabs();
         if (!uid) return;
 
         const now = Date.now();
-        const selection = { uid, expiresAt: now + MAX_INTENT_DURATION, lastMutationAt: now,
-            activeSince: null, retryClickAt: 0, complete: false };
+        const selection = { uid, expiresAt: now + MAX_INTENT_DURATION, clicks: 0,
+            activeTab: null, activeSince: 0, retryClickAt: 0, complete: false };
         intent = selection;
+        document.addEventListener('pointerdown', handleManualSelection, true);
+        document.addEventListener('click', handleManualSelection, true);
         if (document.body && typeof MutationObserver === 'function') {
             tabObserver = new MutationObserver(mutations => {
-                if (selection !== intent || selection.complete || (mutations?.length && !mutations.some(isTabMutation))) return;
-                selection.lastMutationAt = Date.now();
-                selection.activeSince = null;
-                scheduleCheck(DOM_STABLE_DELAY);
+                if (selection !== intent || selection.complete) return;
+                if (mutations.some(bilibiliDom.isSpaceOpusTabMutation)) scheduleCheck(0);
             });
             tabObserver.observe(document.body, {
-                childList: true, subtree: true, attributes: true, attributeFilter: ['class']
+                childList: true, subtree: true, attributes: true,
+                attributeFilter: ['class', 'aria-selected', 'disabled', 'aria-disabled', 'hidden']
             });
         }
-        scheduleCheck(600);
+        scheduleCheck(0);
     }
 
     function destroySpaceOpusTabs() {

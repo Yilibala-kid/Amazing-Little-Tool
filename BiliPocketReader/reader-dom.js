@@ -125,6 +125,7 @@
         ]) {
             reader.el[key] = createIconButton(label, icon, tooltip);
         }
+        reader.el.closeBtn.classList.add('comic-reader-exit');
         reader.el.screenshotBtn.disabled = true;
         reader.el.settingsBtn.setAttribute('aria-expanded', 'false');
         const settingsHeader = document.createElement('div');
@@ -138,7 +139,7 @@
         themes.setAttribute('aria-label', definitions.interfaceTheme.title);
         const themeNames = { dark: '深色', light: '浅色', paper: '暖纸' };
         for (const theme of definitions.interfaceTheme.choices) {
-            const button = createButton(themeNames[theme], theme === 'paper' ? '白色背景随主题变为暖纸色' : themeNames[theme], 'comic-theme');
+            const button = createButton(themeNames[theme], themeNames[theme], 'comic-theme');
             button.dataset.theme = theme;
             themes.appendChild(button);
         }

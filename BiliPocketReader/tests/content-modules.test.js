@@ -336,18 +336,21 @@ function loadSpaceOpusTabsContext(href, tabs, options = {}) {
     const clearedTimerIds = new Set();
     let observer = null;
     const opusBody = options.hasBody === false ? null : { className: 'opus-body' };
-    const opusFeed = options.hasFeed === false ? null : { className: 'opus-feed' };
-    const contentFilter = { className: 'content-filter' };
+    const opus = { querySelector: selector => selector === '.opus-body' ? opusBody : null };
+    const contentFilter = {
+        closest: selector => selector === '.opus' ? opus : null,
+        querySelectorAll: selector => selector === '.content-tab' ? tabs : [],
+        matches: selector => selector.includes('.content-filter')
+    };
+    const listeners = new Map();
     const document = {
         body: {},
-        querySelector(selector) {
-            if (selector === '.opus .opus-header__top .content-filter, .content-filter') return contentFilter;
-            if (selector === '.opus .opus-body') return opusBody;
-            if (selector === '.opus .opus-feed, .opus .opus-collection') return opusFeed;
-            return null;
+        addEventListener(type, handler) { listeners.set(type, handler); },
+        removeEventListener(type, handler) {
+            if (listeners.get(type) === handler) listeners.delete(type);
         },
         querySelectorAll(selector) {
-            return selector === '.content-filter .content-tab' ? tabs : [];
+            return selector === '.opus .content-filter' ? [contentFilter] : [];
         }
     };
     const context = createBaseContext({
@@ -392,6 +395,7 @@ function loadSpaceOpusTabsContext(href, tabs, options = {}) {
         context,
         timers,
         clearedTimers,
+        listeners,
         getObserver: () => observer,
         advance(ms) {
             currentTime += ms;
@@ -404,8 +408,8 @@ function loadSpaceOpusTabsContext(href, tabs, options = {}) {
                     timer.callback();
                 });
         },
-        triggerMutation() {
-            observer?.callback?.();
+        triggerMutation(target = contentFilter) {
+            observer?.callback?.([{ type: 'attributes', target }]);
         }
     };
 }
@@ -658,16 +662,11 @@ function createFakeCard({ dataset = {}, attrs = {}, actionText = '', hasForwardC
         createFakeSpaceTab('\u4e13\u680f'),
         createFakeSpaceTab('\u52a8\u6001')
     ];
-    const { context, advance } = loadSpaceOpusTabsContext('https://space.bilibili.com/16290759/upload/opus', tabs);
+    const { context, runDueTimers } = loadSpaceOpusTabsContext('https://space.bilibili.com/16290759/upload/opus', tabs);
 
     context.BilibiliToolbox.spaceOpusTabs.init();
-
-    assert.equal(context.BilibiliToolbox.spaceOpusTabs.selectNow(), false);
-    assert.equal(tabs[1].clickCount, 0);
-
-    advance(500);
-    assert.equal(context.BilibiliToolbox.spaceOpusTabs.selectNow(), true);
-    assert.equal(tabs[1].clickCount, 1);
+    runDueTimers();
+    assert.equal(tabs[1].clickCount, 1, 'ready tabs are selected without a fixed startup delay');
 }
 
 {
@@ -766,6 +765,56 @@ function createFakeCard({ dataset = {}, attrs = {}, actionText = '', hasForwardC
 
     assert.deepEqual(clearedTimers, timers.map(timer => timer.id));
     assert.equal(getObserver().disconnected, true);
+}
+
+{
+    const tabs = [createFakeSpaceTab('全部图文', true), createFakeSpaceTab('专 栏')];
+    const { context, runDueTimers, triggerMutation, timers, advance, listeners, getObserver } =
+        loadSpaceOpusTabsContext('https://space.bilibili.com/42/upload/opus', tabs);
+    context.BilibiliToolbox.spaceOpusTabs.init();
+    runDueTimers();
+    const count = timers.length;
+    triggerMutation({});
+    assert.equal(timers.length, count, 'unrelated class changes do not schedule another check');
+    tabs.push(createFakeSpaceTab('动态'));
+    triggerMutation();
+    runDueTimers();
+    assert.equal(tabs[1].clickCount, 1, 'a late tab wakes the check immediately');
+    tabs[1].setActive(false);
+    triggerMutation();
+    runDueTimers();
+    assert.equal(tabs[1].clickCount, 1, 'the retry cooldown survives mutations');
+    listeners.get('click')({ isTrusted: true, target: { closest: () => tabs[2] } });
+    advance(1000);
+    runDueTimers();
+    assert.equal(tabs[1].clickCount, 1, 'manual selection cancels the pending retry');
+    assert.equal(getObserver().disconnected, true);
+    assert.equal(listeners.size, 0);
+}
+
+{
+    const tabs = [createFakeSpaceTab('全部图文', true), createFakeSpaceTab('专栏'), createFakeSpaceTab('动态')];
+    tabs[1].click = function() { this.clickCount++; };
+    const { context, advance, runDueTimers, getObserver, listeners } =
+        loadSpaceOpusTabsContext('https://space.bilibili.com/42/upload/opus', tabs);
+    context.BilibiliToolbox.spaceOpusTabs.init();
+    for (let i = 0; i < 6; i++) {
+        runDueTimers();
+        advance(800);
+    }
+    assert.equal(tabs[1].clickCount, 3, 'a non-responsive tab has a bounded number of clicks');
+    assert.equal(getObserver().disconnected, true);
+    assert.equal(listeners.size, 0);
+}
+
+{
+    const { context, advance, runDueTimers, getObserver, listeners } =
+        loadSpaceOpusTabsContext('https://space.bilibili.com/42/upload/opus', []);
+    context.BilibiliToolbox.spaceOpusTabs.init();
+    advance(15000);
+    runDueTimers();
+    assert.equal(getObserver().disconnected, true, 'a missing tab group times out');
+    assert.equal(listeners.size, 0);
 }
 
 {

@@ -49,8 +49,13 @@
             dialog.className = 'comic-thumbnails-dialog';
             const header = document.createElement('div');
             header.className = 'comic-thumbnails-header';
+            const heading = document.createElement('div');
+            heading.className = 'comic-thumbnails-heading';
             const title = document.createElement('h2');
             title.textContent = '缩略图导航';
+            const thumbnailTotal = document.createElement('span');
+            thumbnailTotal.className = 'comic-thumbnails-total';
+            heading.append(title, thumbnailTotal);
             const close = document.createElement('button');
             close.type = 'button';
             close.className = 'comic-btn';
@@ -71,11 +76,11 @@
             pageInput.placeholder = '页码';
             pageInput.title = '输入页码后回车跳转';
             pageInput.setAttribute('aria-label', '输入页码');
-            header.append(title, pageInput, switchView, close);
+            header.append(heading, pageInput, switchView, close);
             dialog.append(header, grid);
             panel.appendChild(dialog);
             this.el.reader.appendChild(panel);
-            Object.assign(this.el, { thumbnailPanel: panel, thumbnailGrid: grid, pageInput });
+            Object.assign(this.el, { thumbnailPanel: panel, thumbnailGrid: grid, thumbnailTotal, pageInput });
             const on = (...args) => this.eventBag.on(...args);
             on(pageInput, 'focus', () => pageInput.select());
             on(pageInput, 'input', () => pageInput.setCustomValidity(''));
@@ -108,7 +113,7 @@
                 if (!this.thumbnailFilm || event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
                 event.preventDefault();
                 const unit = event.deltaMode === 1 ? 24 : event.deltaMode === 2 ? grid.clientWidth : 1;
-                grid.scrollLeft += event.deltaY * unit;
+                grid.scrollLeft += event.deltaY * unit * (grid.dir === 'rtl' ? -1 : 1);
             }, { passive: false });
             on(close, 'click', () => this.hideThumbnails(true));
             on(panel, 'cancel', event => {
@@ -136,8 +141,10 @@
                 const index = cards.indexOf(document.activeElement);
                 let next = null;
                 if (index >= 0) {
-                    if (event.key === 'ArrowLeft') next = Math.max(0, index - 1);
-                    if (event.key === 'ArrowRight') next = Math.min(cards.length - 1, index + 1);
+                    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                        const forward = (event.key === 'ArrowLeft') === (grid.dir === 'rtl');
+                        next = Math.max(0, Math.min(cards.length - 1, index + (forward ? 1 : -1)));
+                    }
                     if (event.key === 'Home') next = 0;
                     if (event.key === 'End') next = cards.length - 1;
                 }
@@ -164,7 +171,10 @@
             this.clearPendingTap();
             this.showControls();
             if (!this.el.thumbnailPanel) this.createThumbnailPanel();
-            const { thumbnailPanel: panel, thumbnailGrid: grid, pageInput } = this.el;
+            const { thumbnailPanel: panel, thumbnailGrid: grid, thumbnailTotal, pageInput } = this.el;
+            thumbnailTotal.textContent = `共${this.imgList.length}页`;
+            // Keep indices, focus order and lazy loading in page order in either layout.
+            grid.dir = this.isRightToLeft ? 'rtl' : 'ltr';
             pageInput.value = '';
             pageInput.setCustomValidity('');
             pageInput.setAttribute('aria-label', `输入页码，共 ${this.imgList.length} 页`);

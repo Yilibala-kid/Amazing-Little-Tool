@@ -13,9 +13,8 @@
     const ARTICLE_URL_PATTERN = /^https?:\/\/(?:www\.|m\.)?bilibili\.com\/read\/(?:cv\d+|mobile|native)(?:[/?#]|$)/i;
     const SPACE_OPUS_URL_PATTERN = /^https?:\/\/space\.bilibili\.com\/(\d+)\/upload\/opus(?:[/?#]|$)/i;
     const SPACE_DYNAMIC_URL_PATTERN = /^https?:\/\/space\.bilibili\.com\/\d+\/dynamic(?:[/?#]|$)/i;
-    const CONTENT_FILTER_SELECTOR = '.opus .opus-header__top .content-filter, .content-filter';
-    const CONTENT_TAB_SELECTOR = '.content-filter .content-tab';
-    const OPUS_BODY_SELECTOR = '.opus .opus-body';
+    const CONTENT_FILTER_SELECTOR = '.opus .content-filter';
+    const OPUS_TAB_NODES = '.content-filter, .content-tab, .opus-body';
     const DYNAMIC_CARD_SELECTOR = '.bili-dyn-list__item, .bili-dyn-item, .bili-opus-view';
     const PRIMARY_IMAGE_SELECTOR = `
         .opus-module-content img,
@@ -89,16 +88,21 @@
             .find(link => extractUidFromAuthorLink(link)) || null;
     }
 
-    function getContentFilter() {
-        return query(CONTENT_FILTER_SELECTOR);
+    function getSpaceOpusTabGroups() {
+        return queryAll(CONTENT_FILTER_SELECTOR)
+            .filter(filter => query('.opus-body', filter.closest('.opus')))
+            .map(filter => queryAll('.content-tab', filter));
     }
 
-    function getContentTabs() {
-        return queryAll(CONTENT_TAB_SELECTOR);
+    function isSpaceOpusTabTarget(target) {
+        return Boolean(target?.closest?.(`${CONTENT_FILTER_SELECTOR} .content-tab`));
     }
 
-    function getSpaceOpusBody() {
-        return query(OPUS_BODY_SELECTOR);
+    function isSpaceOpusTabMutation({ target, type, addedNodes, removedNodes }) {
+        if (target.matches?.(OPUS_TAB_NODES)) return true;
+        if (type !== 'childList') return false;
+        const affectsTabs = node => node.matches?.(OPUS_TAB_NODES) || node.querySelector?.(OPUS_TAB_NODES);
+        return [...addedNodes, ...removedNodes].some(affectsTabs);
     }
 
     function getDynamicCards() {
@@ -129,9 +133,9 @@
         isSpaceDynamicPage,
         extractUidFromAuthorLink,
         getArticleAuthorLink,
-        getContentFilter,
-        getContentTabs,
-        getSpaceOpusBody,
+        getSpaceOpusTabGroups,
+        isSpaceOpusTabTarget,
+        isSpaceOpusTabMutation,
         getDynamicCards,
         getPrimaryImages,
         getFallbackImages

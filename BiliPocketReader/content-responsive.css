@@ -52,6 +52,17 @@
     }
 }
 
+/* Leave 20px between the two 50px launchers, including the bottom safe area. */
+body:has(> .comic-entry-btn) > #bilibili-fav-float-btn {
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 70px);
+}
+@media (min-height: 561px) {
+    body:has(> .comic-entry-btn) > :is(#bilibili-fav-panel, #bilibili-toolbox-settings-panel) {
+        --panel-bottom: calc(max(16px, env(safe-area-inset-bottom)) + 134px);
+        bottom: var(--panel-bottom);
+        max-height: min(calc(100dvh - var(--panel-bottom) - 12px), 560px);
+    }
+}
 @media (max-height: 560px) {
     #bilibili-fav-panel, #bilibili-toolbox-settings-panel {
         bottom: max(10px, env(safe-area-inset-bottom));

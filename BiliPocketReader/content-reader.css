@@ -235,8 +235,8 @@
 .comic-setting-value { font-size: 15px; font-weight: 600; line-height: 1.35; white-space: nowrap; }
 .comic-setting-value[data-mark]::before { content: attr(data-mark); margin-right: .4em; }
 .comic-setting-btn[data-value="black"], .comic-setting-btn[data-value="darkGray"] { color: #f5f5f6; }
-.comic-setting-btn[data-value="white"], .comic-setting-btn[data-value="lightGray"] { color: #202024; }
-.comic-setting-btn[data-value="warm"] { background: #f3d9b6; color: #382a1b; }
+.comic-setting-btn:is([data-value="white"], [data-value="lightGray"], [data-value="warm"]) { color: #202024; }
+.comic-setting-btn[data-preference-key="filterMode"][data-value="warm"] { background: #f3d9b6; color: #382a1b; }
 .comic-setting-btn[data-value="grayscale"] { background: #595959; color: white; }
 .comic-animation-card { display: flex; gap: 2px; }
 .comic-animation-card > .comic-setting-btn { flex: 1; border-radius: 12px 4px 4px 12px; }
@@ -303,7 +303,9 @@
     box-shadow: var(--shadow-heavy);
 }
 .comic-thumbnails-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.comic-thumbnails-header h2 { margin: 0 auto 0 0; font: 600 16px/1.4 var(--font); color: inherit; }
+.comic-thumbnails-heading { display: flex; align-items: baseline; gap: 8px; margin-right: auto; white-space: nowrap; }
+.comic-thumbnails-header h2 { margin: 0; font: 600 16px/1.4 var(--font); color: inherit; }
+.comic-thumbnails-total { color: var(--text-secondary); font: 400 13px/1.4 var(--font); }
 .comic-thumbnails-grid {
     position: relative;
     display: grid;
@@ -350,8 +352,15 @@
 .comic-thumbnail:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 1px; }
 @media (max-width: 480px) {
     .comic-thumbnails-dialog { padding: 12px; max-height: 90%; }
+    .comic-thumbnails-header { gap: 6px; }
+    .comic-thumbnails-header .comic-btn { padding-inline: 6px; }
+    .comic-thumbnails-header h2 { font-size: 15px; }
     .comic-thumbnails-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
     .comic-thumbnail-preview { height: 110px; }
+}
+@media (max-width: 370px) {
+    .comic-thumbnails-header { flex-wrap: wrap; }
+    .comic-thumbnails-heading { flex-basis: 100%; }
 }
 
 /* The dialog retains keyboard focus and the same on-demand cards in either layout. */
@@ -418,6 +427,8 @@
     height: 20px;
 }
 .comic-reader-row:first-child > .comic-btn:is(:first-child, :last-child) { color: var(--acc); }
+.comic-reader-exit .bpr-icon { color: #ff92b2; }
+#comic-reader-overlay:is([data-bpr-theme="light"], [data-bpr-theme="paper"]) .comic-reader-exit .bpr-icon { color: #d53270; }
 @media (hover: hover) {
     .comic-btn:enabled:hover, .comic-theme[aria-pressed="false"]:hover { background: var(--tint); color: var(--acc); }
 }

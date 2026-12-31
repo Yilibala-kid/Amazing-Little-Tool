@@ -42,6 +42,8 @@ const artifacts = createArtifacts('clarity');
             await page.locator('.comic-settings-controls').getByRole('button', { name: '设置' }).click();
             await page.waitForFunction(() => getComputedStyle(reader.el.settingsPanel).opacity === '1');
             const filterButton = page.locator('[data-preference-key="filterMode"]');
+            assert.equal(await filterButton.getAttribute('aria-label'), '图像滤镜：无');
+            assert.equal(await page.locator('[data-preference-key="imageRenderMode"]').getAttribute('aria-label'), '显示质量：原图');
             const colors = new Set();
             assert.equal(await page.locator('.comic-settings-hint').count(), 0);
             for (const mode of ['original', 'warm', 'grayscale']) {

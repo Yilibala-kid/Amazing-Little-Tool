@@ -13,7 +13,7 @@
     const definitions = Object.freeze({
         interfaceTheme: {
             title: '界面主题', defaultValue: 'dark', choices: ['dark', 'light', 'paper'],
-            sync: ['syncInterfaceTheme', 'syncBackgroundButton', 'applyReaderBackground']
+            sync: ['syncInterfaceTheme']
         },
         imageRenderMode: {
             button: 'imageRenderBtn', title: '显示质量', defaultValue: 'sharp',
@@ -30,7 +30,7 @@
         },
         backgroundMode: {
             button: 'backgroundBtn', title: '背景颜色', defaultValue: 'white',
-            choices: ['black', 'darkGray', 'lightGray', 'white'], sync: ['syncBackgroundButton', 'applyReaderBackground']
+            choices: ['black', 'darkGray', 'lightGray', 'white', 'warm'], sync: ['syncBackgroundButton', 'applyReaderBackground']
         },
         animationMode: {
             button: 'animationBtn', title: '翻页动画', defaultValue: Toolbox.animations.DEFAULT_ANIMATION_MODE,

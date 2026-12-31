@@ -64,8 +64,26 @@ const html = '<!doctype html><meta name="viewport" content="width=device-width,i
                     onLeft: thumbnail.right <= reset.left, sameRow: Math.abs(thumbnail.top - reset.top) < 1 };
             });
             assert.deepEqual(controls, { beforeReset: true, onLeft: true, sameRow: true }, 'thumbnails sit immediately left of Reset');
+            assert.equal(await page.evaluate(() => getComputedStyle(reader.el.closeBtn.querySelector('svg')).stroke),
+                'rgb(255, 146, 178)', 'the reader exit icon is pink');
             const open = () => page.evaluate(() => { reader.showControls(); reader.el.thumbnailsBtn.click(); });
+            const checkOrder = async rtl => {
+                const positions = await page.evaluate(() => {
+                    const { thumbnailGrid: grid, thumbnailTotal: total } = reader.el;
+                    const [first, second] = grid.children;
+                    const title = total.previousElementSibling.getBoundingClientRect();
+                    const label = total.getBoundingClientRect();
+                    const header = total.closest('.comic-thumbnails-header');
+                    return {
+                        total: total.textContent, nextToTitle: label.left >= title.right && label.top < title.bottom,
+                        fits: header.scrollWidth <= header.clientWidth,
+                        rtl: first.offsetLeft > second.offsetLeft, sameRow: first.offsetTop === second.offsetTop
+                    };
+                });
+                assert.deepEqual(positions, { total: '共80页', nextToTitle: true, fits: true, rtl, sameRow: true });
+            };
             await open();
+            await checkOrder(true);
             assert.equal(await page.locator('.comic-thumbnails-panel').evaluate(panel => panel.matches(':modal')), true);
             assert.equal(await page.locator('.comic-thumbnails-panel.is-film').count(), mobile ? 0 : 1);
             await page.waitForFunction(() => document.querySelectorAll('.comic-thumbnail img').length > 0);
@@ -84,11 +102,20 @@ const html = '<!doctype html><meta name="viewport" content="width=device-width,i
             assert.equal(await page.locator('.comic-thumbnail.is-current').first().getAttribute('data-index'), '40');
             const bounds = await page.locator('.comic-thumbnail[data-index="40"]').boundingBox();
             assert.ok(bounds.y > 0 && bounds.y + bounds.height < (mobile ? 820 : 900), 'opening scrolls to current page');
+            assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= page.viewportSize().width);
             await page.waitForFunction(() => document.querySelector('.comic-thumbnail[data-index="42"]')?.textContent.includes('预览不可用'));
             await page.screenshot({ path: path.join(artifacts, mobile ? 'mobile.png' : 'desktop.png') });
             if (!mobile) {
-                await page.keyboard.press('ArrowRight');
+                await page.keyboard.press('ArrowLeft');
                 assert.equal(await page.evaluate(() => document.activeElement.dataset.index), '41');
+                await page.keyboard.press('ArrowRight');
+                assert.equal(await page.evaluate(() => document.activeElement.dataset.index), '40');
+                assert.ok(await page.evaluate(() => {
+                    const grid = reader.el.thumbnailGrid;
+                    const before = grid.scrollLeft;
+                    grid.dispatchEvent(new WheelEvent('wheel', { deltaY: 100 }));
+                    return grid.scrollLeft < before;
+                }), 'wheel down advances the RTL strip');
                 assert.equal(await page.evaluate(() => reader.displayedIndex), 40, 'navigation arrows do not turn reader pages');
                 await page.keyboard.press('End');
                 assert.equal(await page.evaluate(() => document.activeElement.dataset.index), '79');
@@ -118,7 +145,7 @@ const html = '<!doctype html><meta name="viewport" content="width=device-width,i
                 const strip = page.locator('.is-film .comic-thumbnails-grid');
                 const area = await strip.boundingBox();
                 const start = await strip.evaluate(el => el.scrollLeft);
-                assert.ok(start > 0, 'switching from the grid centers the selected page');
+                assert.ok(start < 0, 'switching to RTL film centers the selected page');
                 const point = step => ({ x: area.x + area.width * .85 - step * 20, y: area.y + area.height / 2 });
                 await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point(0)] });
                 for (let i = 1; i <= 8; i++) {
@@ -133,7 +160,11 @@ const html = '<!doctype html><meta name="viewport" content="width=device-width,i
             await page.keyboard.press('Escape');
             assert.equal(await page.evaluate(() => reader.isOpen && !reader.isThumbnailsVisible()), true);
             assert.equal(await page.evaluate(() => document.activeElement === reader.el.thumbnailsBtn), true);
+            await page.evaluate(() => reader.setPreference('isRightToLeft', false));
             await open();
+            await checkOrder(false);
+            await page.keyboard.press('ArrowRight');
+            assert.equal(await page.evaluate(() => document.activeElement.dataset.index), '41');
             await page.locator('.comic-thumbnail[data-index="42"]').click();
             await page.waitForFunction(() => reader.displayedIndex === 42);
             assert.equal(await page.evaluate(() => reader.activePageCount), 2, 'a failed preview remains navigable');

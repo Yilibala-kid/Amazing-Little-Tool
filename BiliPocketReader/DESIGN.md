@@ -30,7 +30,7 @@ B 站 MV3 内容脚本扩展，提供漫画阅读、收藏快捷入口和动态�
 
 - 收藏与设置写入经过 `storage-service.js` 的串行队列。存储服务将数据归一化，并随通知提供收藏是否变化、哪些设置发生变化。
 - `reader-preferences.js` 定义阅读设置的按钮、默认值、档位和更新动作。按钮生成、点击绑定及读写共用此定义。值相同时跳过保存和更新。
-- `readerPreferences.interfaceTheme` 记录深色、浅色或暖纸。阅读器在本地同步切换，`content.js` 在初始化和偏好变更时把主题同步给工具箱。颜色变量限定在扩展组件内。暖纸只替换白色底衬，原有背景偏好和图像滤镜独立保留。
+- `readerPreferences.interfaceTheme` 记录深色、浅色或暖纸。阅读器在本地同步切换，`content.js` 在初始化和偏好变更时把主题同步给工具箱。颜色变量限定在扩展组件内。界面主题、背景颜色和图像滤镜分别保存。`backgroundMode: warm` 只改变阅读底衬，`filterMode: warm` 只改变图片显示效果。
 - 清晰度保存为 `0 / 40 / 100`。旧滑块数值取最近档位，等距取低档；仅在缺少新字段时将旧 `clarityMode: mild` 转为 40，保存时移除旧字段。
 - `transitionEnabled` 默认开启，控制触屏跟手过渡；关闭时拖动期间保持画面，松手后播放所选常规翻页动画。按钮和键盘始终使用所选翻页动画。
 - 输入关键词即筛选，清空即取消该筛选。关键词仅在内存中生效。收藏列数上限为 2–5，面板宽度受视口限制，空间不足时网格自动减少列数。横屏低高度窗口优先并排显示两组设置，内容区允许滚动。
@@ -38,7 +38,7 @@ B 站 MV3 内容脚本扩展，提供漫画阅读、收藏快捷入口和动态�
 - `content.js` 按变动字段刷新相关服务；收藏内容相同时复用 DOM，列数变化仅更新布局。
 - 路由桥对 history、popstate、hashchange、Navigation API 的通知去重。阅读器按文章路径判断是否重建；离页、关闭和 BFCache 恢复均由生命周期代码处理。
 
-空间图文收藏链接由 `Shared.getFavoriteLink()` 生成，形如 `https://space.bilibili.com/<uid>/upload/opus`。进入后用一个定时器等待标签就绪、尝试选中“专栏”并确认状态。选中稳定、达到时限或离开页面时停止检查。
+空间图文收藏链接由 `Shared.getFavoriteLink()` 生成，形如 `https://space.bilibili.com/<uid>/upload/opus`。进入页面后立即安排检查，标签或正文容器挂载时由 MutationObserver 唤醒同一个定时器。正文容器存在且同组包含“全部图文 / 专栏 / 动态”时，尝试点击可见、可用的“专栏”。最多点击 3 次，间隔至少 800 ms，同一个标签连续选中 1.2 秒后停止检查。用户手动选择、离开页面或等待满 15 秒时清理监听和定时器。同一 UID 仅更改查询参数或锚点时保留手动选择。
 
 ## 阅读与图片约束
 
@@ -83,7 +83,7 @@ B 站 MV3 内容脚本扩展，提供漫画阅读、收藏快捷入口和动态�
 
 截图模式在进入时记录图片位置。调整窗口后按图片边界重新计算选区，取消拖动时恢复拖动前的选区。尺寸预览和 PNG 画布共用 `getOutputSize()`，只解码与选区相交的图片。阅读器按钮禁用文本选择，页码、关键词和导入导出文本框保留原生选择行为。
 
-缩略图使用原生对话框，按可见区域加载预览并标记当前组。打开时定位当前页，关闭时释放预览节点和观察器。
+缩略图使用原生对话框，按可见区域加载预览并标记当前组。每次打开时更新总页数和网格的 `dir`，按阅读方向排列并定位当前页。胶片滚轮和左右方向键跟随该方向，DOM 顺序和图片索引始终按页码递增。关闭时释放预览节点和观察器。
 
 ## 构建与验证
 
@@ -104,7 +104,7 @@ node --test BiliPocketReader/tests/*.test.js
 
 ```powershell
 $env:BPR_BROWSER_PATH = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
-foreach ($suite in @('reader', 'clarity', 'swipe', 'original-layout', 'thumbnails', 'experience')) {
+foreach ($suite in @('reader', 'clarity', 'swipe', 'original-layout', 'thumbnails', 'experience', 'space-opus')) {
     node "BiliPocketReader/tests/browser/$suite.browser.cjs"
     if ($LASTEXITCODE -ne 0) { throw "$suite failed" }
 }
@@ -124,6 +124,7 @@ foreach ($suite in @('reader', 'clarity', 'swipe', 'original-layout', 'thumbnail
 | `browser/original-layout.browser.cjs` | 2400×16000 原图、旋转布局、缩放和控件可点击性 |
 | `browser/thumbnails.browser.cjs` | 桌面/触屏预览、懒加载、焦点、跳转失败和资源释放 |
 | `browser/experience.browser.cjs` | 扩展和脚本版完整入口、首屏重试、隐藏控件、同篇续读、屏幕适配、收藏管理与撤销、横屏工具箱 |
+| `browser/space-opus.browser.cjs` | 扩展和脚本版的延迟加载、隐藏和无关标签组、触屏和键盘手动选择、跨空间切换与离页取消 |
 
 浏览器准备逻辑集中在 `tests/browser/helpers.cjs`：浏览器启动、临时截图目录、存储模拟和按 manifest 加载源码。脚本版只模拟 GM，让生成产物自己的存储适配实际运行；完整入口用例加载 `content.js`，其余用例直接创建阅读器。
 

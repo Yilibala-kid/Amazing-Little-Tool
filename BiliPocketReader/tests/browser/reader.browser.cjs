@@ -53,6 +53,9 @@ const html = '<!doctype html><meta charset="utf-8"><title>Reader regression</tit
         });
         await loadReader(page, { entry: true });
         await page.locator('.comic-entry-btn').waitFor();
+        const entryBox = await page.locator('.comic-entry-btn').boundingBox();
+        const starBox = await page.locator('#bilibili-fav-float-btn').boundingBox();
+        assert.equal(entryBox.y - starBox.y - starBox.height, 20, 'space between the floating buttons');
         await page.waitForFunction(() => reader.imageCache.size === 12 &&
             [...reader.imageCache.values()].every(entry => entry.settled));
         assert.deepEqual(await page.evaluate(() => trackedImages.map(img => Number(img.src.match(/page(\d+)/)[1]))),
@@ -134,7 +137,7 @@ const html = '<!doctype html><meta charset="utf-8"><title>Reader regression</tit
         const backgroundButton = settingButton('backgroundMode');
         for (const [mode, color] of [
             ['black', 'rgb(10, 10, 10)'], ['darkGray', 'rgb(31, 31, 31)'],
-            ['lightGray', 'rgb(216, 216, 216)'], ['white', 'rgb(255, 255, 255)']
+            ['lightGray', 'rgb(216, 216, 216)'], ['white', 'rgb(255, 255, 255)'], ['warm', 'rgb(239, 230, 213)']
         ]) {
             await chooseSetting(backgroundButton, mode);
             await backgroundButton.hover();
@@ -142,7 +145,7 @@ const html = '<!doctype html><meta charset="utf-8"><title>Reader regression</tit
             await page.mouse.move(4, 4);
             assert.equal(await backgroundButton.evaluate(element => getComputedStyle(element).backgroundColor), color);
             assert.equal(await page.locator('#comic-reader-overlay').evaluate(element => getComputedStyle(element).backgroundColor), color);
-            const textColor = mode === 'lightGray' || mode === 'white' ? 'rgb(32, 32, 36)' : 'rgb(245, 245, 246)';
+            const textColor = ['lightGray', 'white', 'warm'].includes(mode) ? 'rgb(32, 32, 36)' : 'rgb(245, 245, 246)';
             assert.equal(await backgroundButton.locator('.comic-setting-value').evaluate(element => getComputedStyle(element).color), textColor);
             assert.equal(await page.evaluate(() => BilibiliToolbox.readerPreferences.load().backgroundMode), mode);
         }
@@ -209,7 +212,7 @@ const html = '<!doctype html><meta charset="utf-8"><title>Reader regression</tit
         await touchSession.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
         const touchIndex = await page.evaluate(() => reader.currentIndex);
         for (const [key, selector, expected] of [
-            ['backgroundMode', null, 'black'], ['viewMode', null, 'double'],
+            ['backgroundMode', null, 'warm'], ['viewMode', null, 'double'],
             ['isRightToLeft', '.comic-setting-value', 'false']
         ]) {
             const button = settingButton(key);

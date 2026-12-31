@@ -9,13 +9,15 @@
         black: '#0a0a0a',
         darkGray: '#1f1f1f',
         lightGray: '#d8d8d8',
-        white: '#ffffff'
+        white: '#ffffff',
+        warm: '#efe6d5'
     });
     const READER_BACKGROUND_LABELS = Object.freeze({
         black: '\u9ed1\u8272',
         darkGray: '\u6df1\u7070',
         lightGray: '\u6d45\u7070',
-        white: '\u767d\u8272'
+        white: '\u767d\u8272',
+        warm: '暖色'
     });
     const READER_FILTER_CSS = Object.freeze({
         original: 'none',
@@ -23,7 +25,7 @@
         grayscale: 'grayscale(1)'
     });
     const READER_FILTER_LABELS = Object.freeze({
-        original: '\u539f\u56fe',
+        original: '无',
         warm: '\u6696\u8272\u62a4\u773c',
         grayscale: '\u9ed1\u767d'
     });
@@ -131,7 +133,7 @@
 
         syncBackgroundButton() {
             const mode = preferenceValue(this, 'backgroundMode');
-            const label = this.usesPaperBackground() ? '暖纸' : READER_BACKGROUND_LABELS[mode];
+            const label = READER_BACKGROUND_LABELS[mode];
             const button = this.el.backgroundBtn;
             if (button) button.style.backgroundColor = this.getReaderBackgroundColor();
             syncSettingButton(this, button, label, `背景颜色：${label}。`);
@@ -222,12 +224,7 @@
             this.hideSettingsPanel();
         },
 
-        usesPaperBackground() {
-            return this.interfaceTheme === 'paper' && this.backgroundMode === 'white';
-        },
-
         getReaderBackgroundColor() {
-            if (this.usesPaperBackground()) return '#efe6d5';
             return READER_BACKGROUND_COLORS[this.backgroundMode] || READER_BACKGROUND_COLORS.black;
         },
 
